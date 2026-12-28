@@ -213,6 +213,12 @@ public sealed class RoomRules
     /// <summary>Whether the way into the map is placed in this room.</summary>
     public bool HasEntrance { get; set; }
 
+    /// <summary>
+    /// Whether stairs can stand in this room on an adjacent floor. It only counts together with <see cref="PassThrough"/>,
+    /// so a dead end never has stairs. Ladders do not need it.
+    /// </summary>
+    public bool AllowStairs { get; set; }
+
     /// <summary>Length of the shorter side, walls included.</summary>
     public IntRange ShortSide { get; set; } = new();
 
