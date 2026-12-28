@@ -43,8 +43,7 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
     /// <param name="inside">The squares inside the walls.</param>
     private List<WindowWall> GetWalls(int floor, HashSet<Point> inside, List<Point> outsideWalls)
     {
-        HashSet<Point> stairs =
-            [.. plan.Stairs.Where(stairs => stairs.Floor == floor).SelectMany(stairs => stairs.Squares)];
+        HashSet<Point> stairs = [.. plan.GetStairsSquares(floor)];
 
         return
         [
@@ -81,7 +80,7 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
 
             // Up to one for every 4 free squares, rounded up.
             int count = random.NextInt(1, Math.Min(wall.CountFitting(size), (wall.FreeSquares + 3) / 4));
-            windows.AddRange(wall.Place(size, count)
+            windows.AddRange(wall.Place(random, size, count)
                 .Select(squares => new PlannedWindow { Item = random.Pick(rules.Windows), Squares = squares }));
         }
 

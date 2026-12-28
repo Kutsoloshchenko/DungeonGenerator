@@ -22,20 +22,22 @@ internal sealed class WindowWall(List<List<Point>> rows)
 
     /// <summary>Puts each window in the row with the most squares per window, and spreads the windows of a row evenly.</summary>
     /// <returns>The squares of each window.</returns>
-    public List<List<Point>> Place(int size, int count)
+    public List<List<Point>> Place(SeededRandom random, int size, int count)
     {
-        int[] counts = new int[rows.Count];
+        // Shuffled, so that it is not always the same one that wins between equal rows.
+        List<List<Point>> shuffled = rows.OrderBy(_ => random.NextUInt64()).ToList();
+        int[] counts = new int[shuffled.Count];
 
         for (int i = 0; i < count; i++)
         {
             // The most free squares for each window, with the new one. Each window needs a wall square next to it.
-            int best = Enumerable.Range(0, rows.Count)
-                .Where(row => rows[row].Count + 1 >= (counts[row] + 1) * (size + 1))
-                .MaxBy(row => (double)rows[row].Count / (counts[row] + 1));
+            int best = Enumerable.Range(0, shuffled.Count)
+                .Where(row => shuffled[row].Count + 1 >= (counts[row] + 1) * (size + 1))
+                .MaxBy(row => (double)shuffled[row].Count / (counts[row] + 1));
             counts[best]++;
         }
 
-        return rows.SelectMany((row, index) => Spread(row, size, counts[index])).ToList();
+        return shuffled.SelectMany((row, index) => Spread(row, size, counts[index])).ToList();
     }
 
     private static IEnumerable<List<Point>> Spread(List<Point> row, int size, int count)

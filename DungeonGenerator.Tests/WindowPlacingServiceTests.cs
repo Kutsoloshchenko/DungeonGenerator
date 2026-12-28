@@ -56,6 +56,9 @@ public class WindowPlacingServiceTests
             rules.Rooms.ForEach(room => (room.MaxWindows, room.WindowSizes) = (null, []));
         }
 
+        // The saved houses have windows. Without this, a room that is skipped would keep them.
+        plan.Rooms.ForEach(room => room.Windows = []);
+        plan.Hallways.ForEach(hallway => hallway.Windows = []);
         new WindowPlacingService(seed, rules, plan).PlaceWindows();
         return
         [
@@ -142,25 +145,25 @@ public class WindowPlacingServiceTests
     public void The_maximum_is_shared_by_the_free_squares_of_each_wall()
     {
         // Both walls have space for more than their share.
-        List<(int Top, int Left)> placed = PlaceInRoom(max: 6, size: 2, top: Enumerable.Range(1, 8), left: Enumerable.Range(1, 16));
+        List<(int Top, int Left)> placed = CountInRoom(max: 6, size: 2, top: Enumerable.Range(1, 8), left: Enumerable.Range(1, 16));
         Assert.Equal((2, 4), (placed.Max(windows => windows.Top), placed.Max(windows => windows.Left)));
 
         // 7 is shared as 3.5 and 3.5, and none of it is lost.
-        placed = PlaceInRoom(max: 7, size: 1, top: Enumerable.Range(1, 16), left: Enumerable.Range(1, 16));
+        placed = CountInRoom(max: 7, size: 1, top: Enumerable.Range(1, 16), left: Enumerable.Range(1, 16));
         Assert.Equal(7, placed.Max(windows => windows.Top + windows.Left));
     }
 
     [Fact]
     public void One_wall_gets_the_whole_maximum_if_every_share_is_too_small()
     {
-        Assert.All(PlaceInRoom(max: 3, size: 3, top: Enumerable.Range(1, 5), left: Enumerable.Range(1, 6)),
+        Assert.All(CountInRoom(max: 3, size: 3, top: Enumerable.Range(1, 5), left: Enumerable.Range(1, 6)),
             windows => Assert.Equal((0, 3), windows));
 
         // The left wall has more free squares, but no two of them are next to each other.
-        Assert.All(PlaceInRoom(max: 2, size: 2, top: [1, 2], left: [1, 3, 5, 7]),
+        Assert.All(CountInRoom(max: 2, size: 2, top: [1, 2], left: [1, 3, 5, 7]),
             windows => Assert.Equal((2, 0), windows));
 
-        Assert.All(PlaceInRoom(max: 2, size: 3, top: Enumerable.Range(1, 5), left: []),
+        Assert.All(CountInRoom(max: 2, size: 3, top: Enumerable.Range(1, 5), left: []),
             windows => Assert.Equal((0, 0), windows));
     }
 
@@ -170,8 +173,8 @@ public class WindowPlacingServiceTests
         IEnumerable<int> wall = Enumerable.Range(1, 5);
 
         // First by rounding, then because no share is large enough.
-        Assert.Equal([(0, 1), (1, 0)], PlaceInRoom(max: 1, size: 1, top: wall, left: wall).Distinct().Order());
-        Assert.Equal([(0, 2), (2, 0)], PlaceInRoom(max: 2, size: 2, top: wall, left: wall).Distinct().Order());
+        Assert.Equal([(0, 1), (1, 0)], CountInRoom(max: 1, size: 1, top: wall, left: wall).Distinct().Order());
+        Assert.Equal([(0, 2), (2, 0)], CountInRoom(max: 2, size: 2, top: wall, left: wall).Distinct().Order());
     }
 
     [Theory]
@@ -181,36 +184,90 @@ public class WindowPlacingServiceTests
     {
         WindowWall wall = new([MakeRow(0, first), MakeRow(first + 2, second)]);
 
-        List<List<Point>> windows = wall.Place(size, 2);
+        List<List<Point>> windows = wall.Place(new SeededRandom(1), size, 2);
 
-        Assert.Equal([true, false], windows.Select(window => window[0].X < first));
-
-        static List<Point> MakeRow(int start, int length) =>
-            Enumerable.Range(start, length).Select(x => new Point(x, 0)).ToList();
+        Assert.Single(windows, window => window[0].X < first);
     }
 
+    [Fact]
+    public void Equal_rows_do_not_always_win_or_lose()
+    {
+        WindowWall wall = new([MakeRow(0, 4), MakeRow(5, 4)]);
+
+        IEnumerable<bool> isFirst = Enumerable.Range(1, 50)
+            .Select(seed => wall.Place(new SeededRandom(seed), size: 1, count: 1).Single()[0].X < 4);
+
+        Assert.Equal([false, true], isFirst.Distinct().Order());
+    }
+
+    private static List<Point> MakeRow(int start, int length) =>
+        Enumerable.Range(start, length).Select(x => new Point(x, 0)).ToList();
+
+    [Fact]
+    public void A_size_with_more_weight_is_rolled_more_often()
+    {
+        List<WindowSize> sizes = [new() { Size = 1, Weight = 1 }, new() { Size = 2, Weight = 9 }];
+
+        List<List<PlannedWindow>> placed = PlaceInRoom(max: 4, sizes, top: Enumerable.Range(1, 4), left: []);
+
+        // About 45 of the 50. Without the weights it would be about 25.
+        Assert.InRange(placed.Count(windows => windows[0].Squares.Count == 2), 38, 49);
+    }
+
+    [Fact]
+    public void The_number_of_windows_is_rolled_up_to_one_for_every_4_free_squares()
+    {
+        // 9 squares have space for 5 windows. One for every 4 is 3, rounded up.
+        List<(int Top, int Left)> placed = CountInRoom(max: 9, size: 1, top: Enumerable.Range(1, 9), left: []);
+
+        Assert.Equal([1, 2, 3], placed.Select(windows => windows.Top).Distinct().Order());
+    }
+
+    [Fact]
+    public void Rooms_with_the_same_walls_get_different_windows()
+    {
+        Assert.NotEqual(GetWindows(id: 1), GetWindows(id: 2));
+
+        static string GetWindows(int id) => JsonConvert.SerializeObject(
+            PlaceInRoom(max: 9, [new() { Size = 1 }], top: Enumerable.Range(1, 9), left: [], id));
+    }
+
+    [Fact]
+    public void Every_kind_of_window_is_used() => Assert.Equal(["battlement", "window"],
+        PlaceInRoom(max: 9, [new() { Size = 1 }], top: Enumerable.Range(1, 9), left: [])
+            .SelectMany(windows => windows).Select(window => window.Item).Distinct().Order());
+
     /// <summary>Places windows of one size in the top and left wall of a room, with 50 seeds.</summary>
-    /// <param name="top">The free squares, counted from the corner.</param>
     /// <returns>How many squares of each wall are windows.</returns>
-    private static List<(int Top, int Left)> PlaceInRoom(int max, int size, IEnumerable<int> top, IEnumerable<int> left)
+    private static List<(int Top, int Left)> CountInRoom(int max, int size, IEnumerable<int> top, IEnumerable<int> left) =>
+        PlaceInRoom(max, [new() { Size = size }], top, left).Select(windows =>
+        {
+            List<Point> squares = windows.SelectMany(window => window.Squares).ToList();
+            return (squares.Count(square => square.Y == 0), squares.Count(square => square.X == 0));
+        }).ToList();
+
+    /// <summary>Places windows in the top and left wall of a room, with 50 seeds.</summary>
+    /// <param name="top">The free squares, counted from the corner.</param>
+    /// <returns>The windows for each seed.</returns>
+    private static List<List<PlannedWindow>> PlaceInRoom(
+        int max, List<WindowSize> sizes, IEnumerable<int> top, IEnumerable<int> left, int id = 1)
     {
         Rectangle bounds = new(0, 0, 20, 20);
         PlannedRoom room = new()
         {
-            Id = 1, Purpose = "Den", Bounds = bounds, Shape = RoomShape.Rectangle, Squares = SquareGeometry.GetSquares([bounds]),
+            Id = id, Purpose = "Den", Bounds = bounds, Shape = RoomShape.Rectangle, Squares = SquareGeometry.GetSquares([bounds]),
             OutsideWalls = [.. top.Select(x => new Point(x, 0)), .. left.Select(y => new Point(0, y))]
         };
         TypeRules rules = new()
         {
-            Windows = ["window"],
-            Rooms = [new RoomRules { Purpose = "Den", MaxWindows = max, WindowSizes = [new WindowSize { Size = size }] }]
+            Windows = ["window", "battlement"],
+            Rooms = [new RoomRules { Purpose = "Den", MaxWindows = max, WindowSizes = sizes }]
         };
 
         return Enumerable.Range(1, 50).Select(seed =>
         {
             new WindowPlacingService(seed, rules, new MapPlan { Rooms = [room] }).PlaceWindows();
-            List<Point> squares = room.Windows.SelectMany(window => window.Squares).ToList();
-            return (squares.Count(square => square.Y == 0), squares.Count(square => square.X == 0));
+            return room.Windows;
         }).ToList();
     }
 }

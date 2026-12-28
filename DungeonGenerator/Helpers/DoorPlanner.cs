@@ -44,7 +44,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     ];
 
     private static HashSet<Point> GetFree(MapPlan plan, int floor, HashSet<Point> squares, bool keepsStairsFree) => keepsStairsFree
-        ? [.. squares.Except(plan.Stairs.Where(stairs => stairs.Floor == floor).SelectMany(stairs => stairs.Squares))]
+        ? [.. squares.Except(plan.GetStairsSquares(floor))]
         : squares;
 
     public static bool AreNeighbors(DoorArea first, DoorArea second) =>
@@ -152,8 +152,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         // The squares in front of a door stay empty, so stairs only go there if there is no other way.
         List<Point> PickSpot(List<DoorSpot> spots)
         {
-            HashSet<Point> stairs =
-                [.. plan.Stairs.Where(stairs => stairs.Floor == floor).SelectMany(stairs => stairs.Squares)];
+            HashSet<Point> stairs = [.. plan.GetStairsSquares(floor)];
             List<DoorSpot> free = spots.Where(spot => !spot.InFront.Any(stairs.Contains)).ToList();
             return random.Pick(free.Count > 0 ? free : spots).Squares;
         }

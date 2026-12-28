@@ -10,7 +10,7 @@ internal static class CorridorShortener
         List<PlannedCorridor> corridors = plan.Corridors.Where(corridor => corridor.Floor == floor).ToList();
         HashSet<Point> used =
         [
-            .. plan.Stairs.Where(stairs => stairs.Floor == floor).SelectMany(stairs => stairs.Squares),
+            .. plan.GetStairsSquares(floor),
             .. plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Connections)
                 .SelectMany(door => door.Squares)
                 .SelectMany(square => SquareGeometry.Directions.Select(step => square + step))

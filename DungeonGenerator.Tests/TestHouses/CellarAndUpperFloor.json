@@ -801,6 +801,12 @@
           {
             "Item": "window",
             "Squares": [
+              "12, 3"
+            ]
+          },
+          {
+            "Item": "window",
+            "Squares": [
               "4, 3"
             ]
           },
@@ -808,12 +814,6 @@
             "Item": "window",
             "Squares": [
               "6, 3"
-            ]
-          },
-          {
-            "Item": "window",
-            "Squares": [
-              "12, 3"
             ]
           }
         ]
