@@ -37,6 +37,11 @@ public class AdjacentMapTests
         public List<PlannedStairs> GetStairs(PlannedRoom room) => Plan.Stairs
             .Where(stairs => stairs.Floor == room.Floor && stairs.Squares.All(SquareGeometry.GetFloor(room.Squares).Contains)).ToList();
 
+        /// <summary>Whether a warning says that the ladder between these two floors is in a dead end.</summary>
+        public bool HasDeadEndWarning(PlannedStairs ladder) => Warnings.Contains(
+            $"The ladder between floors {Math.Min(ladder.Floor, ladder.LeadsToFloor)} and "
+            + $"{Math.Max(ladder.Floor, ladder.LeadsToFloor)} is in a dead end, because it fits nowhere else.");
+
         public override string ToString() => $"seed {Seed}, {Settings.Type}, {Settings.NumberOfRooms} rooms, {Settings.FloorShape}";
     }
 
@@ -55,13 +60,13 @@ public class AdjacentMapTests
         // Every floor is Adjacent, underground ones too.
         Assert.Empty(map.Plan.Corridors);
 
-        // Virtual rooms can add halls, which are not in the settings.
-        int extraRooms = map.Plan.Rooms.Count(room => !room.IsSecret) - map.Settings.NumberOfRooms!.Value;
-        Assert.InRange(extraRooms, 0, map.Plan.Rooms.Count(room => map.Rules.GetRoom(room.Purpose).IsHall));
+        Assert.Equal(map.Settings.NumberOfRooms, map.Plan.Rooms.Count(room => !room.IsSecret));
         Assert.Equal(map.Settings.NumberOfSecretRooms, map.Plan.Rooms.Count(room => room.IsSecret));
 
-        // Virtual rooms can add more paddings.
-        Assert.True(map.Plan.Paddings.Count + map.Warnings.Count >= map.Settings.NumberOfSecretPaddings);
+        // Every padding that is left out has its own warning. Virtual rooms can add up to 2 more on each floor.
+        int leftOut = map.Warnings.Count(warning => warning.StartsWith("A secret padding"));
+        int extra = map.Plan.Paddings.Count + leftOut - map.Settings.NumberOfSecretPaddings!.Value;
+        Assert.InRange(extra, 0, 2 * map.Floors.Count());
         Assert.Equal(map.Plan.Rooms.Count, map.Plan.Rooms.Select(room => room.Id).Distinct().Count());
         Assert.All(map.Floors, floor => Assert.NotEmpty(map.GetRooms(floor)));
 
@@ -107,12 +112,54 @@ public class AdjacentMapTests
     }
 
     [Fact]
+    public void Rooms_are_only_on_floors_that_allow_them()
+    {
+        CheckAll(map => Assert.All(map.Plan.Rooms, room =>
+        {
+            RoomRules rule = map.Rules.GetRoom(room.Purpose);
+            Assert.False(room.Floor < rule.OnFloors.Min || room.Floor > rule.OnFloors.Max);
+
+            // A hidden floor does not count as the top floor.
+            Assert.True(!rule.TopFloorOnly || room.Floor == map.Settings.TopFloor);
+            Assert.False(CountOnFloor(map, room) > rule.MaxPerFloor);
+        }));
+
+        Assert.Contains(Maps.Value, map => map.Plan.Rooms.Exists(room => map.Rules.GetRoom(room.Purpose).TopFloorOnly));
+        Assert.Contains(Maps.Value, map => map.Plan.Rooms.Exists(
+            room => CountOnFloor(map, room) == map.Rules.GetRoom(room.Purpose).MaxPerFloor));
+
+        static int CountOnFloor(Map map, PlannedRoom room) =>
+            map.GetRooms(room.Floor).Count(other => other.Purpose == room.Purpose);
+    }
+
+    [Fact]
+    public void Solid_wall_is_only_where_it_cannot_be_cut_off()
+    {
+        CheckAll(map => Assert.All(map.Plan.SolidWalls, wall =>
+        {
+            // Everything that another floor covers, closed gaps between its rooms included.
+            HashSet<Point> covered = [.. map.Floors.Where(floor => floor != wall.Floor).Select(floor => GetBuilt(map, floor))
+                .SelectMany(built => SquareGeometry.GetSquares([SquareGeometry.GetBounds(built)])
+                    .Except(SquareGeometry.GetOutside(built)))];
+            HashSet<Point> rooms = GetBuilt(map, wall.Floor);
+            HashSet<Point> outside = SquareGeometry.GetOutside(
+                [.. rooms, .. wall.Squares.Where(covered.Contains)], new Rectangle(0, 0, map.Plan.Width, map.Plan.Height));
+
+            Assert.NotEmpty(wall.Squares);
+            Assert.Empty(wall.Squares.Intersect(rooms));
+            Assert.Empty(wall.Squares.Intersect(outside));
+        }));
+        Assert.Contains(Maps.Value, map => map.Plan.SolidWalls.Count > 0);
+    }
+
+    [Fact]
     public void Virtual_rooms_add_paddings_even_if_there_should_be_none()
     {
         List<Map> maps = PlanAll(300, MakeWithoutPaddings);
 
         Assert.Contains(maps, map => map.Plan.Paddings.Count > 0);
         Assert.Contains(maps, map => map.Plan.Paddings.Count == 0);
+        Assert.Contains(maps, map => map.Floors.Any(floor => GetPaddings(map, floor).Count == 2));
         Check(maps, map =>
         {
             Assert.All(map.Floors, floor => Assert.True(GetPaddings(map, floor).Count <= 2));
@@ -149,9 +196,27 @@ public class AdjacentMapTests
             int floor = map.Settings.LargestFloorLevel!.Value;
             Assert.True(map.GetNormalRooms(floor).Count >= FloorOutline.GetRoomsNeeded(shape));
 
-            // Only a part that was cut off can make the shape irregular. A landing can be outside it or fill a part of it.
-            Assert.True(map.Warnings.Exists(warning => warning.StartsWith($"A part of floor {floor} was cut off"))
-                || ReadShape(map, floor, false) == shape || ReadShape(map, floor, true) == shape);
+            HashSet<Point> used = [.. GetBuilt(map, floor, hasLandings: false),
+                .. map.Plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares)];
+            HashSet<Point> withLandings = [.. used, .. GetBuilt(map, floor)];
+
+            if (!map.Warnings.Exists(warning => warning.StartsWith($"A part of floor {floor} was cut off")))
+            {
+                // A landing can be outside the shape or fill a part of it.
+                Rectangle area = SquareGeometry.GetBounds(used);
+                Assert.True(ReadShape(used, area) == shape || ReadShape(withLandings, area) == shape);
+                return;
+            }
+
+            // A part that was cut off can make the shape irregular. The plan does not have that part any more, so the floor
+            // is placed again to see all of it.
+            FloorLayout placed = PlaceLargestFloor(map);
+            PlannedRoom room = map.GetRooms(floor)[0];
+            Point before = placed.Rooms.Single(pair => pair.Key.Id == room.Id).Value.Bounds.Location;
+            HashSet<Point> whole = SquareGeometry.GetSquares(placed.Move(new Size(room.Bounds.Location) - new Size(before)).Space);
+            Assert.Equal(shape, ReadShape(whole, SquareGeometry.GetBounds(whole)));
+            Assert.Subset(whole, used);
+            Assert.NotEmpty(whole.Except(withLandings));
         });
     }
 
@@ -179,13 +244,11 @@ public class AdjacentMapTests
             Point square = Assert.Single(ladder.Squares);
             PlannedRoom? room = map.GetRooms(ladder.Floor).SingleOrDefault(room => SquareGeometry.GetFloor(room.Squares).Contains(square));
             bool isOnHiddenFloor = map.GetNormalRooms(ladder.Floor).Count == 0;
-            string pair = $"floors {Math.Min(ladder.Floor, ladder.LeadsToFloor)} and {Math.Max(ladder.Floor, ladder.LeadsToFloor)} ";
 
             // The end of a secret ladder can be in any normal room.
             Assert.True(room is null
                 ? map.GetHallways(ladder.Floor).Exists(hallway => hallway.Squares.Contains(square))
-                : isOnHiddenFloor || map.IsOpen(room) || (!room.IsSecret && (ladder.Item.StartsWith("secret_ladder")
-                    || map.Warnings.Exists(warning => warning.Contains(pair) && warning.Contains("dead end")))));
+                : isOnHiddenFloor || map.IsOpen(room) || (!room.IsSecret && (ladder.Item.StartsWith("secret_ladder") || map.HasDeadEndWarning(ladder))));
         }));
 
     [Fact]
@@ -338,6 +401,9 @@ public class AdjacentMapTests
         RoomRules secret = TestFloors.MakeRoom("Vault", passThrough: false, count: null, floor: null);
         (secret.IsSecret, secret.Doors) = (true, ["secret_door"]);
 
+        RoomRules cell = TestFloors.MakeRoom("Cell", passThrough: false, count: null, floor: null);
+        cell.MaxPerFloor = 2;
+
         TypeRules rules = new()
         {
             NumberOfRooms = [new RoomCountGroup { Min = 4, Max = 9 }],
@@ -353,8 +419,7 @@ public class AdjacentMapTests
             [
                 TestFloors.MakeRoom("Entry", passThrough: true, count: 1, floor: 0), tomb,
                 TestFloors.MakeRoom("Chamber", passThrough: true, count: null, floor: null),
-                TestFloors.MakeRoom("Cell", passThrough: false, count: null, floor: null),
-                TestFloors.MakeHall(), secret
+                cell, TestFloors.MakeHall(), secret
             ]
         };
         return (new GenerationSettings { Type = "Crypt", ConnectionType = ConnectionType.Adjacent }, rules);
@@ -417,9 +482,9 @@ public class AdjacentMapTests
 
             foreach (object other in GetNeighbors(current))
             {
-                // Only a secret room or a hidden floor can be behind a dead end, unless it has a ladder.
+                // Only a secret room or a hidden floor can be behind a dead end, unless it has a ladder that fits nowhere else.
                 bool canPass = room is null || map.IsOpen(room)
-                    || (!room.IsSecret && (other is PlannedRoom { IsSecret: true } || map.GetStairs(room).Count > 0));
+                    || (!room.IsSecret && (other is PlannedRoom { IsSecret: true } || map.GetStairs(room).Exists(map.HasDeadEndWarning)));
 
                 if (canPass && reached.Add(other))
                 {
@@ -512,6 +577,21 @@ public class AdjacentMapTests
         .. map.Plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway => hallway.Squares)
     ];
 
+    /// <summary>Every square of the rooms, paddings and hallways on a floor, walls included.</summary>
+    private static HashSet<Point> GetBuilt(Map map, int floor, bool hasLandings = true) => SquareGeometry.GetUsed(
+        map.GetRooms(floor).SelectMany(room => room.Squares), GetPaddings(map, floor),
+        map.GetHallways(floor).Where(hallway => hasLandings || !hallway.IsLanding).SelectMany(hallway => hallway.Squares));
+
+    /// <summary>The largest floor at its final size, before anything was cut off.</summary>
+    private static FloorLayout PlaceLargestFloor(Map map)
+    {
+        FloorGenerators generators = FloorGenerators.Choose(map.Seed, map.Settings, map.Rules);
+        MapRooms rooms = new RoomChoiceService(map.Seed, map.Settings, map.Rules, generators, []).ChooseRooms();
+        (MapDraft draft, FloorStack stack) =
+            new RoomPlacementService(map.Seed, map.Settings, map.Rules, generators, []).PlaceRooms(rooms);
+        return stack.Layouts[draft.LargestFloor];
+    }
+
     private static MapPlan Rerun(Map map)
     {
         GenerationSettings resolved = JsonConvert.DeserializeObject<GenerationSettings>(JsonConvert.SerializeObject(map.Settings))!;
@@ -527,34 +607,21 @@ public class AdjacentMapTests
         && shortSide >= rule.ShortSide.Min && shortSide <= rule.ShortSide.Max + over
         && longSide >= rule.LongSide.Min && longSide <= rule.LongSide.Max + over;
 
-    /// <summary>Recognizes the shape of a floor by which squares it leaves empty. A landing stands outside the shape.</summary>
-    private static FloorShape ReadShape(Map map, int floor, bool hasLandings)
+    /// <summary>Recognizes the shape of a floor by which squares it leaves empty.</summary>
+    /// <param name="area">The squares that are looked at. A landing can stick out of them.</param>
+    private static FloorShape ReadShape(HashSet<Point> used, Rectangle area)
     {
-        HashSet<Point> used =
-        [
-            .. map.GetRooms(floor).SelectMany(room => room.Squares),
-            .. SquareGeometry.GetSquares(map.Plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList()),
-            .. map.Plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares),
-            .. GetHallways(false)
-        ];
-
-        // A landing can stick out of the shape, so only the squares around the rooms are looked at.
-        Rectangle area = SquareGeometry.GetBounds(used);
-        used.UnionWith(hasLandings ? GetHallways(true) : []);
-
-        // Each row and column in short, such as "#.#" for one that has a gap between two filled parts.
+        // Each row and column in short, such as "#.#" for one that has a gap between two filled parts. The wings of a UShape
+        // can stand further in than its middle part, which gives ".#.#.".
         List<string> lines =
         [
             .. Enumerable.Range(area.Y, area.Height).Select(y => Shorten(Enumerable.Range(area.X, area.Width).Select(x => new Point(x, y)))),
             .. Enumerable.Range(area.X, area.Width).Select(x => Shorten(Enumerable.Range(area.Y, area.Height).Select(y => new Point(x, y))))
         ];
-        return lines.Contains("#.#") ? FloorShape.UShape
+        return lines.Exists(line => line.Contains("#.#")) ? FloorShape.UShape
             : lines.Contains(".#.") ? FloorShape.TShape
             : lines.Exists(line => line.Contains('.')) ? FloorShape.LShape
             : FloorShape.Rectangle;
-
-        IEnumerable<Point> GetHallways(bool isLanding) => map.GetHallways(floor).Where(hallway => hallway.IsLanding == isLanding)
-            .SelectMany(hallway => hallway.Squares).SelectMany(SquareGeometry.GetSquaresAround);
 
         string Shorten(IEnumerable<Point> line)
         {

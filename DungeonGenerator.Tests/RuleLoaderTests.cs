@@ -23,7 +23,7 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal(["door", "open_doorway"], rules.GetRoom("Kitchen").Doors);
         Assert.Equal((1, 3), (rules.CorridorWidth.Min, rules.CorridorWidth.Max));
         Assert.Equal((2, 1), (rules.GetRoom("LivingRoom").MinArmWidth, rules.GetRoom("Kitchen").MinArmWidth));
-        Assert.Equal((1, 2), (rules.HallwayWidth.Min, rules.HallwayWidth.Max));
+        Assert.Equal((2, 2), (rules.HallwayWidth.Min, rules.HallwayWidth.Max));
         Assert.Equal("Hall", Assert.Single(rules.Rooms, room => room.IsHall).Purpose);
 
         RoomRules bedroom = rules.Rooms.Single(room => room.Purpose == "Bedroom");

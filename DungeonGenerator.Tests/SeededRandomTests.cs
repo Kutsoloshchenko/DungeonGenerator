@@ -68,7 +68,18 @@ public class SeededRandomTests
             (GenerationStage.ConnectionType, 12),
             (GenerationStage.UndergroundConnectionType, 13),
             (GenerationStage.FloorShape, 14),
-            (GenerationStage.MovedRooms, 15)
+            (GenerationStage.MovedRooms, 15),
+            (GenerationStage.RoomFloors, 16),
+            (GenerationStage.RoomShapes, 17),
+            (GenerationStage.FloorOutline, 18),
+            (GenerationStage.SmallestLayout, 19),
+            (GenerationStage.Growth, 20),
+            (GenerationStage.Coverage, 21),
+            (GenerationStage.FloorLinks, 22),
+            (GenerationStage.LinkPlaces, 23),
+            (GenerationStage.PaddingPurposes, 24),
+            (GenerationStage.HiddenFloors, 25),
+            (GenerationStage.VirtualRooms, 26)
         ];
 
         Assert.All(expected, item => Assert.Equal(item.Number, (int)item.Stage));
