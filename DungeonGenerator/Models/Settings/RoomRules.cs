@@ -1,0 +1,91 @@
+namespace DungeonGenerator;
+
+/// <summary>The rules for one room purpose, such as a bedroom.</summary>
+public sealed class RoomRules
+{
+    /// <summary>The name used by <see cref="GenerationSettings.RoomPurpose"/>.</summary>
+    public string Purpose { get; set; } = "";
+
+    /// <summary>How many a full map has.</summary>
+    public IntRange Count { get; set; } = new();
+
+    /// <summary>
+    /// Makes this a scaling room: one for every this many rooms on the map, rounded, within <see cref="Count"/>.
+    /// Null means the number does not scale.
+    /// </summary>
+    public int? ScalesEvery { get; set; }
+
+    /// <summary>Limit per floor. Null means no limit.</summary>
+    public int? MaxPerFloor { get; set; }
+
+    /// <summary>Floor numbers this room can be on.</summary>
+    public IntRange OnFloors { get; set; } = new();
+
+    /// <summary>Whether this room can only be on the top floor of the map.</summary>
+    public bool TopFloorOnly { get; set; }
+
+    /// <summary>How often this purpose is picked once every minimum count is met. Not used by scaling rooms.</summary>
+    public int Weight { get; set; } = 1;
+
+    /// <summary>
+    /// Whether this is a hall: a large room with no special use. It counts as a room and is picked like any other,
+    /// and an optional room can be turned into one when a floor needs a way through.
+    /// </summary>
+    public bool IsHall { get; set; }
+
+    /// <summary>
+    /// Whether this is a secret room. It is only picked for <see cref="TypeRules.NumberOfSecretRooms"/>,
+    /// never as a normal room. Its size range is also used for padding.
+    /// </summary>
+    public bool IsSecret { get; set; }
+
+    /// <summary>Whether a route to another room can lead through this one. False makes it a dead end.</summary>
+    public bool PassThrough { get; set; }
+
+    /// <summary>Whether the way into the map is placed in this room.</summary>
+    public bool HasEntrance { get; set; }
+
+    /// <summary>
+    /// Whether stairs can stand in this room on an adjacent floor. It only counts together with <see cref="PassThrough"/>,
+    /// so a dead end never has stairs. Ladders do not need it.
+    /// </summary>
+    public bool AllowStairs { get; set; }
+
+    /// <summary>Length of the shorter side, walls included.</summary>
+    public IntRange ShortSide { get; set; } = new();
+
+    /// <summary>Length of the longer side, walls included.</summary>
+    public IntRange LongSide { get; set; } = new();
+
+    /// <summary>Allowed shapes. Round and Cave are not used on adjacent floors. Empty means a rectangle.</summary>
+    public List<RoomShape> Shapes { get; set; } = [];
+
+    /// <summary>How wide each arm is at least if this room is an LShape, walls not included.</summary>
+    public int MinArmWidth { get; set; } = 1;
+
+    /// <summary>
+    /// Door IDs this room allows. Empty means the same as <see cref="TypeRules.Doors"/>. The door of a dead end is
+    /// always from its own list. Between two open rooms, it is from what both lists have in common.
+    /// </summary>
+    public List<string> Doors { get; set; } = [];
+
+    public List<RequiredObject> Required { get; set; } = [];
+
+    public List<OptionalObject> Optional { get; set; } = [];
+
+    /// <summary>How many optional objects to try to place. Sets how full the room is.</summary>
+    public IntRange OptionalCount { get; set; } = new();
+
+    public LightRules Lights { get; set; } = new();
+
+    /// <summary>The number of rooms on the map divided by ScalesEvery, with halves rounded up, within Count.</summary>
+    internal int GetScaledCount(int numberOfRooms)
+    {
+        int every = ScalesEvery!.Value;
+        int rounded = (2 * numberOfRooms + every) / (2 * every);
+        return Math.Clamp(rounded, Count.Min ?? 0, Count.Max ?? int.MaxValue);
+    }
+
+    /// <summary>The floor closest to 0 that this room can be on.</summary>
+    internal int GetClosestFloor() => Math.Clamp(0, OnFloors.Min ?? int.MinValue, OnFloors.Max ?? int.MaxValue);
+}
