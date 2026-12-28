@@ -164,6 +164,31 @@ public class WindowPlacingServiceTests
             windows => Assert.Equal((0, 0), windows));
     }
 
+    [Fact]
+    public void Equal_walls_do_not_always_win_or_lose()
+    {
+        IEnumerable<int> wall = Enumerable.Range(1, 5);
+
+        // First by rounding, then because no share is large enough.
+        Assert.Equal([(0, 1), (1, 0)], PlaceInRoom(max: 1, size: 1, top: wall, left: wall).Distinct().Order());
+        Assert.Equal([(0, 2), (2, 0)], PlaceInRoom(max: 2, size: 2, top: wall, left: wall).Distinct().Order());
+    }
+
+    [Theory]
+    [InlineData(6, 4, 1)]
+    [InlineData(8, 4, 4)] // A second window does not fit in the first row.
+    public void Two_windows_go_to_two_rows(int first, int second, int size)
+    {
+        WindowWall wall = new([MakeRow(0, first), MakeRow(first + 2, second)]);
+
+        List<List<Point>> windows = wall.Place(size, 2);
+
+        Assert.Equal([true, false], windows.Select(window => window[0].X < first));
+
+        static List<Point> MakeRow(int start, int length) =>
+            Enumerable.Range(start, length).Select(x => new Point(x, 0)).ToList();
+    }
+
     /// <summary>Places windows of one size in the top and left wall of a room, with 50 seeds.</summary>
     /// <param name="top">The free squares, counted from the corner.</param>
     /// <returns>How many squares of each wall are windows.</returns>

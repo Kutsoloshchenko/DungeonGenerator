@@ -20,7 +20,7 @@ internal sealed class WindowWall(List<List<Point>> rows)
     /// <summary>The most windows of one size that the rows and the share allow.</summary>
     public int CountFitting(int size) => Math.Min(Share / size, rows.Sum(row => (row.Count + 1) / (size + 1)));
 
-    /// <summary>Puts each window in the row that has the most space for it, and spreads the windows of a row evenly.</summary>
+    /// <summary>Puts each window in the row with the most squares per window, and spreads the windows of a row evenly.</summary>
     /// <returns>The squares of each window.</returns>
     public List<List<Point>> Place(int size, int count)
     {
@@ -28,8 +28,11 @@ internal sealed class WindowWall(List<List<Point>> rows)
 
         for (int i = 0; i < count; i++)
         {
-            // Each window that is already there also needs a wall square next to it.
-            counts[Enumerable.Range(0, rows.Count).MaxBy(row => rows[row].Count - counts[row] * (size + 1))]++;
+            // The most free squares for each window, with the new one. Each window needs a wall square next to it.
+            int best = Enumerable.Range(0, rows.Count)
+                .Where(row => rows[row].Count + 1 >= (counts[row] + 1) * (size + 1))
+                .MaxBy(row => (double)rows[row].Count / (counts[row] + 1));
+            counts[best]++;
         }
 
         return rows.SelectMany((row, index) => Spread(row, size, counts[index])).ToList();

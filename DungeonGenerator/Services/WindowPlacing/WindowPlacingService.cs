@@ -65,6 +65,9 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Windows, id);
         List<WindowSize> sizes = windowSizes.Count > 0 ? windowSizes : AllSizes;
         List<PlannedWindow> windows = [];
+
+        // Shuffled, so that it is not always the same side that wins between equal walls.
+        walls = walls.OrderBy(_ => random.NextUInt64()).ToList();
         ShareMaximum(walls, maxWindows, sizes);
 
         foreach (WindowWall wall in walls)

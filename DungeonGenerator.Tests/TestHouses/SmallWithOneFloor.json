@@ -122,25 +122,29 @@
           {
             "Item": "window",
             "Squares": [
-              "1, 7"
-            ]
-          },
-          {
-            "Item": "window",
-            "Squares": [
-              "5, 7"
-            ]
-          },
-          {
-            "Item": "window",
-            "Squares": [
-              "0, 3"
-            ]
-          },
-          {
-            "Item": "window",
-            "Squares": [
               "1, 0"
+            ]
+          },
+          {
+            "Item": "window",
+            "Squares": [
+              "1, 7",
+              "2, 7"
+            ]
+          },
+          {
+            "Item": "window",
+            "Squares": [
+              "5, 7",
+              "6, 7"
+            ]
+          },
+          {
+            "Item": "window",
+            "Squares": [
+              "0, 2",
+              "0, 3",
+              "0, 4"
             ]
           }
         ]
@@ -289,6 +293,13 @@
           {
             "Item": "window",
             "Squares": [
+              "9, 0",
+              "10, 0"
+            ]
+          },
+          {
+            "Item": "window",
+            "Squares": [
               "12, 3",
               "12, 4"
             ]
@@ -296,14 +307,7 @@
           {
             "Item": "window",
             "Squares": [
-              "9, 7",
               "10, 7"
-            ]
-          },
-          {
-            "Item": "window",
-            "Squares": [
-              "10, 0"
             ]
           }
         ]
