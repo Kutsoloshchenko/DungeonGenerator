@@ -381,7 +381,7 @@ Each entry in `Rooms`:
 | `OnFloors` | Floor numbers it can appear on; a missing `Min` or `Max` means no limit |
 | `TopFloorOnly` | Whether it can only be on the top floor |
 | `Weight` | How often it is chosen for rooms left over after the minimum counts and scaling rooms. Not used by scaling rooms |
-| `IsHall` | Whether this is a hall: a large room with no special use. An extra one can fill space that is left over (section 10, "Virtual rooms"). It counts as a room and is picked like any other, and an optional room can be turned into one when a floor needs a way through |
+| `IsHall` | Whether this is a hall: a large room with no special use. It counts as a room and is picked like any other, and an optional room can be turned into one when a floor needs a way through |
 | `IsSecret` | Whether this is a secret room. It is never picked as a normal room, and its size range is also used for padding. Its `Doors` should be `secret_door` |
 | `PassThrough` | Whether a route to another room can lead through it; `false` makes it a dead end |
 | `HasEntrance` | Whether the map entrance is placed here |
@@ -425,7 +425,7 @@ A shortened `Village.json` with one room:
     { "Weight": 15, "Min": 2, "Max": 2 }
   ],
   "CorridorWidth": { "Min": 1, "Max": 3 },
-  "HallwayWidth": { "Min": 1, "Max": 2 },
+  "HallwayWidth": { "Min": 2, "Max": 2 },
   "PreferHallways": true,
   "MinRoomsForHallway": 5,
   "BottomFloor": { "Min": -1, "Max": 0 },
@@ -473,7 +473,7 @@ Sizes are short side × long side. "Extras" is `OptionalCount`.
 
 #### Village
 
-Always `Adjacent` unless the settings ask for `Corridor`; cellars are always `Adjacent`, because they are built too. `BottomFloor` -1 to 0, `TopFloor` 0 to 2. Uses `door` and `window`. Prefers hallways, 1–2 wide, from 5 rooms on a floor, or fewer if dead ends would block it. Floor 0 is the largest. Maps are up to 2 times longer than wide, and rooms cover 40–70% of a corridor map. Corridors are 1–3 wide. The arms of an LShape LivingRoom are at least 2 wide.
+Always `Adjacent` unless the settings ask for `Corridor`; cellars are always `Adjacent`, because they are built too. `BottomFloor` -1 to 0, `TopFloor` 0 to 2. Uses `door` and `window`. Prefers hallways, always 2 wide so that stairs fit in them, from 5 rooms on a floor, or fewer if dead ends would block it. Floor 0 is the largest. Maps are up to 2 times longer than wide, and rooms cover 40–70% of a corridor map. Corridors are 1–3 wide. The arms of an LShape LivingRoom are at least 2 wide.
 
 Doors by room:
 
@@ -651,7 +651,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 
 **Room sizes:** a room is never smaller than its range. On `Corridor` floors it is never larger either. On `Adjacent` floors, neighbors can share one depth, so each side can be up to 2 squares over the range. For example, a room of at most 7×8 can become 9×10. This is the same for every floor shape. Secret rooms and paddings stay inside their range, because a large one would stand out. Space that is left over becomes a virtual room.
 
-**Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each virtual room is divided like a floor, in two rounds:
+**Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each virtual room is divided like a floor, in two rounds. **The first round is switched off for now,** because only about 1 of 9,500 maps got a hall from it. The code is kept, marked as obsolete.
 
 1. **At most one hall:** if a room with `IsHall` can be on this floor and fits in its size range, with a door to an open room or hallway, one is placed. What is left stays a virtual room. The `Max` of its `Count` is not checked, because it is an extra room, but `MaxPerFloor` is. No hall is added if the only room on the floor is a dead end with stairs or a ladder in it. If several halls are possible, each is equally likely.
 2. **Everything else,** now that no other hall can be added. First come decoys, at most 2 extra ones per floor. The rest is cut off the floor, with a warning that the shape can be irregular.

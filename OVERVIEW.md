@@ -113,7 +113,7 @@ A small type that works with today's version:
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [{ "Weight": 1, "Min": 4, "Max": 7 }],
-  "HallwayWidth": { "Min": 1, "Max": 2 },
+  "HallwayWidth": { "Min": 2, "Max": 2 },
   "PreferHallways": true,
   "BottomFloor": { "Min": 0, "Max": 0 },
   "TopFloor": { "Min": 0, "Max": 1 },
@@ -339,7 +339,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     { "Weight": 15, "Min": 2, "Max": 2 }
   ],
   "CorridorWidth": { "Min": 1, "Max": 3 },
-  "HallwayWidth": { "Min": 1, "Max": 2 },
+  "HallwayWidth": { "Min": 2, "Max": 2 },
   "PreferHallways": true,
   "MinRoomsForHallway": 5,
   "BottomFloor": { "Min": -1, "Max": 0 },

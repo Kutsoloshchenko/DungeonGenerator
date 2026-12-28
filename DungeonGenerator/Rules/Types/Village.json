@@ -17,7 +17,7 @@
     { "Weight": 15, "Min": 2, "Max": 2 }
   ],
   "CorridorWidth": { "Min": 1, "Max": 3 },
-  "HallwayWidth": { "Min": 1, "Max": 2 },
+  "HallwayWidth": { "Min": 2, "Max": 2 },
   "PreferHallways": true,
   "MinRoomsForHallway": 5,
   "BottomFloor": { "Min": -1, "Max": 0 },
