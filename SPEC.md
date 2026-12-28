@@ -906,7 +906,7 @@ For a single room, the purpose, size and shape come from the settings or are rol
 
 | Mark | What can go there | Squares |
 |---|---|---|
-| Closed | nothing | in front of doors, on stairs and ladders, one square beside each of these, and squares that are taken |
+| Closed | nothing | in front of doors, on stairs and ladders, on one square beside each staircase and ladder, and where something already stands |
 | Walkable | only things that do not block movement | in front of a secret door, and the open front of an object |
 | Free | everything | the rest, also in front of windows |
 
