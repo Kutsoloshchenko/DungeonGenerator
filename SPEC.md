@@ -34,7 +34,7 @@ The result is held in memory. The console app writes it to disk. It contains:
 - the manifest
 - the settings as they were passed in
 - the resolved settings, with every rolled value filled in
-- warnings, such as optional objects that did not fit
+- warnings, such as required objects that did not fit
 
 ## 3. GenerationSettings
 
@@ -117,7 +117,7 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 - Warning: no room on floor 0 has `HasEntrance`, so another room got the way in.
 - Warning: a ladder is in a dead end, because there was no other place for it.
 - Warning: a part of a floor was cut off, so the shape of that floor can be irregular.
-- Warning: an optional object that did not fit is skipped.
+- Warning: a required object that did not fit is left out. Optional objects are skipped without a warning.
 - Warning: a `RoomPurpose` that the type does not define is rolled instead.
 - If the size is given but the purpose is not, only purposes that fit that size are rolled.
 
@@ -260,22 +260,40 @@ Holds only what pixels cannot show:
 
 ### Furniture
 
-| ID | Shape | Position | Prefers to be near | Blocks movement |
+| ID | Shape | Likes and dislikes | Open front | Blocks movement |
 |---|---|---|---|---|
-| single_sleeping_spot | 1×2 | wall | | yes |
-| double_sleeping_spot | 2×2 | wall | | yes |
-| giant_sleeping_spot | 3×3 | wall | | yes |
-| single_sitting_spot | 1×1 | anywhere | standing_surface, hearth | yes |
-| double_sitting_spot | 1×2 | anywhere | standing_surface, hearth, centerpiece | yes |
-| standing_surface | continuous | anywhere | sleeping or sitting spots | yes |
-| storage | continuous | wall | storage | yes |
-| work_spot | 1×1 | wall | standing_surface | yes |
-| hearth | 1×1 | wall | | yes |
-| centerpiece | continuous | anywhere | | yes |
-| burial_spot | 1×2 | anywhere | | yes |
-| passable_decoration | continuous | anywhere | | no |
-| blocking_decoration | continuous | anywhere | | yes |
-| wall_decoration | continuous | along a wall, never in a corner | | no |
+| single_sleeping_spot | 1×2 | touches_wall 100, corner 2, hearth -2 | no | yes |
+| double_sleeping_spot | 2×2 | touches_wall 100, corner 2, hearth -2 | no | yes |
+| giant_sleeping_spot | 3×3 | touches_wall 100, corner 2, hearth -2 | no | yes |
+| single_sitting_spot | 1×1 | standing_surface 4, hearth 2 | no | yes |
+| double_sitting_spot | 1×2 | hearth 3, standing_surface 2, centerpiece 2 | no | yes |
+| standing_surface | continuous | all sleeping spots 3, work_spot 2, wall -1 | no | yes |
+| storage | continuous | wall 100, storage 2, corner 1, window -1 | yes | yes |
+| work_spot | 1×1 | wall 100, standing_surface 2, hearth 2, window 1 | yes | yes |
+| hearth | 1×1 | wall 100, window -3, all sleeping spots -2 | yes | yes |
+| centerpiece | continuous | none yet | no | yes |
+| burial_spot | 1×2 | none yet | no | yes |
+| passable_decoration | continuous | hearth 2, all sleeping spots 1, wall -1 | no | no |
+| blocking_decoration | continuous | corner 2, wall 1, window -1 | no | yes |
+| wall_decoration | continuous | none; hangs on a wall, never in a corner or at a window | no | no |
+
+**Likes and dislikes** are one list per object, with a name and a number. They belong to the object; a square only knows what is near it. For every place, the numbers are added up over all squares the object would cover, and the place with the highest sum wins. All places that are compared have the same size.
+
+| Name | Counts |
+|---|---|
+| `wall` | for each square beside a wall |
+| `touches_wall` | once, if any square is beside a wall. Beds use this, so that they can also stand with only the head at the wall |
+| `corner` | for each square where two walls meet |
+| `window` | for each square in front of a window. A window is also part of its wall |
+| an object ID | for each square near such an object: all points directly beside it, half with one square in between, none further away |
+
+"Beside" means sharing a side, never diagonal, and always inside the same room. A door is not a wall.
+
+There is no separate "must": 100 is large enough to win whenever there is such a place. If there is none, the object stands somewhere else, which is rare and looks like a quirk of the people who live there. Only objects that hang on a wall have a fixed rule: without a place on a wall, they are left out.
+
+**Open front:** the squares in front of the object, away from its wall, must be open when it is placed. Afterwards only things that do not block movement can go there.
+
+The numbers are a first guess, to be tuned with real rooms.
 
 ### Clutter
 
@@ -294,9 +312,9 @@ Wall lights and wall decorations are drawn on the floor pixel beside their wall,
 
 ### Rules
 
-1. Every floor pixel directly in front of a door, double door, gate or open doorway stays empty. In front of a secret door, passable decorations, wall decorations and clutter are allowed, so they can hide it.
+1. Every floor pixel directly in front of a door, double door, gate or open doorway stays empty. In front of a secret door, passable decorations, wall decorations and clutter are allowed, so they can hide it. One square beside each staircase and ladder also stays empty.
 2. Every door, staircase and ladder, secret ones included, can be reached from every other one on the same floor without crossing anything that blocks movement. Movement is in four directions.
-3. Every piece of furniture has at least one reachable pixel beside it.
+3. All open squares of a room are connected, and every piece of furniture has at least one of them beside it. Things that hang on a wall or the ceiling do not need one.
 4. Two separate objects of the same ID never touch side by side, except fixed 1×1 items such as single sitting spots. This keeps the image readable without shading.
 5. Clutter and a surface light never share a pixel.
 6. Furniture, clutter and lights are only placed on `solid_floor` or `difficult_floor`.
@@ -393,12 +411,20 @@ Each entry in `Rooms`:
 | `Doors` | Door IDs this room allows, for a secret room `secret_door`. If left out or empty, the `Doors` of the type is used |
 | `MaxWindows` | How many wall squares of this room can be windows, all together. 0 means none, left out means no limit |
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
-| `Required` | Items that must appear; each entry lists one or more alternatives, a `Count`, and a `Size` for continuous items |
-| `Optional` | Items that may appear, each with a `Weight`, and a `Size` for continuous items |
-| `OptionalCount` | How many optional objects to try to place; this sets how full the room is |
+| `Objects` | The furniture and clutter of the room, below |
+| `Fullness` | How much of the floor inside the walls is covered by objects, in percent |
 | `Lights` | Allowed lights and how many |
 
-`Size` is the number of pixels in one continuous object, and is 1 if left out. `Required` and `Optional` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`.
+Each entry of `Objects` has these fields. They work like the ones of rooms:
+
+| Field | Meaning |
+|---|---|
+| `AnyOf` | One or more item IDs. One of them is rolled for each object |
+| `Count` | How many a room has. `Min` is 0 if left out: the object is optional. No `Max` means no limit, which suits decorations |
+| `Weight` | How often it is picked while the room is filled up. 0 if left out: only the `Min` is placed |
+| `Size` | The number of pixels in one continuous object, 1 if left out |
+
+`Objects` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`.
 
 `water`, `chasm` and `bridge` can be drawn by artists, but the generator does not place them yet.
 
@@ -460,16 +486,14 @@ A shortened `Village.json` with one room:
         { "Size": 2, "Weight": 60 },
         { "Size": 3, "Weight": 15 }
       ],
-      "Required": [
-        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 } }
+      "Objects": [
+        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
+        { "AnyOf": ["standing_surface"], "Count": { "Max": 2 }, "Weight": 3 },
+        { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
+        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 }
       ],
-      "Optional": [
-        { "Id": "standing_surface", "Weight": 3 },
-        { "Id": "storage", "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
-        { "Id": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
-        { "Id": "scientific_clutter", "Weight": 1 }
-      ],
-      "OptionalCount": { "Min": 1, "Max": 3 },
+      "Fullness": { "Min": 25, "Max": 40 },
       "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
     }
   ]
@@ -478,7 +502,7 @@ A shortened `Village.json` with one room:
 
 ### Starter content (proposed)
 
-Sizes are short side × long side. "Extras" is `OptionalCount`.
+Sizes are short side × long side. "Required" objects have a `Count.Min` of 1 or more, "Optional" ones of 0. Fullness is in percent.
 
 #### Village
 
@@ -513,17 +537,31 @@ Windows by room, with the weights of each size:
 | 6–9 | 25 |
 | 10–15 | 5 |
 
-| Purpose | Per map | On floors | Size | Required | Optional | Extras | Lights |
+| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Lights |
 |---|---|---|---|---|---|---|---|
-| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface, single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, general_clutter, scientific_clutter, food_clutter | 2–5 | 1–3 |
-| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface | single_sitting_spot, storage, passable_decoration, food_clutter, general_clutter | 2–5 | 1–2 |
-| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 1–3 | 1–2 |
-| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface, single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 1–4 | 1–3 |
-| Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 2–6 | 0–1 |
-| Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 2–6 | 0–1 |
-| Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 2–6 | 0–1 |
-| Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration | 1–4 | 1–3 |
-| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 0–2 | 0–1 |
+| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface, single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration, general_clutter, scientific_clutter, food_clutter | 25–40 | 1–3 |
+| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface | single_sitting_spot, storage, passable_decoration, food_clutter, general_clutter | 25–45 | 1–2 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 25–40 | 1–2 |
+| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface, single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 30–45 | 1–3 |
+| Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 30–50 | 0–1 |
+| Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 25–45 | 0–1 |
+| Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–1 |
+| Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration | 10–25 | 1–3 |
+| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 15–35 | 0–1 |
+
+How many of each object a room has, as `Min`–`Max`. Decorations have no limit.
+
+| Purpose | Objects |
+|---|---|
+| LivingRoom | table 1–2, chair 1–4, bench 0–2, hearth 0–1, storage 0–3 |
+| Kitchen | work spot 1–2, table 1–2, chair 0–3, storage 0–4 |
+| Bedroom | bed 1–2, nightstand 0–2, storage 0–2 |
+| DiningRoom | table 1, chair 2–6, hearth 0–1, storage 0–2 |
+| Storage | storage 1–6 |
+| Cellar | storage 1–6, table 0–1 |
+| Attic | storage 0–4, bed 0–1 |
+| Hall | bench 0–3, storage 0–2, table 0–1 |
+| SecretRoom | storage 1–2, table 0–1 |
 
 Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`. LivingRoom and Hall have `AllowStairs`.
 
@@ -546,12 +584,12 @@ A draft, to be finished once the whole workflow works for Village.
 | 11–16 | 30 |
 | 17–25 | 10 |
 
-| Purpose | Per map | On floors | Size | Required | Optional | Extras | Lights |
+| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Lights |
 |---|---|---|---|---|---|---|---|
-| Antechamber | 1, has entrance | 0 | 5–8 × 5–8 | none | centerpiece, pillar, double_sitting_spot, wall_decoration, rubble_clutter | 1–4 | 0–2 |
-| BurialChamber | 1 or more, one per 3 rooms | any | 7–12 × 7–12 | burial_spot | burial_spot, centerpiece, pillar, blocking_decoration, evil_clutter, rubble_clutter, difficult_floor | 3–8 | 0–2 |
-| Chapel | any, 1 per floor at most | any | 8–12 × 8–14 | centerpiece | double_sitting_spot, pillar, wall_decoration, evil_clutter, general_clutter | 3–8 | 0–4 |
-| Ossuary | any | any | 5–9 × 5–9 | evil_clutter | burial_spot, storage, blocking_decoration, rubble_clutter, difficult_floor | 2–5 | 0–1 |
+| Antechamber | 1, has entrance | 0 | 5–8 × 5–8 | none | centerpiece, pillar, double_sitting_spot, wall_decoration, rubble_clutter | 10–25 | 0–2 |
+| BurialChamber | 1 or more, one per 3 rooms | any | 7–12 × 7–12 | burial_spot | burial_spot, centerpiece, pillar, blocking_decoration, evil_clutter, rubble_clutter, difficult_floor | 20–40 | 0–2 |
+| Chapel | any, 1 per floor at most | any | 8–12 × 8–14 | centerpiece | double_sitting_spot, pillar, wall_decoration, evil_clutter, general_clutter | 20–40 | 0–4 |
+| Ossuary | any | any | 5–9 × 5–9 | evil_clutter | burial_spot, storage, blocking_decoration, rubble_clutter, difficult_floor | 20–40 | 0–1 |
 
 All crypt rooms have `PassThrough`. LShape rooms need at least 7×7. Round and Cave are not used, because they are only for `Corridor` floors.
 
@@ -559,9 +597,9 @@ All crypt rooms have `PassThrough`. LShape rooms need at least 7×7. Round and C
 
 An ordinary type for more generic dungeons and for testing. It can be rolled like any other. `Corridor` or `Adjacent`, any floor shape, floor 0 only. Uses `door`, and no windows. No hallways. Room groups are the same as Village. Maps are up to 3 times longer than wide, and rooms cover 25–60% of a corridor map. Corridors are 1–3 wide.
 
-| Purpose | Per map | On floors | Size | Required | Optional | Extras | Lights |
+| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Lights |
 |---|---|---|---|---|---|---|---|
-| Room | 1 or more, first has entrance | any | 5–9 × 5–9 | none | standing_surface, single_sitting_spot, storage, passable_decoration, blocking_decoration, general_clutter | 1–5 | 0–2 |
+| Room | 1 or more, first has entrance | any | 5–9 × 5–9 | none | standing_surface, single_sitting_spot, storage, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–2 |
 
 The room has `PassThrough`. Its shapes are Rectangle, Round and Cave, so the last two can be seen on corridor maps.
 
@@ -854,12 +892,41 @@ One wall never mixes sizes, but different walls and rooms can have different one
 ### Filling a room
 
 1. Draw the floor, walls, doors and windows from the plan.
-2. Take the item lists for this purpose from the type file, and drop anything too large for the room.
-3. Place required furniture, then optional furniture, then clutter and lights.
-4. Check the placement rules.
-5. Draw the layers and export.
+2. Place the furniture, as described below.
+3. Place clutter and lights. How this works in detail is still open.
+4. Draw the layers and export.
 
 For a single room, the purpose, size and shape come from the settings or are rolled, and it gets at least one door. All its walls count as outside walls.
+
+### Placing furniture
+
+**Not built yet.** Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways, corridors and paddings get no furniture.
+
+**Marks:** every floor square has one of three marks. A mark can only get stricter.
+
+| Mark | What can go there | Squares |
+|---|---|---|
+| Closed | nothing | in front of doors, on stairs and ladders, one square beside each of these, and squares that are taken |
+| Walkable | only things that do not block movement | in front of a secret door, and the open front of an object |
+| Free | everything | the rest, also in front of windows |
+
+**Steps for each room:**
+
+1. Mark the squares.
+2. Place the `Min` of every entry in `Objects`, in the order of the file. So a table comes before its chairs.
+3. Roll the `Fullness`.
+4. Pick an entry by weight that is below its `Max`, and place one object. Repeat until the fullness is reached or nothing fits. An entry that does not fit is not picked again. Clutter is left out here, because it is placed after the furniture.
+
+If the `Min` alone covers more than the fullness, it is still placed.
+
+**Placing one object:**
+
+1. Roll its ID and size. A continuous object is a rectangle of that many squares, which can be one square wide.
+2. List every place where it fits, turned as well.
+3. Drop each place that breaks a mark or a rule of section 8. For an object that blocks movement, this includes that all open squares stay connected, and that everything placed so far still has an open square beside it. Nothing has to be removed later.
+4. Pick the place with the highest sum of likes and dislikes. Between equal places, chance decides.
+
+If a required object fits nowhere, smaller sizes are tried first, then the other IDs of its entry. If none fits, it is left out with a warning.
 
 ### Stairs between floors
 
