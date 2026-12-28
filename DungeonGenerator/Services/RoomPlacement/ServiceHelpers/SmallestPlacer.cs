@@ -8,9 +8,6 @@ namespace DungeonGenerator;
 internal sealed class SmallestPlacer(
     string? type, TypeRules rules, ShapeChooser shapes, MapDraft map, DraftMaker maker, List<string> warnings)
 {
-    // Higher than the excess of any floor.
-    private const int NotReachable = 1_000_000;
-
     /// <summary>
     /// Places all floors. Rooms that do not fit are tried on every other floor. Stairs and ladders play no part yet.
     /// </summary>
@@ -145,7 +142,7 @@ internal sealed class SmallestPlacer(
 
     private bool TryPlaceLargest(List<PlannedRoom> rooms, bool isLastChance)
     {
-        if (PickBest(maker.CutLargest(rooms, isLastChance), map.LargestFloor, null) is not { } draft)
+        if (PickBest(maker.CutLargest(rooms, isLastChance), map.LargestFloor) is not { } draft)
         {
             return false;
         }
@@ -187,43 +184,65 @@ internal sealed class SmallestPlacer(
     /// The cut that leaves the least space over the ranges of the rooms. Rooms that share walls can need that.
     /// </summary>
     /// <param name="spaceIndex">
-    /// Which space inside the largest floor this one goes in, which can make that one larger. Null for the largest floor.
+    /// Which space inside the largest floor this one goes in, which can make that one larger. Not used by the largest floor.
     /// </param>
     /// <returns>Null if there are no cuts that work.</returns>
     // The spec lets these rooms be larger than their ranges, but does not say which cut to use then.
-    private FloorDraft? PickBest(IEnumerable<FloorDraft> drafts, int floor, int? spaceIndex)
+    private FloorDraft? PickBest(IEnumerable<FloorDraft> drafts, int floor, int spaceIndex = 0)
     {
-        int lowestPossible = spaceIndex is null ? 0 : map.GetExcess(map.Largest, map.LargestFloor);
+        int lowestPossible = floor == map.LargestFloor ? 0 : map.GetExcess(map.Largest, map.LargestFloor);
         FloorDraft? best = null;
         int lowest = int.MaxValue;
+        bool canReachBest = false;
 
         foreach (FloorDraft draft in drafts)
         {
-            FloorDraft largest = spaceIndex is null ? draft : map.Largest;
-            SpaceNeed[] needs = spaceIndex is null ? [] : [SpaceNeed.ForFloor(spaceIndex.Value, draft.GetNeededSize())];
-            int excess = map.GetExcess(draft, floor)
-                + (spaceIndex is null ? 0 : map.GetExcess(largest, map.LargestFloor, needs));
+            int excess = GetTotalExcess(draft, floor, spaceIndex);
 
-            // A size where a room cannot be reached is worse than any other.
-            Size smallest = map.GetSmallestSize(largest, map.LargestFloor, needs);
-            excess += excess < lowest && !(CanReach(largest, map.LargestFloor, smallest)
-                && (spaceIndex is null || CanReach(draft, floor, draft.GetNeededSize()))) ? NotReachable : 0;
-
-            if (best is null || excess < lowest)
+            // Checking whether the rooms can be reached takes long, so it is only done for a cut that can still win.
+            if (canReachBest && excess >= lowest)
             {
-                (best, lowest) = (draft, excess);
+                continue;
+            }
+
+            bool canReach = CanReachRooms(draft, floor, spaceIndex);
+
+            // A cut where a room cannot be reached is worse than any other.
+            if (canReach == canReachBest ? excess < lowest : canReach)
+            {
+                (best, lowest, canReachBest) = (draft, excess, canReach);
             }
 
             // It cannot get better than this.
-            if (lowest <= lowestPossible)
+            if (canReachBest && lowest <= lowestPossible)
             {
                 break;
             }
         }
 
         // Where rooms share walls, more space does not help to reach them.
-        return lowest >= NotReachable && map.GetGenerator(floor).SharesWalls ? null : best;
+        return canReachBest || !map.GetGenerator(floor).SharesWalls ? best : null;
+    }
 
-        bool CanReach(FloorDraft draft, int on, Size size) => map.LayOut(draft, on, size) is not null;
+    /// <summary>The space over the ranges of the rooms, also on the largest floor once this one is inside it.</summary>
+    private int GetTotalExcess(FloorDraft draft, int floor, int spaceIndex)
+    {
+        int excess = map.GetExcess(draft, floor);
+        return floor == map.LargestFloor
+            ? excess
+            : excess + map.GetExcess(map.Largest, map.LargestFloor, SpaceNeed.ForFloor(spaceIndex, draft.GetNeededSize()));
+    }
+
+    /// <summary>Whether all rooms can be reached at the smallest size, also on the largest floor with this one inside it.</summary>
+    private bool CanReachRooms(FloorDraft draft, int floor, int spaceIndex)
+    {
+        if (floor == map.LargestFloor)
+        {
+            return map.LayOut(draft, floor, map.GetSmallestSize(draft, floor)) is not null;
+        }
+
+        Size needed = draft.GetNeededSize();
+        Size smallest = map.GetSmallestSize(map.Largest, map.LargestFloor, SpaceNeed.ForFloor(spaceIndex, needed));
+        return map.LayOut(map.Largest, map.LargestFloor, smallest) is not null && map.LayOut(draft, floor, needed) is not null;
     }
 }

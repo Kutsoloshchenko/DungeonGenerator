@@ -75,31 +75,32 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     /// <summary>Tries every way to put the floors over each other. The first one that works is used.</summary>
     private bool TryLink(LinkStep step)
     {
-        (FloorLayout below, FloorLayout above) = (stack.Layouts[_neighbor], stack.Layouts[floor]);
-        Rectangle bounds = SquareGeometry.GetBounds(above.Used);
-        Rectangle neighborBounds = SquareGeometry.GetBounds(below.Used);
+        (FloorLayout neighbor, FloorLayout moving) = (stack.Layouts[_neighbor], stack.Layouts[floor]);
+        Rectangle neighborBounds = SquareGeometry.GetBounds(neighbor.Used);
+        Rectangle movingBounds = SquareGeometry.GetBounds(moving.Used);
 
         // A landing goes in a missing corner of the floor if it can.
-        List<LinkPlace> there = Shuffle(GetPlaces(step, below, _neighbor))
+        List<LinkPlace> neighborPlaces = Shuffle(GetPlaces(step, neighbor, _neighbor))
             .OrderBy(place => place.Landing is { } landing && !neighborBounds.Contains(landing)).ToList();
-        List<LinkPlace> here = there.Count == 0 ? [] : Shuffle(
+        List<LinkPlace> movingPlaces = neighborPlaces.Count == 0 ? [] : Shuffle(
             from isMirrored in new[] { false, true }
             from isUpsideDown in new[] { false, true }
-            from place in GetPlaces(step, above.Mirror(isMirrored, isUpsideDown), floor)
+            from place in GetPlaces(step, moving.Mirror(isMirrored, isUpsideDown), floor)
             select place);
 
-        foreach (LinkPlace target in there)
+        foreach (LinkPlace neighborPlace in neighborPlaces)
         {
-            foreach (LinkPlace place in here)
+            foreach (LinkPlace movingPlace in movingPlaces)
             {
-                Size move = new Size(target.Squares.Location) - new Size(place.Squares.Location);
+                Size move = new Size(neighborPlace.Squares.Location) - new Size(movingPlace.Squares.Location);
 
-                if (place.Squares.Size == target.Squares.Size && stack.Space.Contains(Move(bounds, move))
-                    && HasSpaceForLanding(target, place, move) && Works(target, _neighbor) && Works(place, floor))
+                if (movingPlace.Squares.Size == neighborPlace.Squares.Size && stack.Space.Contains(Move(movingBounds, move))
+                    && HasSpaceForLanding(neighborPlace, movingPlace, move)
+                    && Works(neighborPlace, _neighbor) && Works(movingPlace, floor))
                 {
-                    stack.Layouts[_neighbor] = target.Layout;
-                    stack.Layouts[floor] = place.Layout.Move(move);
-                    stack.Links[_lower] = (step.Kind, target.Squares);
+                    stack.Layouts[_neighbor] = neighborPlace.Layout;
+                    stack.Layouts[floor] = movingPlace.Layout.Move(move);
+                    stack.Links[_lower] = (step.Kind, neighborPlace.Squares);
                     return true;
                 }
             }
@@ -113,12 +114,12 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     }
 
     /// <summary>Whether the new landings are in the same spot on both floors. A floor with corridors has none.</summary>
-    private bool HasSpaceForLanding(LinkPlace target, LinkPlace place, Size move)
+    private bool HasSpaceForLanding(LinkPlace neighbor, LinkPlace moving, Size move)
     {
-        Rectangle? landing = place.Landing is { } own ? Move(own, move) : target.Landing;
+        Rectangle? landing = moving.Landing is { } own ? Move(own, move) : neighbor.Landing;
         return landing is null
-            || ((target.Landing is null || target.Landing == landing)
-                && stack.HasSpaceForLanding(landing.Value, target.Landing is not null && _neighbor == map.LargestFloor));
+            || ((neighbor.Landing is null || neighbor.Landing == landing)
+                && stack.HasSpaceForLanding(landing.Value, neighbor.Landing is not null && _neighbor == map.LargestFloor));
     }
 
     private static Rectangle Move(Rectangle rectangle, Size by) => rectangle with { Location = rectangle.Location + by };
