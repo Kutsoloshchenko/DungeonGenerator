@@ -554,8 +554,6 @@ Generation goes from the most general decision to the most specific one. A full 
 
 This section describes the "smallest first" workflow.
 
-> **Not built yet:** on `Adjacent` floors, the code still places stairs before the floors shrink, lets rooms grow without the limit below, and has no virtual rooms or `AllowStairs`. Types without a secret room do not get the standard one yet.
-
 1. **Check the settings:** see "Checking the settings" below. This happens before anything is rolled.
 2. **Connection types:** decide one for floor 0 and up, and one for underground floors. A map can have both, but the type of a floor never changes afterwards.
 3. **Room count:** use `NumberOfRooms` from the settings, or roll a group from the type file by weight and then a number inside that group. The count covers all floors. It includes halls, but not hallways, secret rooms or paddings. Use or roll `NumberOfSecretRooms` and `NumberOfSecretPaddings` in the same way.
@@ -630,7 +628,7 @@ Then each floor that is still empty gets a room from group 2, or from group 3 if
 2. Make all rooms of the floor rectangles, and try again.
 3. Place the rooms one by one in the order above, and keep those that fit. The others are left over.
 
-Each room that is left over is then tried on every other floor its rules allow, floors that are already placed included. Every floor keeps at least one room. A padding that fits nowhere is left out with a warning. Any other room that fits nowhere is an error. Rooms are never dropped quietly, so a map always has the number of rooms that was set or rolled.
+Each room that is left over is then tried on every other floor its rules allow, floors that are already placed included. Every floor keeps at least one room. A padding that fits nowhere is left out with a warning. Before any other room is given up, its floor is cut in many more ways. If that does not help either, it is an error. Rooms are never dropped quietly, so a map always has the number of rooms that was set or rolled.
 
 **Growing and shrinking:** the largest floor goes first, then the others, going outward from it. Each floor repeats these steps:
 
@@ -655,7 +653,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 
 **Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each virtual room is divided like a floor, in two rounds:
 
-1. **At most one hall:** if a room with `IsHall` can be on this floor and fits in its size range, with a door to an open room or hallway, one is placed. What is left stays a virtual room. The `Max` of its `Count` is not checked, because it is an extra room. If several halls are possible, each is equally likely.
+1. **At most one hall:** if a room with `IsHall` can be on this floor and fits in its size range, with a door to an open room or hallway, one is placed. What is left stays a virtual room. The `Max` of its `Count` is not checked, because it is an extra room, but `MaxPerFloor` is. No hall is added if the only room on the floor is a dead end with stairs or a ladder in it. If several halls are possible, each is equally likely.
 2. **Everything else,** now that no other hall can be added. First come decoys, at most 2 extra ones per floor. The rest is cut off the floor, with a warning that the shape can be irregular.
 
 A part that another floor lies over or under, or that has rooms all around it, cannot be cut off. It becomes solid wall, whatever its size.
@@ -837,7 +835,8 @@ The new floor can be moved and mirrored, as long as it stays inside the largest 
 2. **Stairs in a new landing at the edge:** in the same spot on both floors, where it touches an open room or hallway on each. It uses a missing corner of the floor if it can. It makes the floor larger, but never larger than the start size, and on other floors never outside the largest one, whose own new landing counts as part of it.
 3. **A ladder,** in the same order: first open rooms, hallways and virtual rooms, whatever their `AllowStairs`, then a new landing for a ladder.
 4. **A ladder in a dead end,** with a warning. Any room can hold one, apart from secret rooms.
-5. If nothing works, it is an error.
+5. **A longer landing for a ladder,** with up to 4 free squares, because the open rooms of the two floors can be too far apart for the smallest one.
+6. If nothing works, it is an error.
 
 If a ladder was rolled, it starts at step 3. The only normal room on a floor counts as open, with or without a landing, so a landing can touch it and a ladder there needs no warning. It gets no stairs inside it unless it has both `PassThrough` and `AllowStairs`. Hidden floors keep their own rule for secret ladders.
 
