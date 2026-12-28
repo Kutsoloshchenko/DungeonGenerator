@@ -108,14 +108,19 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         HashSet<Point> outside = GetOutside();
 
         // Windows would give a secret room away.
-        foreach (DoorArea area in Areas.Where(area => area.Room is { IsSecret: false }))
+        foreach (PlannedRoom room in plan.Rooms.Where(room => room.Floor == floor && !room.IsSecret))
         {
-            // A window can be next to a ladder.
-            area.Room!.OutsideWalls = GetDoorSpots(SquareGeometry.GetFloor(area.Room.Squares), outside.Contains, 1)
-                .SelectMany(spot => spot.Squares)
-                .Except(area.Room.Connections.SelectMany(connection => connection.Squares))
-                .ToList();
+            room.OutsideWalls = GetOutsideWalls(SquareGeometry.GetFloor(room.Squares), room.Connections);
         }
+
+        foreach (PlannedCorridor hallway in plan.Hallways.Where(hallway => hallway.Floor == floor))
+        {
+            hallway.OutsideWalls = GetOutsideWalls(hallway.Squares, hallway.Connections);
+        }
+
+        List<Point> GetOutsideWalls(HashSet<Point> inside, List<PlannedConnection> doors) =>
+            GetDoorSpots(inside, outside.Contains, 1).SelectMany(spot => spot.Squares)
+                .Except(doors.SelectMany(door => door.Squares)).ToList();
     }
 
     /// <summary>The empty squares around everything on the floor.</summary>

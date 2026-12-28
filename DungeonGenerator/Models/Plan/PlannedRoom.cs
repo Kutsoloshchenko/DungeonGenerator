@@ -29,6 +29,8 @@ internal sealed class PlannedRoom
     /// <summary>One per door. What is on the other side lists it too.</summary>
     public List<PlannedConnection> Connections { get; set; } = [];
 
-    /// <summary>Wall squares that windows can go in. Empty means the room has no outside wall.</summary>
+    /// <summary>Wall squares that face the outside, without doors. Empty means the room has no outside wall.</summary>
     public List<Point> OutsideWalls { get; set; } = [];
+
+    public List<PlannedWindow> Windows { get; set; } = [];
 }

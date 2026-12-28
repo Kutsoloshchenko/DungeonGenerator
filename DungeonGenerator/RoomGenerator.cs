@@ -53,6 +53,7 @@ public static class RoomGenerator
 
         MapPlannerService planner = new(seed, resolved, rules);
         MapPlan plan = planner.Plan();
+        new WindowPlacingService(seed, rules, plan).PlaceWindows();
 
         return new GenerationResult(
             new Dictionary<string, byte[]>

@@ -25,4 +25,10 @@ internal sealed class PlannedCorridor
     /// <summary>One per door, listed like the ones of a room.</summary>
     // Not in the spec's table, but the way into the map can be in a hallway, and then no room lists it.
     public List<PlannedConnection> Connections { get; set; } = [];
+
+    /// <summary>Wall squares that face the outside, without doors. Not used by corridors.</summary>
+    public List<Point> OutsideWalls { get; set; } = [];
+
+    /// <summary>Not used by corridors.</summary>
+    public List<PlannedWindow> Windows { get; set; } = [];
 }

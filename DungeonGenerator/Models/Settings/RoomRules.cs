@@ -69,6 +69,12 @@ public sealed class RoomRules
     /// </summary>
     public List<string> Doors { get; set; } = [];
 
+    /// <summary>How many wall squares can be windows, all together. 0 means none, and null means no limit.</summary>
+    public int? MaxWindows { get; set; }
+
+    /// <summary>How often each window size is rolled. Empty means that 1 to 4 are equally likely.</summary>
+    public List<WindowSize> WindowSizes { get; set; } = [];
+
     public List<RequiredObject> Required { get; set; } = [];
 
     public List<OptionalObject> Optional { get; set; } = [];

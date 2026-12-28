@@ -91,6 +91,12 @@ public sealed class TypeRules
     /// <summary>Window IDs that can be used in outside walls. Empty means no windows.</summary>
     public List<string> Windows { get; set; } = [];
 
+    /// <summary>The same as <see cref="RoomRules.MaxWindows"/>, for each hallway.</summary>
+    public int? HallwayMaxWindows { get; set; }
+
+    /// <summary>The same as <see cref="RoomRules.WindowSizes"/>, for hallways.</summary>
+    public List<WindowSize> HallwayWindowSizes { get; set; } = [];
+
     public List<RoomRules> Rooms { get; set; } = [];
 
     /// <summary>How many normal rooms every map of this type has.</summary>

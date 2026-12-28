@@ -12,7 +12,7 @@ internal static class TextView
     /// <summary>
     /// One character per square: # is a wall or solid wall, a letter is the floor of a room, = is a hallway or corridor, a dot is empty.
     /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
-    /// % is the floor of a secret padding.
+    /// % is the floor of a secret padding. + is a window.
     /// </summary>
     public static string Draw(MapPlan plan, int floor)
     {
@@ -84,6 +84,13 @@ internal static class TextView
                     "secret_door" => 'S',
                     _ => 'D'
                 });
+        }
+
+        foreach (Point square in rooms.SelectMany(room => room.Windows)
+            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Windows))
+            .SelectMany(window => window.Squares))
+        {
+            squares[square.Y][square.X] = '+';
         }
 
         foreach (PlannedStairs stairs in plan.Stairs.Where(stairs => stairs.Floor == floor))

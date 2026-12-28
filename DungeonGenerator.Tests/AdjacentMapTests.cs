@@ -168,14 +168,18 @@ public class AdjacentMapTests
     {
         HashSet<Point> outside = SquareGeometry.GetOutside(GetBuiltAndSolid(map, floor));
 
-        Assert.All(map.GetNormalRooms(floor), room =>
+        Assert.All(map.GetNormalRooms(floor), room => Check(SquareGeometry.GetFloor(room.Squares), room.Connections, room.OutsideWalls));
+        Assert.All(map.GetHallways(floor), hallway => Check(hallway.Squares, hallway.Connections, hallway.OutsideWalls));
+
+        void Check(HashSet<Point> inside, List<PlannedConnection> doors, List<Point> outsideWalls)
         {
-            HashSet<Point> inside = SquareGeometry.GetFloor(room.Squares);
-            IEnumerable<Point> expected = room.Squares
-                .Where(wall => SquareGeometry.Directions.Any(step => inside.Contains(wall - step) && outside.Contains(wall + step)))
-                .Except(room.Connections.SelectMany(door => door.Squares));
-            Assert.Equal(expected.ToHashSet(), room.OutsideWalls.ToHashSet());
-        });
+            IEnumerable<Point> expected =
+                from square in inside
+                from step in SquareGeometry.Directions
+                where outside.Contains(square + step + step)
+                select square + step;
+            Assert.Equal(expected.Except(doors.SelectMany(door => door.Squares)).ToHashSet(), outsideWalls.ToHashSet());
+        }
     }));
 
     [Fact]

@@ -78,7 +78,8 @@
           "11, 2",
           "12, 2",
           "9, 4"
-        ]
+        ],
+        "Windows": []
       },
       {
         "Id": 2,
@@ -175,7 +176,8 @@
           "22, 3",
           "22, 4",
           "22, 5"
-        ]
+        ],
+        "Windows": []
       },
       {
         "Id": 3,
@@ -252,7 +254,8 @@
           "4, 22",
           "6, 21",
           "5, 22"
-        ]
+        ],
+        "Windows": []
       },
       {
         "Id": 4,
@@ -344,7 +347,8 @@
           "16, 26",
           "18, 25",
           "17, 26"
-        ]
+        ],
+        "Windows": []
       },
       {
         "Id": 5,
@@ -445,7 +449,8 @@
           "22, 14",
           "22, 15",
           "20, 17"
-        ]
+        ],
+        "Windows": []
       },
       {
         "Id": 6,
@@ -542,7 +547,8 @@
           "0, 13",
           "2, 14",
           "3, 14"
-        ]
+        ],
+        "Windows": []
       }
     ],
     "Paddings": [],
@@ -584,7 +590,9 @@
             "LeadsTo": "Room",
             "RoomId": 6
           }
-        ]
+        ],
+        "OutsideWalls": [],
+        "Windows": []
       },
       {
         "Floor": 0,
@@ -605,7 +613,9 @@
             "LeadsTo": "Room",
             "RoomId": 3
           }
-        ]
+        ],
+        "OutsideWalls": [],
+        "Windows": []
       },
       {
         "Floor": 0,
@@ -640,7 +650,9 @@
             "LeadsTo": "Room",
             "RoomId": 5
           }
-        ]
+        ],
+        "OutsideWalls": [],
+        "Windows": []
       },
       {
         "Floor": 0,
@@ -681,7 +693,9 @@
             "LeadsTo": "Room",
             "RoomId": 2
           }
-        ]
+        ],
+        "OutsideWalls": [],
+        "Windows": []
       },
       {
         "Floor": 0,
@@ -719,7 +733,9 @@
             "LeadsTo": "Room",
             "RoomId": 5
           }
-        ]
+        ],
+        "OutsideWalls": [],
+        "Windows": []
       }
     ],
     "Hallways": [],

@@ -79,7 +79,8 @@ internal enum GenerationStage
     LinkPlaces = 23,
     PaddingPurposes = 24,
     HiddenFloors = 25,
-    VirtualRooms = 26
+    VirtualRooms = 26,
+    Windows = 27
 }
 
 /// <summary>What is on the other side of a door.</summary>

@@ -28,6 +28,8 @@ public sealed class RuleLoaderTests : IDisposable
 
         RoomRules bedroom = rules.Rooms.Single(room => room.Purpose == "Bedroom");
         Assert.Equal(4, bedroom.ScalesEvery);
+        Assert.Equal((6, 12), (bedroom.MaxWindows, rules.HallwayMaxWindows));
+        Assert.Equal([(1, 25), (2, 60), (3, 15)], bedroom.WindowSizes.Select(size => (size.Size, size.Weight)));
         Assert.Equal((0, null), (bedroom.OnFloors.Min, bedroom.OnFloors.Max));
     }
 
