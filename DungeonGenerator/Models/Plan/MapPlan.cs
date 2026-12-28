@@ -39,9 +39,11 @@ internal sealed class MapPlan
     // Not in the spec's table. The stairs are placed later, and must know that these cannot be normal stairs.
     public List<int> FloorsWithLadderInAnyRoom { get; set; } = [];
 
+    /// <summary>The stairs and ladders of a floor.</summary>
+    public IEnumerable<PlannedStairs> GetStairs(int floor) => Stairs.Where(stairs => stairs.Floor == floor);
+
     /// <summary>Every square of a floor with stairs or a ladder.</summary>
-    public IEnumerable<Point> GetStairsSquares(int floor) =>
-        Stairs.Where(stairs => stairs.Floor == floor).SelectMany(stairs => stairs.Squares);
+    public IEnumerable<Point> GetStairsSquares(int floor) => GetStairs(floor).SelectMany(stairs => stairs.Squares);
 
     /// <summary>Links a floor to the one above it.</summary>
     /// <param name="squares">Where the stairs or ladder are, on both floors.</param>

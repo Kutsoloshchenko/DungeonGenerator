@@ -45,6 +45,7 @@ public static class RoomGenerator
     {
         GenerationSettings resolved = settings.Copy();
         TypeRules rules = SettingsService.Resolve(seed, resolved, rulesPath);
+        Dictionary<string, ObjectRules> objects = RuleLoader.LoadObjects(rulesPath);
 
         if (resolved.Scope != GenerationScope.Map)
         {
@@ -54,6 +55,8 @@ public static class RoomGenerator
         MapPlannerService planner = new(seed, resolved, rules);
         MapPlan plan = planner.Plan();
         new WindowPlacingService(seed, rules, plan).PlaceWindows();
+        FurniturePlacingService furniture = new(seed, rules, objects, plan);
+        furniture.PlaceFurniture();
 
         return new GenerationResult(
             new Dictionary<string, byte[]>
@@ -61,7 +64,7 @@ public static class RoomGenerator
                 ["GenerationSettings.input.json"] = Encoding.UTF8.GetBytes(input),
                 ["GenerationSettings.resolved.json"] = Encoding.UTF8.GetBytes(ToJson(resolved))
             },
-            planner.Warnings)
+            [.. planner.Warnings, .. furniture.Warnings])
         {
             Plan = plan
         };

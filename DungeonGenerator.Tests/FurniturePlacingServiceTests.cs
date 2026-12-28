@@ -1,0 +1,360 @@
+using System.Drawing;
+using Newtonsoft.Json;
+
+namespace DungeonGenerator.Tests;
+
+/// <summary>Furniture on the saved houses, and the single rules on made-up rooms.</summary>
+public class FurniturePlacingServiceTests
+{
+    private const int Seeds = 4;
+
+    private static readonly Dictionary<string, ObjectRules> Shipped = RuleLoader.LoadObjects(RulesFolder.Shipped);
+
+    /// <summary>Every room and hallway of the houses with its furniture, for a few seeds.</summary>
+    private static readonly Lazy<List<Place>> Places = new(() =>
+        (from seed in Enumerable.Range(1, Seeds)
+         from house in TestHouse.LoadAll()
+         from place in PlaceFurniture(house, seed)
+         select place).ToList());
+
+    /// <summary>A room or hallway of a house.</summary>
+    /// <param name="Inside">The squares inside its walls.</param>
+    /// <param name="Warnings">The ones about this room.</param>
+    private sealed record Place(
+        string Name, HashSet<Point> Inside, List<PlannedStairs> Stairs, List<PlannedConnection> Doors, List<PlannedWindow> Windows,
+        List<PlannedObject> Objects, List<ObjectEntry> Entries, IntRange Fullness, List<string> Warnings)
+    {
+        public HashSet<Point> StairSquares => [.. Stairs.SelectMany(end => end.Squares)];
+
+        public HashSet<Point> Blocked =>
+            [.. Objects.Where(placed => Shipped[placed.Item].BlocksMovement).SelectMany(placed => placed.Squares)];
+
+        /// <summary>Where people can walk without crossing stairs.</summary>
+        public HashSet<Point> Open => [.. Inside.Except(Blocked).Except(StairSquares)];
+
+        public HashSet<Point> InFrontOfDoors(bool isSecret) =>
+        [
+            .. Doors.Where(door => door.Door == "secret_door" == isSecret).SelectMany(door => door.Squares)
+                .SelectMany(GetBeside).Where(Inside.Contains)
+        ];
+
+        /// <summary>A secret door looks like a wall.</summary>
+        public bool IsWall(Point square) =>
+            !Inside.Contains(square) && !Doors.Exists(door => door.Door != "secret_door" && door.Squares.Contains(square));
+    }
+
+    private static List<Place> PlaceFurniture(TestHouse house, long seed)
+    {
+        (string name, TypeRules rules, MapPlan plan) = house;
+
+        // Without this, a room that is skipped would keep what is saved in the house.
+        ClearFurniture(plan);
+        FurniturePlacingService service = new(seed, rules, Shipped, plan);
+        service.PlaceFurniture();
+
+        return
+        [
+            .. from room in plan.Rooms
+               let rule = rules.GetRoom(room.Purpose)
+               let inside = SquareGeometry.GetFloor(room.Squares)
+               select new Place($"{name}, seed {seed}, {room.Purpose} {room.Id}", inside, GetStairs(room.Floor, inside),
+                   room.Connections, room.Windows, room.Objects, GetFurniture(rule.Objects), rule.Fullness,
+                   service.Warnings.Where(warning => warning.StartsWith($"{room.Purpose} {room.Id} ")).ToList()),
+            .. from hallway in plan.Hallways
+               select new Place($"{name}, seed {seed}, hallway on floor {hallway.Floor}", hallway.Squares,
+                   GetStairs(hallway.Floor, hallway.Squares), hallway.Connections, hallway.Windows, hallway.Objects,
+                   GetFurniture(rules.HallwayObjects), rules.HallwayFullness, [])
+        ];
+
+        List<PlannedStairs> GetStairs(int floor, HashSet<Point> inside) =>
+            plan.Stairs.Where(end => end.Floor == floor && inside.Overlaps(end.Squares)).ToList();
+
+        static List<ObjectEntry> GetFurniture(List<ObjectEntry> entries) =>
+            entries.Where(entry => Shipped[entry.AnyOf[0]].Layer == ObjectLayer.Furniture).ToList();
+    }
+
+    private static void ClearFurniture(MapPlan plan)
+    {
+        plan.Rooms.ForEach(room => room.Objects = []);
+        plan.Hallways.ForEach(hallway => hallway.Objects = []);
+    }
+
+    [Fact]
+    public void Objects_are_on_the_floor_and_never_on_top_of_each_other() => Assert.All(Places.Value, place =>
+    {
+        List<Point> squares = place.Objects.SelectMany(placed => placed.Squares).ToList();
+        Assert.Empty(squares.Except(place.Inside));
+        Assert.Equal(squares.Count, squares.Distinct().Count());
+    });
+
+    [Fact]
+    public void Objects_have_the_right_size_and_shape() => Assert.All(Places.Value, place =>
+        Assert.All(place.Objects, placed =>
+        {
+            Size size = SquareGeometry.GetBounds([.. placed.Squares]).Size;
+            Assert.Equal(placed.Squares.Count, size.Width * size.Height);
+
+            if (Shipped[placed.Item].FixedSize is { } known)
+            {
+                Assert.True(size == known || size == new Size(known.Height, known.Width), $"{place.Name}, {placed.Item}");
+            }
+            else
+            {
+                Assert.Contains(place.Entries, entry => entry.AnyOf.Contains(placed.Item)
+                    && placed.Squares.Count >= entry.Size.Min && placed.Squares.Count <= entry.Size.Max);
+            }
+        }));
+
+    [Fact]
+    public void The_way_to_doors_and_stairs_stays_free() => Assert.All(Places.Value, place =>
+    {
+        HashSet<Point> covered = [.. place.Objects.SelectMany(placed => placed.Squares)];
+
+        Assert.False(covered.Overlaps(place.InFrontOfDoors(isSecret: false)), place.Name);
+        Assert.False(covered.Overlaps(place.StairSquares), place.Name);
+        Assert.False(place.Blocked.Overlaps(place.InFrontOfDoors(isSecret: true)), place.Name);
+        Assert.All(place.Stairs, end =>
+            Assert.Contains(end.Squares.SelectMany(GetBeside), square => place.Open.Contains(square) && !covered.Contains(square)));
+    });
+
+    [Fact]
+    public void All_open_squares_are_connected_and_every_object_has_one_beside_it() => Assert.All(Places.Value, place =>
+    {
+        Assert.True(SquareGeometry.GetPieces(place.Open).Count == 1, place.Name);
+        Assert.All(place.Objects.Where(placed => !Shipped[placed.Item].HangsOnWall), placed =>
+            Assert.Contains(placed.Squares.SelectMany(GetBeside).Except(placed.Squares), place.Open.Contains));
+    });
+
+    [Fact]
+    public void An_open_front_stays_open_and_is_away_from_a_wall() => Assert.All(Places.Value, place =>
+        Assert.All(place.Objects.Where(placed => Shipped[placed.Item].HasOpenFront), placed =>
+        {
+            bool isAtWall = placed.Squares.SelectMany(GetBeside).Any(place.IsWall);
+            Assert.Contains(SquareGeometry.Directions, step =>
+                placed.Squares.Select(square => square + step).Except(placed.Squares).All(place.Open.Contains)
+                && (!isAtWall || placed.Squares.Exists(square => place.IsWall(square - step))));
+        }));
+
+    [Fact]
+    public void Two_objects_of_the_same_kind_never_touch_unless_they_are_always_1x1() => Assert.All(Places.Value, place =>
+        Assert.All(place.Objects.Where(placed => Shipped[placed.Item].FixedSize != new Size(1, 1)), placed =>
+            Assert.DoesNotContain(place.Objects.Where(other => other != placed && other.Item == placed.Item),
+                other => other.Squares.SelectMany(GetBeside).Intersect(placed.Squares).Any())));
+
+    [Fact]
+    public void Things_on_a_wall_are_never_in_a_corner_or_at_a_window() => Assert.All(Places.Value, place =>
+    {
+        List<Point> windows = place.Windows.SelectMany(window => window.Squares).ToList();
+
+        Assert.All(place.Objects.Where(placed => Shipped[placed.Item].HangsOnWall), placed =>
+        {
+            Assert.Contains(SquareGeometry.Directions, step => placed.Squares.TrueForAll(square => place.IsWall(square + step)));
+            Assert.All(placed.Squares, square =>
+            {
+                List<Point> walls = GetBeside(square).Where(place.IsWall).ToList();
+                Assert.Empty(walls.Intersect(windows));
+                Assert.True(walls.TrueForAll(wall => wall.X == square.X) || walls.TrueForAll(wall => wall.Y == square.Y), place.Name);
+            });
+        });
+    });
+
+    [Fact]
+    public void Counts_stay_in_their_range_or_give_a_warning() => Assert.All(Places.Value, place =>
+    {
+        int missing = 0;
+
+        // A room can have two entries for the same objects, such as a large and a small table.
+        foreach (var entries in place.Entries.GroupBy(entry => string.Join(" or ", entry.AnyOf)))
+        {
+            int count = place.Objects.Count(placed => entries.First().AnyOf.Contains(placed.Item));
+            Assert.True(count <= entries.Sum(entry => (long)(entry.Count.Max ?? int.MaxValue)), $"{place.Name}, {entries.Key}");
+
+            if (count < entries.Sum(entry => entry.Count.Min ?? 0))
+            {
+                missing++;
+                Assert.Contains(place.Warnings, warning => warning.Contains($" {entries.Key},"));
+            }
+        }
+
+        Assert.Equal(missing, place.Warnings.Count);
+    });
+
+    [Fact]
+    public void Only_the_last_object_or_the_minimum_can_pass_the_fullness() => Assert.All(Places.Value, place =>
+    {
+        int required = place.Entries.Sum(entry => entry.Count.Min ?? 0);
+
+        if (place.Objects.Count > required)
+        {
+            int covered = place.Objects.SkipLast(1).Sum(placed => placed.Squares.Count);
+            Assert.True(covered * 100 < place.Fullness.Max * place.Inside.Count, place.Name);
+        }
+    });
+
+    [Fact]
+    public void The_same_seed_gives_the_same_furniture()
+    {
+        Assert.Equal(GetObjects(1), GetObjects(1));
+        Assert.NotEqual(GetObjects(1), GetObjects(2));
+
+        static string GetObjects(long seed) => JsonConvert.SerializeObject(TestHouse.LoadAll()
+            .SelectMany(house => PlaceFurniture(house, seed)).Select(place => place.Objects));
+    }
+
+    [Fact]
+    public void Nothing_else_in_the_plan_changes() => Assert.All(TestHouse.LoadAll(), house =>
+    {
+        string before = GetPlanWithoutFurniture();
+        PlaceFurniture(house, 1);
+        Assert.Equal(before, GetPlanWithoutFurniture());
+
+        string GetPlanWithoutFurniture()
+        {
+            ClearFurniture(house.Plan);
+            return JsonConvert.SerializeObject(house.Plan);
+        }
+    });
+
+    [Fact]
+    public void Wall_counts_for_each_square() => Assert.All(PlaceOne(new() { FixedSize = new(1, 2), Likes = { ["wall"] = 1 } }),
+        squares => Assert.Equal(2, squares.Count(IsAtWall)));
+
+    [Fact]
+    public void Touches_wall_counts_once()
+    {
+        List<int> counts = PlaceOne(new() { FixedSize = new(1, 2), Likes = { ["touches_wall"] = 1 } })
+            .Select(squares => squares.Count(IsAtWall)).ToList();
+
+        // Some stand along the wall, and some with only one end at it.
+        Assert.Equal([1, 2], counts.Distinct().Order());
+    }
+
+    [Fact]
+    public void Corner_counts_where_two_walls_meet() => Assert.All(PlaceOne(new() { FixedSize = new(1, 1), Likes = { ["corner"] = 1 } }),
+        squares => Assert.True(squares[0].X is 1 or 5 && squares[0].Y is 1 or 5));
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(-1, false)]
+    public void Window_counts_in_front_of_it(int points, bool isAtWindow) => Assert.All(
+        PlaceOne(new() { FixedSize = new(1, 1), Likes = { ["window"] = points } }, new PlannedWindow { Squares = [new(3, 0)] }),
+        squares => Assert.Equal(isAtWindow, squares[0] == new Point(3, 1)));
+
+    /// <summary>
+    /// The first object is always at the left end of a room that is one square wide. The second one likes it with 4 points,
+    /// so it stands right beside it, unless it gets more points at the window.
+    /// </summary>
+    [Theory]
+    [InlineData(2, 3, 2)] // 3 for the window and half of 4 is more than 4.
+    [InlineData(2, 1, 1)] // 1 for the window and half of 4 is less than 4.
+    [InlineData(3, 3, 1)] // Too far away for any points, so the window is not enough.
+    public void An_object_counts_half_with_one_square_in_between(int windowDistance, int windowPoints, int expectedDistance)
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["first"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["corner"] = 1 } },
+            ["second"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["first"] = 4, ["window"] = windowPoints } }
+        };
+
+        // The door keeps the other end empty.
+        PlannedRoom room = MakeRoom(new(0, 0, 9, 3));
+        room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(8, 1)] });
+        room.Windows.Add(new PlannedWindow { Squares = [new(1 + windowDistance, 0)] });
+
+        Assert.All(PlaceInRoom(room, objects, MakeEntry(["first"]), MakeEntry(["second"])), result =>
+            Assert.Equal([new(1, 1), new(1 + expectedDistance, 1)], result.Objects.Select(placed => placed.Squares[0])));
+    }
+
+    [Fact]
+    public void A_required_object_gets_smaller_before_another_one_is_used()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["bed"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(3, 3), BlocksMovement = true },
+            ["box"] = new() { Layer = ObjectLayer.Furniture, BlocksMovement = true }
+        };
+        PlannedRoom room = MakeRoom(new(0, 0, 4, 4));
+
+        // Only 1 and 2 squares fit without closing the room, and the bed never does.
+        ObjectEntry entry = MakeEntry(["bed", "box"]);
+        entry.Size = new IntRange { Min = 1, Max = 4 };
+        List<(List<PlannedObject> Objects, List<string> Warnings)> results = PlaceInRoom(room, objects, entry);
+        Assert.All(results, result => Assert.Equal(("box", 0), (Assert.Single(result.Objects).Item, result.Warnings.Count)));
+        Assert.Equal([1, 2], results.Select(result => result.Objects[0].Squares.Count).Distinct().Order());
+
+        Assert.All(PlaceInRoom(room, objects, MakeEntry(["bed"])), result =>
+        {
+            Assert.Empty(result.Objects);
+            Assert.Contains("bed", Assert.Single(result.Warnings));
+        });
+    }
+
+    [Fact]
+    public void A_room_is_filled_by_weight_until_it_is_full_enough()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["often"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) },
+            ["rare"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) },
+            ["never"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) },
+            ["clutter"] = new() { Layer = ObjectLayer.Clutter }
+        };
+        ObjectEntry[] entries =
+        [
+            new() { AnyOf = ["often"], Weight = 9 }, new() { AnyOf = ["rare"], Weight = 1 },
+            new() { AnyOf = ["never"] }, new() { AnyOf = ["clutter"], Weight = 100 }
+        ];
+
+        // 40% of the 25 squares.
+        List<List<PlannedObject>> rooms = PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, 40, entries)
+            .Select(result => result.Objects).ToList();
+
+        Assert.All(rooms, placed => Assert.Equal(10, placed.Count));
+        List<string> items = rooms.SelectMany(placed => placed).Select(placed => placed.Item).ToList();
+        Assert.Equal(["often", "rare"], items.Distinct().Order());
+        Assert.InRange(items.Count(item => item == "often"), 420, 480);
+    }
+
+    /// <summary>Places one object in a room with 5x5 squares inside its walls, with 50 seeds.</summary>
+    /// <returns>Its squares for each seed.</returns>
+    private static List<List<Point>> PlaceOne(ObjectRules rule, params PlannedWindow[] windows)
+    {
+        rule.Layer = ObjectLayer.Furniture;
+        PlannedRoom room = MakeRoom(new(0, 0, 7, 7));
+        room.Windows.AddRange(windows);
+
+        return PlaceInRoom(room, new() { ["thing"] = rule }, MakeEntry(["thing"]))
+            .Select(result => Assert.Single(result.Objects).Squares).ToList();
+    }
+
+    /// <summary>For the rooms of <see cref="PlaceOne"/>.</summary>
+    private static bool IsAtWall(Point square) => square.X is 1 or 5 || square.Y is 1 or 5;
+
+    private static ObjectEntry MakeEntry(List<string> anyOf) => new() { AnyOf = anyOf, Count = new IntRange { Min = 1, Max = 1 } };
+
+    private static PlannedRoom MakeRoom(Rectangle bounds) =>
+        new() { Id = 1, Purpose = "Den", Bounds = bounds, Shape = RoomShape.Rectangle, Squares = SquareGeometry.GetSquares([bounds]) };
+
+    private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(
+        PlannedRoom room, Dictionary<string, ObjectRules> objects, params ObjectEntry[] entries) =>
+        PlaceInRoom(room, objects, 0, entries);
+
+    /// <summary>Fills a room with 50 seeds.</summary>
+    private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(
+        PlannedRoom room, Dictionary<string, ObjectRules> objects, int fullness, params ObjectEntry[] entries)
+    {
+        TypeRules rules = new()
+        {
+            Rooms = [new RoomRules { Purpose = "Den", Objects = [.. entries], Fullness = new() { Min = fullness, Max = fullness } }]
+        };
+
+        return Enumerable.Range(1, 50).Select(seed =>
+        {
+            FurniturePlacingService service = new(seed, rules, objects, new MapPlan { Rooms = [room] });
+            service.PlaceFurniture();
+            return (room.Objects, service.Warnings);
+        }).ToList();
+    }
+
+    private static IEnumerable<Point> GetBeside(Point square) => SquareGeometry.Directions.Select(step => square + step);
+}

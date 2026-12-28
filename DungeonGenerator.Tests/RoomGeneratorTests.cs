@@ -28,9 +28,13 @@ public class RoomGeneratorTests
     }
 
     [Fact]
-    public void The_plan_has_windows() => Assert.Contains(
-        RoomGenerator.Generate(21, new GenerationSettings { Type = "Village" }, RulesFolder.Shipped).Plan!.Rooms,
-        room => room.Windows.Count > 0);
+    public void The_plan_has_windows_and_furniture()
+    {
+        MapPlan plan = RoomGenerator.Generate(21, new GenerationSettings { Type = "Village" }, RulesFolder.Shipped).Plan!;
+
+        Assert.Contains(plan.Rooms, room => room.Windows.Count > 0);
+        Assert.Contains(plan.Rooms, room => room.Objects.Count > 0);
+    }
 
     [Fact]
     public void The_settings_of_the_caller_are_not_changed()

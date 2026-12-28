@@ -33,4 +33,7 @@ internal sealed class PlannedRoom
     public List<Point> OutsideWalls { get; set; } = [];
 
     public List<PlannedWindow> Windows { get; set; } = [];
+
+    /// <summary>The furniture, in the order it was placed.</summary>
+    public List<PlannedObject> Objects { get; set; } = [];
 }

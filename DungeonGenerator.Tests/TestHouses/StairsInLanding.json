@@ -129,6 +129,34 @@
               "7, 8"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "3, 6",
+              "4, 6",
+              "5, 6"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "4, 7"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "4, 5"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "2, 6"
+            ]
+          }
         ]
       },
       {
@@ -231,6 +259,34 @@
               "0, 2"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "work_spot",
+            "Squares": [
+              "1, 1"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "1, 2",
+              "2, 2",
+              "3, 2"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "4, 2"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "6, 1"
+            ]
+          }
         ]
       },
       {
@@ -306,6 +362,17 @@
               "7, 5"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "double_sleeping_spot",
+            "Squares": [
+              "5, 4",
+              "6, 4",
+              "5, 5",
+              "6, 5"
+            ]
+          }
         ]
       },
       {
@@ -355,7 +422,17 @@
           "0, 12",
           "2, 13"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "2, 10",
+              "2, 11",
+              "2, 12"
+            ]
+          }
+        ]
       },
       {
         "Id": 5,
@@ -410,7 +487,23 @@
           "7, 12",
           "6, 13"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "4, 12",
+              "5, 12",
+              "6, 12"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "6, 10"
+            ]
+          }
+        ]
       }
     ],
     "Paddings": [
@@ -463,6 +556,14 @@
               "8, 4"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "8, 3"
+            ]
+          }
         ]
       },
       {
@@ -505,6 +606,14 @@
             "Item": "window",
             "Squares": [
               "8, 1"
+            ]
+          }
+        ],
+        "Objects": [
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "8, 2"
             ]
           }
         ]

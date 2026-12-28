@@ -124,6 +124,36 @@
               "11, 0"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "8, 2",
+              "9, 2",
+              "8, 3",
+              "9, 3"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "9, 1"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "6, 3",
+              "6, 4"
+            ]
+          },
+          {
+            "Item": "hearth",
+            "Squares": [
+              "11, 4"
+            ]
+          }
         ]
       },
       {
@@ -226,6 +256,60 @@
               "12, 8"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "work_spot",
+            "Squares": [
+              "11, 8"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "10, 9",
+              "11, 9"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "9, 9"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "8, 9"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "8, 8"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "9, 8",
+              "10, 8"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "6, 8",
+              "6, 9"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "7, 7",
+              "7, 8"
+            ]
+          }
         ]
       },
       {
@@ -318,6 +402,33 @@
               "3, 0"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "single_sleeping_spot",
+            "Squares": [
+              "3, 4",
+              "4, 4"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "1, 4"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "3, 3"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "3, 2"
+            ]
+          }
         ]
       },
       {
@@ -367,7 +478,22 @@
           "5, 13",
           "7, 14"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "6, 13",
+              "7, 13"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "6, 11"
+            ]
+          }
+        ]
       },
       {
         "Id": 5,
@@ -397,7 +523,15 @@
         ],
         "Connections": [],
         "OutsideWalls": [],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "10, 6"
+            ]
+          }
+        ]
       }
     ],
     "Paddings": [

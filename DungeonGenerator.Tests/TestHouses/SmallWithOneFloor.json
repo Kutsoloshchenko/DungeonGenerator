@@ -147,6 +147,46 @@
               "0, 4"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "2, 5",
+              "3, 5",
+              "4, 5"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "2, 4"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "1, 2"
+            ]
+          },
+          {
+            "Item": "hearth",
+            "Squares": [
+              "2, 1"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "7, 5"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "2, 2"
+            ]
+          }
         ]
       },
       {
@@ -211,6 +251,40 @@
             "Squares": [
               "5, 0",
               "6, 0"
+            ]
+          }
+        ],
+        "Objects": [
+          {
+            "Item": "work_spot",
+            "Squares": [
+              "5, 1"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "6, 1",
+              "6, 2"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "7, 1"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "4, 1"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "5, 2",
+              "5, 3"
             ]
           }
         ]
@@ -308,6 +382,46 @@
             "Item": "window",
             "Squares": [
               "10, 7"
+            ]
+          }
+        ],
+        "Objects": [
+          {
+            "Item": "single_sleeping_spot",
+            "Squares": [
+              "10, 1",
+              "11, 1"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "10, 2"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "11, 6"
+            ]
+          },
+          {
+            "Item": "single_sleeping_spot",
+            "Squares": [
+              "10, 5",
+              "11, 5"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "9, 1"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "10, 4"
             ]
           }
         ]

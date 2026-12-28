@@ -79,7 +79,33 @@
           "12, 2",
           "9, 4"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "10, 7"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "10, 3"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "12, 6"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "12, 3"
+            ]
+          }
+        ]
       },
       {
         "Id": 2,
@@ -177,7 +203,51 @@
           "22, 4",
           "22, 5"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "20, 4"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "17, 3"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "17, 4"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "19, 3"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "21, 2"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "21, 4"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "20, 1"
+            ]
+          }
+        ]
       },
       {
         "Id": 3,
@@ -255,7 +325,51 @@
           "6, 21",
           "5, 22"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "5, 21"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "4, 19"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "3, 20"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "4, 20"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "2, 17"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "2, 21"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "4, 21"
+            ]
+          }
+        ]
       },
       {
         "Id": 4,
@@ -348,7 +462,63 @@
           "18, 25",
           "17, 26"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "15, 22"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "15, 23"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "14, 21"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "15, 21"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "18, 23"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "13, 23"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "14, 22"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "16, 23"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "16, 21"
+            ]
+          }
+        ]
       },
       {
         "Id": 5,
@@ -450,7 +620,81 @@
           "22, 15",
           "20, 17"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "17, 11"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "20, 14"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "16, 15"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "19, 15"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "20, 16"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "21, 15"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "21, 13"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "19, 12"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "21, 12"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "18, 13"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "16, 13"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "16, 12"
+            ]
+          }
+        ]
       },
       {
         "Id": 6,
@@ -548,7 +792,51 @@
           "2, 14",
           "3, 14"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "5, 12"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "2, 8"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "5, 11"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "4, 13"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "3, 11"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "2, 11"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "4, 11"
+            ]
+          }
+        ]
       }
     ],
     "Paddings": [],
@@ -592,7 +880,8 @@
           }
         ],
         "OutsideWalls": [],
-        "Windows": []
+        "Windows": [],
+        "Objects": []
       },
       {
         "Floor": 0,
@@ -615,7 +904,8 @@
           }
         ],
         "OutsideWalls": [],
-        "Windows": []
+        "Windows": [],
+        "Objects": []
       },
       {
         "Floor": 0,
@@ -652,7 +942,8 @@
           }
         ],
         "OutsideWalls": [],
-        "Windows": []
+        "Windows": [],
+        "Objects": []
       },
       {
         "Floor": 0,
@@ -695,7 +986,8 @@
           }
         ],
         "OutsideWalls": [],
-        "Windows": []
+        "Windows": [],
+        "Objects": []
       },
       {
         "Floor": 0,
@@ -735,7 +1027,8 @@
           }
         ],
         "OutsideWalls": [],
-        "Windows": []
+        "Windows": [],
+        "Objects": []
       }
     ],
     "Hallways": [],

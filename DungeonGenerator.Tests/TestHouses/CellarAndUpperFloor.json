@@ -122,6 +122,29 @@
               "15, 4"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "9, 7",
+              "9, 8",
+              "9, 9"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "14, 5"
+            ]
+          },
+          {
+            "Item": "double_sitting_spot",
+            "Squares": [
+              "13, 4",
+              "14, 4"
+            ]
+          }
         ]
       },
       {
@@ -190,6 +213,21 @@
             "Squares": [
               "12, 10",
               "13, 10"
+            ]
+          }
+        ],
+        "Objects": [
+          {
+            "Item": "work_spot",
+            "Squares": [
+              "14, 7"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "12, 7",
+              "12, 8"
             ]
           }
         ]
@@ -288,6 +326,23 @@
               "2, 3"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "double_sleeping_spot",
+            "Squares": [
+              "1, 4",
+              "2, 4",
+              "1, 5",
+              "2, 5"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "1, 9"
+            ]
+          }
         ]
       },
       {
@@ -355,6 +410,17 @@
               "9, 10"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "double_sleeping_spot",
+            "Squares": [
+              "8, 8",
+              "9, 8",
+              "8, 9",
+              "9, 9"
+            ]
+          }
         ]
       },
       {
@@ -418,7 +484,25 @@
           "15, 6",
           "14, 7"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "14, 4",
+              "14, 5",
+              "14, 6"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "11, 4",
+              "11, 5",
+              "11, 6"
+            ]
+          }
+        ]
       },
       {
         "Id": 6,
@@ -513,6 +597,30 @@
               "7, 10"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "6, 5",
+              "6, 6",
+              "6, 7",
+              "6, 8",
+              "6, 9"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "7, 9"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "5, 9"
+            ]
+          }
         ]
       },
       {
@@ -586,6 +694,16 @@
               "4, 10"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "3, 8",
+              "4, 8",
+              "5, 8"
+            ]
+          }
         ]
       },
       {
@@ -634,7 +752,21 @@
           }
         ],
         "OutsideWalls": [],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "12, 9"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "13, 8"
+            ]
+          }
+        ]
       }
     ],
     "Paddings": [],
@@ -683,6 +815,14 @@
               "11, 2"
             ]
           }
+        ],
+        "Objects": [
+          {
+            "Item": "storage",
+            "Squares": [
+              "12, 1"
+            ]
+          }
         ]
       },
       {
@@ -714,7 +854,15 @@
           "11, 2",
           "14, 2"
         ],
-        "Windows": []
+        "Windows": [],
+        "Objects": [
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "12, 1"
+            ]
+          }
+        ]
       },
       {
         "Floor": 1,
@@ -814,6 +962,34 @@
             "Item": "window",
             "Squares": [
               "6, 3"
+            ]
+          }
+        ],
+        "Objects": [
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "11, 4"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "5, 4"
+            ]
+          },
+          {
+            "Item": "double_sitting_spot",
+            "Squares": [
+              "7, 4",
+              "8, 4"
+            ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "14, 4",
+              "14, 5"
             ]
           }
         ]
