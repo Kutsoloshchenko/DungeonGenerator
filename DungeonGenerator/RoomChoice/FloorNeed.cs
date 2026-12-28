@@ -31,14 +31,27 @@ internal sealed record FloorNeed(int Floor, bool IsOpenRoom)
 
     /// <summary>How many of the needs can get a room of their own.</summary>
     /// <param name="rooms">The rooms that do not have a floor yet.</param>
+    /// <param name="placed">The rooms that already have a floor. They count for MaxPerFloor.</param>
     public static int CountFilled(
-        FloorWorkflows workflows, FloorRange range, List<FloorNeed> needs, IEnumerable<RoomRules> rooms)
+        FloorWorkflows workflows, FloorRange range, List<FloorNeed> needs, IEnumerable<RoomRules> rooms,
+        List<(RoomRules Rule, int Floor)> placed)
     {
         List<(RoomRules Rule, List<int> Floors)> left = rooms
-            .Select(rule => (rule, workflows.GetAllowedFloors(rule, range)))
+            .GroupBy(rule => rule)
+            .SelectMany(group => group.Select((rule, index) => (rule, GetFloors(rule, index))))
             .ToList();
         int[] roomOf = Enumerable.Repeat(-1, needs.Count).ToArray();
         return Enumerable.Range(0, needs.Count).Count(need => TryFill(need, []));
+
+        // Only the largest floor can need several rooms. If it cannot take that many with the same purpose, only the
+        // first of them can go there. Which ones does not matter, because they are all the same.
+        List<int> GetFloors(RoomRules rule, int index) => workflows.GetAllowedFloors(rule, range)
+            .Where(floor =>
+            {
+                int free = (rule.MaxPerFloor ?? int.MaxValue) - placed.Count(room => room == (rule, floor));
+                return index < free || needs.Count(need => need.Floor == floor) <= free;
+            })
+            .ToList();
 
         // Takes a room from another need if that one can get a different room.
         bool TryFill(int need, HashSet<int> tried)

@@ -75,7 +75,9 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
                 .Where(room => rooms.GetRule(room).PassThrough || !need.IsOpenRoom)
                 .Where(room => CanTakeOneMore(need.Floor, room))
                 .Where(room => FloorNeed.CountFilled(workflows, _floors.Range, otherNeeds,
-                    left.Where(other => other != room).Select(rooms.GetRule)) == otherNeeds.Count)
+                    left.Where(other => other != room).Select(rooms.GetRule),
+                    [.. _placed.Select(other => (rooms.GetRule(other), other.Floor)), (rooms.GetRule(room), need.Floor)])
+                    == otherNeeds.Count)
                 .ToList();
             List<PlannedRoom> required = candidates.Except(_optional).ToList();
 

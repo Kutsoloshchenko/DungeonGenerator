@@ -52,15 +52,15 @@ internal sealed class PurposePicker(long seed, string? type, TypeRules rules, Fl
                 .Where(rule => rule.HasEntrance && workflows.GetAllowedFloors(rule, range).Contains(0))
                 .MinBy(rule => workflows.GetAllowedFloors(rule, range).Count);
             List<RoomRules> left = [.. rooms];
-            List<FloorNeed> needs = FloorNeed.FindAll(
-                workflows, range, largestFloor, shape, entrance is null ? [] : [(entrance, 0)]);
+            List<(RoomRules, int)> placed = entrance is null ? [] : [(entrance, 0)];
+            List<FloorNeed> needs = FloorNeed.FindAll(workflows, range, largestFloor, shape, placed);
 
             if (entrance is not null)
             {
                 left.Remove(entrance);
             }
 
-            return needs.Count - FloorNeed.CountFilled(workflows, range, needs, left);
+            return needs.Count - FloorNeed.CountFilled(workflows, range, needs, left, placed);
         }
     }
 
