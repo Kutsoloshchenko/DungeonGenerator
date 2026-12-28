@@ -12,7 +12,7 @@ namespace DungeonGenerator;
 /// space that no room may take is a virtual room.</item>
 /// <item>Let the rooms grow while the floor shrinks: <see cref="Grow"/>.</item>
 /// <item>Put the finished floor over the one next to it, with stairs or a ladder: <see cref="Link"/>.</item>
-/// <item>Put halls and decoys in the virtual rooms: <see cref="FillVirtualRooms"/>.</item>
+/// <item>Put decoys in the virtual rooms: <see cref="FillVirtualRooms"/>.</item>
 /// <item>Cut off the rest, or make it solid wall: <see cref="CutOffVirtualRooms"/>.</item>
 /// <item>Add the doors: <see cref="AddDoors"/>.</item>
 /// </list>

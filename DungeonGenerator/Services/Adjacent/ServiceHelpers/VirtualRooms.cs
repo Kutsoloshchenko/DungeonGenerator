@@ -13,11 +13,15 @@ internal sealed class VirtualRooms(long seed, TypeRules rules, MapDraft map, Flo
 
     private readonly SeededRandom _random = SeededRandom.ForRoom(seed, GenerationStage.VirtualRooms, floor);
 
-    /// <summary>Adds halls, and then decoys in what is left. Nothing on the floor is moved for them.</summary>
+    /// <summary>Adds decoys with the size of a secret room. Nothing on the floor is moved for them.</summary>
     public void Fill()
     {
-        AddHalls();
-        AddDecoys();
+        List<RoomRules> secrets = rules.Rooms.Where(rule => rule.IsSecret && map.Rooms.CanBeOn(rule, floor)).ToList();
+
+        for (int i = 0; i < MostDecoys; i++)
+        {
+            TryAdd(secrets, _ => true, (layout, _, place) => layout with { Paddings = [.. layout.Paddings, place] });
+        }
     }
 
     /// <summary>
@@ -46,7 +50,10 @@ internal sealed class VirtualRooms(long seed, TypeRules rules, MapDraft map, Flo
     private static IEnumerable<Point> GetCovered(FloorLayout layout) =>
         FloorLayout.GetSquares([FloorLayout.GetBounds(layout.Built)]).Except(FloorLayout.GetOutside(layout.Built));
 
-    /// <summary>Round 1: at most one hall in each virtual room, with space for a door to an open room or hallway.</summary>
+    /// <summary>At most one hall in each virtual room, with space for a door to an open room or hallway.</summary>
+    // We do not use this right now, because only about 1 of 9,500 maps got a hall from it, but we do not want to delete it
+    // yet. To use it again, call it in Fill before the decoys are added.
+    [Obsolete("Not used right now. Only about 1 of 9,500 maps got a hall from it.")]
     private void AddHalls()
     {
         List<Area> open = stack.Layouts[floor].GetAreas(rules).Where(area => area.IsOpen).ToList();
@@ -84,17 +91,6 @@ internal sealed class VirtualRooms(long seed, TypeRules rules, MapDraft map, Flo
 
         bool HasDoor(Rectangle place) => FloorLayout.GetPlacesForDoors(
             FloorLayout.GetSquares([Rectangle.Inflate(place, -1, -1)]), besideDoors.Contains).Any();
-    }
-
-    /// <summary>Round 2: decoys with the size of a secret room.</summary>
-    private void AddDecoys()
-    {
-        List<RoomRules> secrets = rules.Rooms.Where(rule => rule.IsSecret && map.Rooms.CanBeOn(rule, floor)).ToList();
-
-        for (int i = 0; i < MostDecoys; i++)
-        {
-            TryAdd(secrets, _ => true, (layout, _, place) => layout with { Paddings = [.. layout.Paddings, place] });
-        }
     }
 
     /// <summary>
