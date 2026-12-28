@@ -1,0 +1,57 @@
+# Known issues
+
+Problems that are known and left as they are for now. Most were found in the two reviews of `Adjacent` floors on 2026-12-28. The seeds are for whole maps with `ConnectionType` `Adjacent`, unless a point says otherwise. A later version can give other maps for the same seeds.
+
+## Maps that fail
+
+A map that cannot be planned gives a `MapPlanningException`. The library does not try again on its own. This is by design: the caller passes a new seed.
+
+- **Types without hallways:** more dead ends can be rolled than the open rooms on a floor can connect, if no hall is allowed there either. `Village` without its hallway failed in 167 of 1,000 maps, for example with seeds 3 and 35. Until this is fixed, give types with `Adjacent` floors a `HallwayWidth`. A possible fix is to never roll more dead ends than a floor can connect.
+- **Small map sizes:** with at most 14x12 squares, 158 of 1,000 maps of `Village` failed. Before its hallways were always 2 wide, it was 115.
+- **Large maps:** `Village` with 15 rooms failed in 39 of 2,000 maps, for example with seeds 16, 28 and 92. With default settings, or with 6, 9 or 12 rooms, it did not fail.
+- **Other settings, rarely:** 1 of 2,000 maps of `Village` failed in each of these cases:
+  - the floors are set (seed 1770)
+  - the map size is set (seed 560)
+  - 3 secret rooms and 3 paddings are asked for (seed 1174)
+  - `LargestFloorLevel` is set (seed 746)
+- **Only very small rooms:** if every room is exactly 4×4, a UShape failed in 448 of 600 maps.
+
+## Maps that work, but are not perfect
+
+- **Narrow arms:** an arm of an LShape room can be narrower than `MinArmWidth`. This happened in 1 of 600 maps of a type with large rooms (seed 128), and never in `Village`.
+- **Closed off entrance room:** solid wall can close off the room that should have the way in. Another room then gets it, with a warning. This happened in 1 or 2 of 2,000 maps of `Village` with 15 rooms (seed 446).
+- **Loose squares of solid wall:** a few can be left on maps that mix `Adjacent` and `Corridor` floors. This happened in 6 of 3,000 maps of `Village` with `Corridor` above ground and `Adjacent` below.
+  - **Effect:** only extra wall. Every room can still be reached.
+  - **Cause:** the wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened.
+  - **Fix:** it goes away when `Corridor` is replaced.
+- **Landings that stick out:** a landing for stairs or a ladder can look like a small tower beside the house. About 37% of default `Village` maps have a landing, and most landings stick out.
+- **Irregular floors:** leftover space that is cut off can leave a floor with an odd outline, with a warning. This happens in about 6% of default `Village` maps, and in about 20% with a UShape.
+
+## Type files are not checked
+
+Type files are assumed to be correct. A mistake in one can give an unclear error or a wrong map. Checks come later.
+
+## Not covered by a test
+
+- solid wall that closes off the entrance room
+- a floor that needs a hallway or hall only because all its rooms are dead ends
+- landings that are larger than needed
+- the kind of door between two open rooms
+- `MaxPerFloor` when a room moves to another floor
+- the seed when floors are linked
+
+## Small clean-ups for later
+
+None of these change what the library does.
+
+- `FloorLayout`: `GetAreas` and `GetDoorPlaces` remember their first answer and ignore `rules` after that. The comments should say so.
+- `FloorStack`: `Space` means something else than in `FloorLayout`, and the `Area` property has the same name as the `Area` type.
+- `FloorGenerators` and `SettingsCheck` contain the same check of a room's floors. It could be one method on `RoomRules`.
+- `SettingsService` and `SettingsCheck` both check for too few rooms.
+- `FloorGenerators.FindForHiddenFloors` is only used by `RoomChoice`, and could move there.
+- `AdjacentGrower` takes `GrowTries` from a helper of another service. The number belongs in shared code.
+- `AdjacentSplitter`: the arguments of `MakeLShape(room, corner, true, true, false)` should be named.
+- The sort by `Y` and then `X` is written out six times.
+- `Enums`: `RoomSizes` and `MovedRooms` are not used. If they are removed, the other numbers must stay the same, or all maps change.
+- `SquareGeometryTests` also tests `FloorOutline`, which should have its own file.
+- `AddHalls` is not used now. It is kept on purpose and marked as obsolete.

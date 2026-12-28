@@ -1,6 +1,6 @@
 # Adjacent benchmark
 
-**Proposed:** measured on 2026-12-28 on commit `e717fa0`, with the finished workflow. It replaces the old benchmark once it is accepted.
+**Accepted on 2026-12-28.** Measured the same day on commit `e717fa0`, with the finished workflow. It replaces the old benchmark.
 
 Each case has 1,000 villages, seeds 1 to 1,000, with `ConnectionType` set to `Adjacent` and everything else rolled unless the case names it.
 

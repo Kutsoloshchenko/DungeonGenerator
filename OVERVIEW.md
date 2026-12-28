@@ -306,7 +306,7 @@ The living room (A) is L-shaped around the kitchen, with the way in at the top l
 |---|---|
 | Settings and type files | Works |
 | Choosing rooms, floors and sizes | Works |
-| `Adjacent` layout | Works |
+| `Adjacent` layout | Complete, with a few [known issues](KNOWN_ISSUES.md) |
 | `Corridor` layout | Works for now, will be replaced |
 | Doors, stairs and the way in | Works |
 | Round rooms and caves | Works |
@@ -326,7 +326,7 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 - **`rulesPath`** is the `Rules` folder with your type files, and you always have to pass it. If it does not exist, you get an error and nothing is generated.
 - **The result** is a `GenerationResult` with `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
 - **Your settings object** is never changed, so you can use it again for the next seed.
-- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. A single room gives a `NotSupportedException`, because it is not built yet.
+- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
 
 **You can start now with** your own type files, and assets for the IDs in the spec. Please wait with code that depends on the pictures or the manifest format.
 

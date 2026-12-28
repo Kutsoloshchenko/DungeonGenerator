@@ -355,7 +355,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `NumberOfRooms` | Groups of room counts, each with a `Weight`, `Min` and `Max`. A group is picked by weight, then a count inside it |
 | `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. If left out or empty, the standard chances are used (section 10, "Secret rooms and padding"). For none, use a group from 0 to 0 |
 | `CorridorWidth` | Range for how wide corridors are, walls not included. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
-| `HallwayWidth` | Range for how wide hallways are, walls not included. Empty means no hallways. `Adjacent` floors work better with them (section 10, "Known limits") |
+| `HallwayWidth` | Range for how wide hallways are, walls not included. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
 | `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall; left out means room count alone never adds one. Dead ends can still require one (section 10) |
 | `BottomFloor`, `TopFloor` | Ranges for the floor numbers |
@@ -854,18 +854,9 @@ On `Corridor` floors, stairs and ladders stand in an open room or a corridor, wi
 - Type files are sorted by name before a random pick, so the result does not depend on the operating system.
 - Adding or removing a type file can change which type a seed picks when `Type` is not set or matches no file. Set `Type` to an existing file to avoid this.
 
-### Known limits
+### Known issues
 
-Found in the review of `Adjacent` floors on 2026-12-28, and left as they are for now. The seeds are for whole maps with `ConnectionType` `Adjacent`.
-
-- **Types without hallways fail more often.** More dead ends can be rolled than the open rooms on a floor can connect, if no hall is allowed there either. `Village` without its hallway failed in 167 of 1,000 maps, for example with seeds 3 and 35. A possible fix is to never roll more dead ends than a floor can connect. Until then, give types with `Adjacent` floors a `HallwayWidth`.
-- **Large maps can fail.** `Village` with 15 rooms failed in 39 of 2,000 maps, for example with seeds 16, 28 and 92. With default settings, or with 6, 9 or 12 rooms, it did not fail.
-- **Some settings make a rare failure possible.** With `Village`, 1 of 2,000 maps failed in each of these cases: the floors are set (seed 1770), the map size is set (seed 560), 3 secret rooms and 3 paddings are asked for (seed 1174), or `LargestFloorLevel` is set (seed 746). A small map size fails far more often: with at most 14x12 squares, 158 of 1,000 maps did.
-- **All of these failures are accepted.** The caller passes a new seed.
-- **Rooms that are all very small can fail.** If every room is exactly 4×4, a UShape failed in 448 of 600 maps.
-- **An arm of an LShape room can be narrower than `MinArmWidth`.** This happened in 1 of 600 maps of a type with large rooms (seed 128), and never in `Village`.
-- **Solid wall can close off the entrance room.** Another room then gets the way in, with a warning. This happened in 1 or 2 of 2,000 maps of `Village` with 15 rooms (seed 446).
-- **A few loose squares of solid wall** can be left on maps that mix `Adjacent` and `Corridor` floors. This happened in 6 of 3,000 maps of `Village` with `Corridor` above ground and `Adjacent` below. The wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened. Every room can still be reached. This goes away when `Corridor` is replaced.
+The `Adjacent` workflow is complete. What is known and left as it is for now is listed in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
 ## 11. Forest (later)
 
