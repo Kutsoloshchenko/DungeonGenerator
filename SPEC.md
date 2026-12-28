@@ -795,7 +795,7 @@ Planning returns a `MapPlan`:
 | Map | Width, height and floor range |
 | Rooms | List of rooms, below |
 | Paddings | Floor number, position and size |
-| Corridors and hallways | Floor number, squares and width |
+| Corridors and hallways | Floor number, squares, width, and their doors, listed like those of a room |
 | Stairs | Position, floor, and the floor they lead to |
 | Solid wall | Floor number and squares |
 
@@ -835,13 +835,13 @@ The new floor can be moved and mirrored, as long as it stays inside the largest 
 
 1. **Stairs in the space that is there:** a hallway at least 2 wide or a hall with `AllowStairs`, then a virtual room, then any other room with `AllowStairs`. A landing in a virtual room only takes the space it needs, and the rest stays a virtual room. The two floors do not need the same kind of place.
 2. **Stairs in a new landing at the edge:** in the same spot on both floors, where it touches an open room or hallway on each. It uses a missing corner of the floor if it can. It makes the floor larger, but never larger than the start size, and on other floors never outside the largest one, whose own new landing counts as part of it.
-3. **A ladder,** in the same order: first open rooms, hallways and virtual rooms, whatever their `AllowStairs`, then a new and smaller landing.
+3. **A ladder,** in the same order: first open rooms, hallways and virtual rooms, whatever their `AllowStairs`, then a new landing for a ladder.
 4. **A ladder in a dead end,** with a warning. Any room can hold one, apart from secret rooms.
 5. If nothing works, it is an error.
 
 If a ladder was rolled, it starts at step 3. The only normal room on a floor counts as open, with or without a landing, so a landing can touch it and a ladder there needs no warning. It gets no stairs inside it unless it has both `PassThrough` and `AllowStairs`. Hidden floors keep their own rule for secret ladders.
 
-- **Landing:** a small hallway, not a room. It does not count towards `NumberOfRooms`. For stairs it has the stairs and the same space next to them to stand on, and is at least 2 wide. One landing can hold the stairs up and the stairs down.
+- **Landing:** a small hallway, not a room. It does not count towards `NumberOfRooms`. For stairs it has the stairs and the same space next to them to stand on, and is at least 2 wide, so the smallest one is 4×4 with its walls. For a ladder it has the ladder and one free square, so 3×4 with its walls. One landing can hold the stairs up and the stairs down.
 - **Free squares:** stairs and ladders never split the free squares around them, so nobody has to cross them to get past. In a hallway 1 wide, a ladder stands at an end.
 - **Doors:** no door opens onto stairs or a ladder, on either floor. This includes the secret ladders of hidden floors, secret doors and the way into the map.
 
