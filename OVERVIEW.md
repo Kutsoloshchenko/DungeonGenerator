@@ -265,7 +265,7 @@ On `Adjacent` floors:
 - **Room sizes:** a normal room can come out up to 2 squares larger on a side than its type allows, because neighbors share walls.
 - **Stairs** go in a hallway, a hall or another room with `AllowStairs`. If there is no place, the floor gets a landing, a small extra hallway at its edge. It can stick out of the house like a small tower.
 - **Ladders** are used if stairs do not fit, and some are rolled. If the only place left is a dead end, you get a warning.
-- **Irregular shapes:** if a part of the largest floor is cut off, you get a warning, because the outline of the map can be irregular.
+- **Irregular shapes:** if a part of a floor is cut off, you get a warning, because the outline of that floor can be irregular.
 
 ### Example floor
 
