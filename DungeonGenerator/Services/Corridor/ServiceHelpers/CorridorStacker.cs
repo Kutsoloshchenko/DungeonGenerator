@@ -32,7 +32,7 @@ internal sealed class CorridorStacker(long seed, TypeRules rules, MapDraft map, 
 
             foreach (FloorDraft draft in others.Prepend(smallest))
             {
-                if (map.GetWorkflow(floor).Grow(map, draft, floor, space.Size, size => PlaceOverStairs(draft, size))?.Layout is not { } layout)
+                if (map.GetGenerator(floor).Grow(map, draft, floor, space.Size, size => PlaceOverStairs(draft, size))?.Layout is not { } layout)
                 {
                     continue;
                 }

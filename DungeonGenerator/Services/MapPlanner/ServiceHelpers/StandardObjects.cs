@@ -10,9 +10,9 @@ internal static class StandardObjects
     /// Makes sure that every type can have secret rooms and paddings on floors where rooms share walls, because any
     /// building can turn out to be a villain's lair.
     /// </summary>
-    public static void AddSecrets(TypeRules rules, FloorWorkflows workflows)
+    public static void AddSecrets(TypeRules rules, FloorGenerators generators)
     {
-        (bool isAbove, bool isBelow) = (workflows.Get(0).SharesWalls, workflows.Get(-1).SharesWalls);
+        (bool isAbove, bool isBelow) = (generators.Get(0).SharesWalls, generators.Get(-1).SharesWalls);
 
         if (!isAbove && !isBelow)
         {

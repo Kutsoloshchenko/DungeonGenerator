@@ -14,7 +14,7 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
     private const int CavePercent = 65;
 
     /// <summary>The squares inside the walls.</summary>
-    public HashSet<Point> Floor { get; } = FloorLayout.GetFloor(Squares);
+    public HashSet<Point> Floor { get; } = SquareGeometry.GetFloor(Squares);
 
     /// <summary>Whether a shape needs a rectangle with sides of at least <see cref="SmallestCurvedSide"/>.</summary>
     public static bool IsCurved(RoomShape shape) => shape is RoomShape.Round or RoomShape.Cave;
@@ -29,13 +29,13 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
 
     /// <summary>The same room in another place.</summary>
     /// <param name="move">Where a rectangle of the floor goes.</param>
-    public RoomPlace Move(Func<Rectangle, Rectangle> move) => new(Shape, move(Bounds), FloorLayout.MoveSquares(Squares, move));
+    public RoomPlace Move(Func<Rectangle, Rectangle> move) => new(Shape, move(Bounds), SquareGeometry.MoveSquares(Squares, move));
 
     /// <summary>A rectangle, or two that together make an L-shape.</summary>
     public static RoomPlace FromPieces(List<Rectangle> pieces) => new(
         pieces.Count > 1 ? RoomShape.LShape : RoomShape.Rectangle,
         pieces.Aggregate(Rectangle.Union),
-        FloorLayout.GetSquares(pieces));
+        SquareGeometry.GetSquares(pieces));
 
     /// <summary>The largest oval that fits the rectangle.</summary>
     public static RoomPlace MakeRound(Rectangle bounds)
@@ -43,7 +43,7 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
         Rectangle inside = Rectangle.Inflate(bounds, -1, -1);
 
         // The middle squares always count, so the oval reaches every side even if it is very long.
-        return FromFloor(RoomShape.Round, bounds, FloorLayout.GetSquares([inside]).Where(square =>
+        return FromFloor(RoomShape.Round, bounds, SquareGeometry.GetSquares([inside]).Where(square =>
         {
             // Measured in half squares from the center of the oval to the center of the square.
             long x = 2 * (square.X - inside.X) + 1 - inside.Width;
@@ -60,8 +60,8 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
     public static RoomPlace MakeCave(SeededRandom random, Rectangle bounds, Size start)
     {
         Rectangle inside = Rectangle.Inflate(bounds, -1, -1);
-        Size side = start.IsEmpty ? random.Pick(FloorLayout.Directions) : start;
-        List<Point> neighbors = [random.Pick(FloorLayout.GetSquares([inside])
+        Size side = start.IsEmpty ? random.Pick(SquareGeometry.Directions) : start;
+        List<Point> neighbors = [random.Pick(SquareGeometry.GetSquares([inside])
             .Where(square => !inside.Contains(square + side))
             .OrderBy(square => square.Y).ThenBy(square => square.X).ToList())];
         HashSet<Point> floor = [];
@@ -71,7 +71,7 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
             Point next = random.Pick(neighbors);
             neighbors.Remove(next);
             floor.Add(next);
-            neighbors.AddRange(FloorLayout.Directions.Select(step => next + step)
+            neighbors.AddRange(SquareGeometry.Directions.Select(step => next + step)
                 .Where(square => inside.Contains(square) && !floor.Contains(square) && !neighbors.Contains(square)));
         }
 
@@ -87,9 +87,9 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
         // Filling a gap can close off a new hole, so this repeats until nothing changes.
         while (true)
         {
-            HashSet<Point> outside = FloorLayout.GetOutside(floor);
-            HashSet<Point> filled = FloorLayout.GetFloor([.. floor.SelectMany(FloorLayout.GetSquaresAround)]);
-            filled.UnionWith(FloorLayout.GetSquares([FloorLayout.GetBounds(floor)])
+            HashSet<Point> outside = SquareGeometry.GetOutside(floor);
+            HashSet<Point> filled = SquareGeometry.GetFloor([.. floor.SelectMany(SquareGeometry.GetSquaresAround)]);
+            filled.UnionWith(SquareGeometry.GetSquares([SquareGeometry.GetBounds(floor)])
                 .Where(square => !outside.Contains(square)));
 
             if (filled.Count == floor.Count)
@@ -102,5 +102,5 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
     }
 
     private static RoomPlace FromFloor(RoomShape shape, Rectangle bounds, HashSet<Point> floor) =>
-        new(shape, bounds, [.. floor.SelectMany(FloorLayout.GetSquaresAround)]);
+        new(shape, bounds, [.. floor.SelectMany(SquareGeometry.GetSquaresAround)]);
 }

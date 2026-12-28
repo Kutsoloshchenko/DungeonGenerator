@@ -23,8 +23,10 @@ internal sealed class FloorStack(MapDraft map, Size size)
     {
         get
         {
-            Rectangle used = FloorLayout.GetBounds(Layouts[map.LargestFloor].Used);
-            return map.GetWorkflow(map.LargestFloor).SharesWalls ? used : Rectangle.Union(new Rectangle(Point.Empty, size), used);
+            Rectangle used = SquareGeometry.GetBounds(Layouts[map.LargestFloor].Used);
+            return map.GetGenerator(map.LargestFloor).SharesWalls
+                ? used
+                : Rectangle.Union(new Rectangle(Point.Empty, size), used);
         }
     }
 
@@ -34,7 +36,7 @@ internal sealed class FloorStack(MapDraft map, Size size)
     /// </summary>
     public bool HasSpaceForLanding(Rectangle landing, bool isOnLargest) => isOnLargest
         ? FloorDraft.Fits(Rectangle.Union(Area, landing).Size, new Rectangle(Point.Empty, map.StartSize))
-        : Space.Contains(landing) || FloorLayout.GetSquares([landing]).IsSubsetOf(Layouts[map.LargestFloor].Used);
+        : Space.Contains(landing) || SquareGeometry.GetSquares([landing]).IsSubsetOf(Layouts[map.LargestFloor].Used);
 
     /// <summary>The squares of all stairs and ladders on a floor.</summary>
     public List<Rectangle> GetLinks(int floor) =>
@@ -45,15 +47,15 @@ internal sealed class FloorStack(MapDraft map, Size size)
     public bool CanHold(int floor, FloorLayout layout, params Rectangle[] more)
     {
         List<Rectangle> links = [.. GetLinks(floor), .. more];
-        return FloorLayout.GetSquares(links).Count == links.Sum(link => link.Width * link.Height)
-            && (!map.GetWorkflow(floor).SharesWalls || layout.CanHold(map.Rules, links, needsEntrance: floor == 0));
+        return SquareGeometry.GetSquares(links).Count == links.Sum(link => link.Width * link.Height)
+            && (!map.GetGenerator(floor).SharesWalls || FloorChecks.CanHold(layout, map.Rules, links, needsEntrance: floor == 0));
     }
 
     /// <summary>Puts the floors and the stairs between them in a plan.</summary>
     public void AddTo(MapPlan plan)
     {
         // A landing of another floor can stand over a part of the largest one that was cut off.
-        Rectangle area = Layouts.Values.Select(layout => FloorLayout.GetBounds(layout.Used)).Aggregate(Area, Rectangle.Union);
+        Rectangle area = Layouts.Values.Select(layout => SquareGeometry.GetBounds(layout.Used)).Aggregate(Area, Rectangle.Union);
         Size toStart = Size.Empty - new Size(area.Location);
         (plan.Width, plan.Height) = (area.Width, area.Height);
         (plan.BottomFloor, plan.TopFloor) = (map.Floors.Min(), map.Floors.Max());
@@ -80,7 +82,7 @@ internal sealed class FloorStack(MapDraft map, Size size)
 
         foreach ((int lower, (FloorLink kind, Rectangle squares)) in Links.OrderBy(link => link.Key))
         {
-            plan.AddStairs(lower, kind, FloorLayout.GetSquares([squares]).Select(square => square + toStart).ToList(),
+            plan.AddStairs(lower, kind, SquareGeometry.GetSquares([squares]).Select(square => square + toStart).ToList(),
                 map.IsHidden(lower), map.IsHidden(lower + 1));
         }
 

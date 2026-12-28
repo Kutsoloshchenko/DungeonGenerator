@@ -45,14 +45,14 @@ public class ConnectionServiceTests
         Rooms = rooms.Select((room, index) => new PlannedRoom
         {
             Id = index + 1, Purpose = "Chamber", Floor = room.Floor, Bounds = room.Bounds,
-            Squares = FloorLayout.GetSquares([room.Bounds])
+            Squares = SquareGeometry.GetSquares([room.Bounds])
         }).ToList()
     };
 
     private static void Connect(TypeRules rules, MapPlan plan, int largest, long seed = 1)
     {
         GenerationSettings settings = new() { ConnectionType = ConnectionType.Adjacent };
-        ConnectionService connections = new(seed, largest, rules, FloorWorkflows.Choose(seed, settings, rules), plan);
+        ConnectionService connections = new(seed, largest, rules, FloorGenerators.Choose(seed, settings, rules), plan);
         connections.AddStairs();
         connections.AddDoors();
         connections.ShortenCorridors();

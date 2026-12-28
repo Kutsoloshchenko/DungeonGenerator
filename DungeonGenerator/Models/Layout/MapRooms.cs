@@ -1,7 +1,7 @@
 namespace DungeonGenerator;
 
 /// <summary>All rooms of a map while it is planned, and what the rules say about their floors.</summary>
-internal sealed class MapRooms(TypeRules rules, FloorWorkflows workflows, ChosenFloors floors, List<PlannedRoom> rooms)
+internal sealed class MapRooms(TypeRules rules, FloorGenerators generators, ChosenFloors floors, List<PlannedRoom> rooms)
 {
     /// <summary>
     /// All rooms, secret rooms and paddings included. Once they have a floor, the ones the map needs most are first, and
@@ -38,14 +38,14 @@ internal sealed class MapRooms(TypeRules rules, FloorWorkflows workflows, Chosen
 
     /// <summary>The floors a room can be on. Hidden floors are not one of them.</summary>
     // Corridor floors already have gaps between their rooms, so paddings are only on floors where rooms share walls.
-    public List<int> GetAllowedFloors(PlannedRoom room) => workflows.GetAllowedFloors(GetRule(room), floors.Range)
-        .Where(floor => !room.IsPadding || workflows.Get(floor).SharesWalls)
+    public List<int> GetAllowedFloors(PlannedRoom room) => generators.GetAllowedFloors(GetRule(room), floors.Range)
+        .Where(floor => !room.IsPadding || generators.Get(floor).SharesWalls)
         .ToList();
 
     /// <summary>Whether the rules of a room allow it on a floor. A hidden floor does not count.</summary>
-    public bool CanBeOn(RoomRules rule, int floor) => workflows.GetAllowedFloors(rule, floors.Range).Contains(floor);
+    public bool CanBeOn(RoomRules rule, int floor) => generators.GetAllowedFloors(rule, floors.Range).Contains(floor);
 
     /// <summary>What the floors of a range still need, if only these rooms are on them.</summary>
     public List<FloorNeed> FindNeeds(FloorRange range, IEnumerable<PlannedRoom> placed) => FloorNeed.FindAll(
-        workflows, range, floors.Largest, floors.Shape, placed.Select(room => (GetRule(room), room.Floor)));
+        generators, range, floors.Largest, floors.Shape, placed.Select(room => (GetRule(room), room.Floor)));
 }

@@ -1,7 +1,7 @@
 namespace DungeonGenerator;
 
 /// <summary>Puts every room on a floor its rules allow. No floor stays empty. Planning step 7.</summary>
-internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows workflows, MapRooms rooms, List<string> warnings)
+internal sealed class RoomDistributor(long seed, string? type, FloorGenerators generators, MapRooms rooms, List<string> warnings)
 {
     private readonly SeededRandom _random = SeededRandom.ForStage(seed, GenerationStage.RoomFloors);
     private readonly ChosenFloors _floors = rooms.Floors;
@@ -74,7 +74,7 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
                 .Where(room => rooms.GetAllowedFloors(room).Contains(need.Floor))
                 .Where(room => rooms.GetRule(room).PassThrough || !need.IsOpenRoom)
                 .Where(room => CanTakeOneMore(need.Floor, room))
-                .Where(room => FloorNeed.CountFilled(workflows, _floors.Range, otherNeeds,
+                .Where(room => FloorNeed.CountFilled(generators, _floors.Range, otherNeeds,
                     left.Where(other => other != room).Select(rooms.GetRule),
                     [.. _placed.Select(other => (rooms.GetRule(other), other.Floor)), (rooms.GetRule(room), need.Floor)])
                     == otherNeeds.Count)
@@ -94,7 +94,7 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
     private void PutSecretRooms()
     {
         List<PlannedRoom> left = rooms.All.Where(room => room is { IsSecret: true, IsPadding: false }).ToList();
-        List<RoomRules> onHidden = workflows.FindForHiddenFloors(
+        List<RoomRules> onHidden = generators.FindForHiddenFloors(
             left.Select(rooms.GetRule).ToList(), _floors.Hidden, _floors.Range)!;
 
         foreach ((int floor, RoomRules rule) in _floors.Hidden.Zip(onHidden))

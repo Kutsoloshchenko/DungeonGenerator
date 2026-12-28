@@ -4,7 +4,7 @@ namespace DungeonGenerator;
 /// Rolls how many rooms there are and the floor shape, and chooses floors that get enough rooms. Planning steps 3 to 5.
 /// </summary>
 internal sealed class FloorChooser(
-    long seed, GenerationSettings settings, TypeRules rules, FloorWorkflows workflows, PurposePicker purposes,
+    long seed, GenerationSettings settings, TypeRules rules, FloorGenerators generators, PurposePicker purposes,
     List<string> warnings)
 {
     /// <summary>One way to choose the floors.</summary>
@@ -142,8 +142,8 @@ internal sealed class FloorChooser(
             // For each secret room, the hidden floor is as likely as one of the others.
             List<int> more = [.. hidden, floor];
 
-            if (attempt.Secrets.Exists(rule => workflows.CanBeOn(rule, floor) && random.NextInt(0, range.Top - range.Bottom + 1) == 0)
-                && workflows.FindForHiddenFloors(attempt.Secrets, more, range) is not null)
+            if (attempt.Secrets.Exists(rule => generators.CanBeOn(rule, floor) && random.NextInt(0, range.Top - range.Bottom + 1) == 0)
+                && generators.FindForHiddenFloors(attempt.Secrets, more, range) is not null)
             {
                 hidden = more;
             }
@@ -173,7 +173,7 @@ internal sealed class FloorChooser(
             from top in Enumerable.Range(needed.Top, highestPossible - needed.Top + 1)
             orderby Math.Max(0, lowest - bottom) + Math.Max(0, top - highest), bottom, top descending
             let range = new FloorRange(bottom, top)
-            where workflows.FindForHiddenFloors(attempt.Secrets, attempt.GetHidden(range), range) is not null
+            where generators.FindForHiddenFloors(attempt.Secrets, attempt.GetHidden(range), range) is not null
                 && purposes.PickNormal(attempt.NumberOfRooms, range, GetLargestFloor(range), shape) is not null
             select (FloorRange?)range;
         return ranges.FirstOrDefault();
@@ -193,7 +193,7 @@ internal sealed class FloorChooser(
         List<RoomRules> list = [.. purposes.PickRequired(numberOfRooms, _ => int.MaxValue), .. secrets];
 
         // A new top floor can take the only floor of a room that has to be on the top floor, so this starts over.
-        while (list.Find(rule => workflows.GetCapacity(rule, range) < list.Count(other => other == rule)) is { } rule)
+        while (list.Find(rule => generators.GetCapacity(rule, range) < list.Count(other => other == rule)) is { } rule)
         {
             if (FindLargerRange(range, rule) is { } larger)
             {
@@ -201,7 +201,7 @@ internal sealed class FloorChooser(
                 continue;
             }
 
-            if (!rule.IsSecret && workflows.GetCapacity(rule, range) < rule.Count.Min)
+            if (!rule.IsSecret && generators.GetCapacity(rule, range) < rule.Count.Min)
             {
                 throw new ArgumentException(
                     $"{rule.Purpose} is required, but floors {range.Bottom} to {range.Top} have no place for it. It needs floor {rule.GetClosestFloor()}.");
@@ -217,7 +217,7 @@ internal sealed class FloorChooser(
     /// <summary>Adds the closest floors that can hold more of a room. Null if there are none.</summary>
     private FloorRange? FindLargerRange(FloorRange range, RoomRules rule)
     {
-        int capacity = workflows.GetCapacity(rule, range);
+        int capacity = generators.GetCapacity(rule, range);
         int furthest = Math.Max(Math.Abs(rule.OnFloors.Min ?? 0), Math.Abs(rule.OnFloors.Max ?? 0))
             + range.Top - range.Bottom + 1;
 
@@ -229,7 +229,7 @@ internal sealed class FloorChooser(
                 .OrderBy(larger => larger.Top > (rules.TopFloor.Max ?? 0)))
             .Where(larger => (settings.BottomFloor is null || larger.Bottom == range.Bottom)
                 && (settings.TopFloor is null || larger.Top == range.Top))
-            .Where(larger => workflows.GetCapacity(rule, larger) > capacity)
+            .Where(larger => generators.GetCapacity(rule, larger) > capacity)
             .Cast<FloorRange?>()
             .FirstOrDefault();
     }
@@ -242,7 +242,7 @@ internal sealed class FloorChooser(
     /// <summary>Rolls a shape that the largest floor gets enough rooms for, if it can have one and the caller set none.</summary>
     private FloorShape ChooseShape(Attempt attempt, int largestFloor)
     {
-        List<FloorShape> possible = workflows.Get(largestFloor).GetFloorShapes();
+        List<FloorShape> possible = generators.Get(largestFloor).GetFloorShapes();
 
         if (settings.FloorShape != FloorShape.None || possible.Count == 0)
         {

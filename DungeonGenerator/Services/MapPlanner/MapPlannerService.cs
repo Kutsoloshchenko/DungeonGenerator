@@ -3,7 +3,7 @@ namespace DungeonGenerator;
 /// <summary>
 /// Plans a whole map by placing every room at its smallest size, and then letting rooms grow while the floors shrink.
 /// It runs the steps that concern all floors. What is different for each kind of floor is in its
-/// <see cref="FloorWorkflow"/>: <see cref="AdjacentGeneratorService"/> or <see cref="CorridorGeneratorService"/>.
+/// <see cref="FloorGeneratorService"/>: <see cref="AdjacentGeneratorService"/> or <see cref="CorridorGeneratorService"/>.
 /// </summary>
 internal sealed class MapPlannerService(long seed, GenerationSettings settings, TypeRules rules)
 {
@@ -21,33 +21,33 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         // Settings that can never work are the caller's mistake, so this error does not name a step.
         SettingsCheck.Check(settings, rules);
 
-        FloorWorkflows workflows = PlanningStep.Run("Choose how rooms connect",
-            () => FloorWorkflows.Choose(seed, settings, rules));
-        StandardObjects.AddSecrets(rules, workflows);
+        FloorGenerators generators = PlanningStep.Run("Choose how rooms connect",
+            () => FloorGenerators.Choose(seed, settings, rules));
+        StandardObjects.AddSecrets(rules, generators);
 
-        MapRooms rooms = new RoomChoiceService(seed, settings, rules, workflows, Warnings).ChooseRooms();
+        MapRooms rooms = new RoomChoiceService(seed, settings, rules, generators, Warnings).ChooseRooms();
         (MapDraft map, FloorStack stack) =
-            new RoomPlacementService(seed, settings, rules, workflows, Warnings).PlaceRooms(rooms);
+            new RoomPlacementService(seed, settings, rules, generators, Warnings).PlaceRooms(rooms);
 
         MapPlan plan = new();
         PlanningStep.Run("Link the floors with stairs and ladders", () => LinkFloors(plan, map, stack));
 
         // Every floor is filled first, because what lies over or under a floor cannot be cut off.
         PlanningStep.Run("Fill the space that is left over",
-            () => map.Floors.ForEach(floor => workflows.Get(floor).FillVirtualRooms(map, stack, floor)));
+            () => map.Floors.ForEach(floor => generators.Get(floor).FillVirtualRooms(map, stack, floor)));
         PlanningStep.Run("Cut off the rest",
-            () => map.Floors.ForEach(floor => workflows.Get(floor).CutOffVirtualRooms(map, stack, floor, Warnings)));
+            () => map.Floors.ForEach(floor => generators.Get(floor).CutOffVirtualRooms(map, stack, floor, Warnings)));
         PlanningStep.Run("Put the rooms and stairs in the plan", () => stack.AddTo(plan));
 
         ConnectionService connections = PlanningStep.Run("Find where doors can go",
-            () => new ConnectionService(seed, map.LargestFloor, rules, workflows, plan));
+            () => new ConnectionService(seed, map.LargestFloor, rules, generators, plan));
         PlanningStep.Run("Add the stairs between corridor floors", connections.AddStairs);
         PlanningStep.Run("Add the doors", connections.AddDoors);
         PlanningStep.Run("Shorten the corridors", connections.ShortenCorridors);
         PlanningStep.Run("Add the way in and mark the outside walls", connections.FinishOutside);
         Warnings.AddRange(connections.Warnings);
 
-        FillInSettings(workflows, map);
+        FillInSettings(generators, map);
         return plan;
     }
 
@@ -73,10 +73,10 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
     }
 
     /// <summary>Fills in what was rolled, so that running the settings again gives the same map.</summary>
-    private void FillInSettings(FloorWorkflows workflows, MapDraft map)
+    private void FillInSettings(FloorGenerators generators, MapDraft map)
     {
         ChosenFloors floors = map.Rooms.Floors;
-        settings.ConnectionType = workflows.ConnectionType;
+        settings.ConnectionType = generators.ConnectionType;
         settings.MaxCorridorWidth ??= rules.GetCorridorWidth(null).Max;
         settings.NumberOfRooms = floors.NumberOfRooms;
         settings.NumberOfSecretRooms = floors.SecretRooms.Count;

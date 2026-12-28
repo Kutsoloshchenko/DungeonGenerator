@@ -2,7 +2,7 @@ namespace DungeonGenerator;
 
 /// <summary>Picks what the rooms are for. What the map must have always goes first. Planning steps 4 and 6.</summary>
 internal sealed class PurposePicker(
-    long seed, GenerationSettings settings, TypeRules rules, FloorWorkflows workflows)
+    long seed, GenerationSettings settings, TypeRules rules, FloorGenerators generators)
 {
     private readonly List<RoomRules> _normalRules = rules.Rooms.Where(rule => !rule.IsSecret).ToList();
     private readonly List<RoomRules> _secretRules = rules.Rooms.Where(rule => rule is { IsSecret: true, Weight: > 0 }).ToList();
@@ -42,25 +42,25 @@ internal sealed class PurposePicker(
         return CountMissing(picked) == 0 ? picked : null;
 
         int GetMaxCount(RoomRules rule) =>
-            Math.Min(rule.Count.Max ?? int.MaxValue, workflows.GetCapacity(rule, range));
+            Math.Min(rule.Count.Max ?? int.MaxValue, generators.GetCapacity(rule, range));
 
         // How many of the rooms that the floors need are missing.
         int CountMissing(List<RoomRules> rooms)
         {
             // One room with the way into the map is kept for floor 0: the one with the least choice.
             RoomRules? entrance = rooms
-                .Where(rule => rule.HasEntrance && workflows.GetAllowedFloors(rule, range).Contains(0))
-                .MinBy(rule => workflows.GetAllowedFloors(rule, range).Count);
+                .Where(rule => rule.HasEntrance && generators.GetAllowedFloors(rule, range).Contains(0))
+                .MinBy(rule => generators.GetAllowedFloors(rule, range).Count);
             List<RoomRules> left = [.. rooms];
             List<(RoomRules, int)> placed = entrance is null ? [] : [(entrance, 0)];
-            List<FloorNeed> needs = FloorNeed.FindAll(workflows, range, largestFloor, shape, placed);
+            List<FloorNeed> needs = FloorNeed.FindAll(generators, range, largestFloor, shape, placed);
 
             if (entrance is not null)
             {
                 left.Remove(entrance);
             }
 
-            return needs.Count - FloorNeed.CountFilled(workflows, range, needs, left, placed);
+            return needs.Count - FloorNeed.CountFilled(generators, range, needs, left, placed);
         }
     }
 
@@ -98,7 +98,7 @@ internal sealed class PurposePicker(
 
         List<int> hidden = settings.HiddenFloors ?? [];
 
-        if (hidden.FindIndex(floor => !_secretRules.Exists(rule => workflows.CanBeOn(rule, floor))) is >= 0 and var index)
+        if (hidden.FindIndex(floor => !_secretRules.Exists(rule => generators.CanBeOn(rule, floor))) is >= 0 and var index)
         {
             throw new ArgumentException(
                 $"Floor {hidden[index]} cannot be hidden, because {settings.Type} has no secret room that can be there.");
@@ -127,11 +127,11 @@ internal sealed class PurposePicker(
         }
 
         // Hidden floors set by the caller may need other rooms than the ones that were picked.
-        if (workflows.FindForHiddenFloors(picked, hidden, null) is null)
+        if (generators.FindForHiddenFloors(picked, hidden, null) is null)
         {
             for (int i = 0; i < hidden.Count; i++)
             {
-                picked[i] = Pick(_secretRules.Where(rule => workflows.CanBeOn(rule, hidden[i])).ToList());
+                picked[i] = Pick(_secretRules.Where(rule => generators.CanBeOn(rule, hidden[i])).ToList());
             }
         }
 
@@ -144,8 +144,8 @@ internal sealed class PurposePicker(
         {
             int bottom = settings.BottomFloor ?? Math.Min(0, rule.GetClosestFloor()) - 1;
             int top = settings.TopFloor ?? Math.Max(0, rule.GetClosestFloor()) + 1;
-            return hidden.Exists(floor => workflows.CanBeOn(rule, floor))
-                || workflows.GetAllowedFloors(rule, new FloorRange(bottom, top)).Count > 0;
+            return hidden.Exists(floor => generators.CanBeOn(rule, floor))
+                || generators.GetAllowedFloors(rule, new FloorRange(bottom, top)).Count > 0;
         }
     }
 

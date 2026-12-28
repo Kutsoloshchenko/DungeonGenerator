@@ -62,7 +62,7 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
             new(FloorLink.Ladder, InNewLanding: true),
             new(FloorLink.Ladder, InDeadEnd: true),
 
-            // Not in the spec. The open rooms of the two floors can be too far from each other for the smallest landing.
+            // The open rooms of the two floors can be too far from each other for the smallest landing.
             .. Enumerable.Range(2, MostFreeSquares - 1)
                 .Select(free => new LinkStep(FloorLink.Ladder, InNewLanding: true, FreeSquares: free))
         ];
@@ -76,8 +76,8 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     private bool TryLink(LinkStep step)
     {
         (FloorLayout below, FloorLayout above) = (stack.Layouts[_neighbor], stack.Layouts[floor]);
-        Rectangle bounds = FloorLayout.GetBounds(above.Used);
-        Rectangle neighborBounds = FloorLayout.GetBounds(below.Used);
+        Rectangle bounds = SquareGeometry.GetBounds(above.Used);
+        Rectangle neighborBounds = SquareGeometry.GetBounds(below.Used);
 
         // A landing goes in a missing corner of the floor if it can.
         List<LinkPlace> there = Shuffle(GetPlaces(step, below, _neighbor))
@@ -126,7 +126,7 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     /// <summary>Every place on one floor that a step allows, if there were no other stairs or ladders.</summary>
     private IEnumerable<LinkPlace> GetPlaces(LinkStep step, FloorLayout layout, int on)
     {
-        bool sharesWalls = map.GetWorkflow(on).SharesWalls;
+        bool sharesWalls = map.GetGenerator(on).SharesWalls;
 
         if (step.InNewLanding && sharesWalls)
         {
@@ -150,7 +150,7 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     {
         if (area.Room is null)
         {
-            Rectangle hallway = FloorLayout.GetBounds(area.Floor);
+            Rectangle hallway = SquareGeometry.GetBounds(area.Floor);
             return Math.Min(hallway.Width, hallway.Height) >= 2;
         }
 
@@ -166,7 +166,7 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     /// <summary>Everywhere a landing could be on a floor or around it.</summary>
     private static IEnumerable<Rectangle> GetPlacesAtEdge(FloorLayout layout, LinkStep step)
     {
-        Rectangle bounds = FloorLayout.GetBounds(layout.Used);
+        Rectangle bounds = SquareGeometry.GetBounds(layout.Used);
         return from size in GetLandingSizes(step)
                from y in Enumerable.Range(bounds.Top - size.Height + 1, bounds.Height + size.Height - 1)
                from x in Enumerable.Range(bounds.Left - size.Width + 1, bounds.Width + size.Width - 1)
@@ -179,7 +179,7 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
         from landing in landings
         let larger = layout.AddLanding(landing)
         where larger is not null
-        from squares in GetSquares(kind, FloorLayout.GetSquares([Rectangle.Inflate(landing, -1, -1)]))
+        from squares in GetSquares(kind, SquareGeometry.GetSquares([Rectangle.Inflate(landing, -1, -1)]))
         select new LinkPlace(larger, squares, isAtEdge ? landing : null);
 
     /// <summary>Every place for stairs, lying or standing, or for a ladder.</summary>

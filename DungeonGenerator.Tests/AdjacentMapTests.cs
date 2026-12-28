@@ -35,7 +35,7 @@ public class AdjacentMapTests
 
         /// <summary>The stairs and ladders in a room.</summary>
         public List<PlannedStairs> GetStairs(PlannedRoom room) => Plan.Stairs
-            .Where(stairs => stairs.Floor == room.Floor && stairs.Squares.All(FloorLayout.GetFloor(room.Squares).Contains)).ToList();
+            .Where(stairs => stairs.Floor == room.Floor && stairs.Squares.All(SquareGeometry.GetFloor(room.Squares).Contains)).ToList();
 
         public override string ToString() => $"seed {Seed}, {Settings.Type}, {Settings.NumberOfRooms} rooms, {Settings.FloorShape}";
     }
@@ -43,9 +43,9 @@ public class AdjacentMapTests
     [Fact]
     public void Every_floor_is_adjacent() => CheckAll(map =>
     {
-        FloorWorkflows workflows = FloorWorkflows.Choose(map.Seed, map.Settings, map.Rules);
+        FloorGenerators generators = FloorGenerators.Choose(map.Seed, map.Settings, map.Rules);
         Assert.Equal(ConnectionType.Adjacent, map.Settings.ConnectionType);
-        Assert.All(map.Floors, floor => Assert.IsType<AdjacentGeneratorService>(workflows.Get(floor)));
+        Assert.All(map.Floors, floor => Assert.IsType<AdjacentGeneratorService>(generators.Get(floor)));
         Assert.Empty(map.Plan.Corridors);
     });
 
@@ -70,12 +70,12 @@ public class AdjacentMapTests
         Assert.All(map.Floors, floor =>
         {
             List<Point> used = GetAreas(map, floor).Concat(GetPaddings(map, floor).Select(padding =>
-                FloorLayout.GetSquares([Rectangle.Inflate(padding, -1, -1)]))).SelectMany(area => area).ToList();
+                SquareGeometry.GetSquares([Rectangle.Inflate(padding, -1, -1)]))).SelectMany(area => area).ToList();
             Assert.Equal(used.Count, used.Distinct().Count());
 
             // Paddings are sealed.
             IEnumerable<Point> doors = map.GetRooms(floor).SelectMany(room => room.Connections).SelectMany(door => door.Squares);
-            Assert.Empty(doors.Intersect(FloorLayout.GetSquares(GetPaddings(map, floor))));
+            Assert.Empty(doors.Intersect(SquareGeometry.GetSquares(GetPaddings(map, floor))));
         });
         Assert.All(map.Plan.Rooms, room =>
         {
@@ -177,7 +177,7 @@ public class AdjacentMapTests
         map.Plan.Stairs.Where(stairs => stairs.Squares.Count == 1), ladder =>
         {
             Point square = Assert.Single(ladder.Squares);
-            PlannedRoom? room = map.GetRooms(ladder.Floor).SingleOrDefault(room => FloorLayout.GetFloor(room.Squares).Contains(square));
+            PlannedRoom? room = map.GetRooms(ladder.Floor).SingleOrDefault(room => SquareGeometry.GetFloor(room.Squares).Contains(square));
             bool isOnHiddenFloor = map.GetNormalRooms(ladder.Floor).Count == 0;
             string pair = $"floors {Math.Min(ladder.Floor, ladder.LeadsToFloor)} and {Math.Max(ladder.Floor, ladder.LeadsToFloor)} ";
 
@@ -438,7 +438,7 @@ public class AdjacentMapTests
         IEnumerable<object> GetNeighbors(object area)
         {
             (int floor, List<PlannedConnection> doors, HashSet<Point> squares) = area is PlannedRoom room
-                ? (room.Floor, room.Connections, FloorLayout.GetFloor(room.Squares))
+                ? (room.Floor, room.Connections, SquareGeometry.GetFloor(room.Squares))
                 : (((PlannedCorridor)area).Floor, ((PlannedCorridor)area).Connections, ((PlannedCorridor)area).Squares);
             IEnumerable<Point> doorSquares = doors.SelectMany(door => door.Squares);
 
@@ -449,7 +449,7 @@ public class AdjacentMapTests
             IEnumerable<object> behindStairs = map.Plan.Stairs
                 .Where(stairs => stairs.Floor == floor && stairs.Squares.All(squares.Contains))
                 .Select(stairs => (object?)map.GetRooms(stairs.LeadsToFloor)
-                    .SingleOrDefault(other => stairs.Squares.All(FloorLayout.GetFloor(other.Squares).Contains))
+                    .SingleOrDefault(other => stairs.Squares.All(SquareGeometry.GetFloor(other.Squares).Contains))
                     ?? map.GetHallways(stairs.LeadsToFloor).Single(other => stairs.Squares.All(other.Squares.Contains)));
             return behindDoors.Concat(behindStairs);
         }
@@ -491,7 +491,7 @@ public class AdjacentMapTests
 
             // At least as many free squares to stand on as the stairs take, and never narrower than 2.
             PlannedCorridor hallway = Assert.Single(map.GetHallways(stairs.Floor), hallway => stairs.Squares.All(hallway.Squares.Contains));
-            Rectangle bounds = FloorLayout.GetBounds(hallway.Squares);
+            Rectangle bounds = SquareGeometry.GetBounds(hallway.Squares);
             Assert.True(Math.Min(bounds.Width, bounds.Height) >= 2);
             int taken = map.Plan.Stairs.Where(other => other.Floor == stairs.Floor && other.Squares.Count == 2)
                 .SelectMany(other => other.Squares).Count(hallway.Squares.Contains);
@@ -501,14 +501,14 @@ public class AdjacentMapTests
     private static void CheckDoors(Map map) => Assert.All(map.Plan.Rooms, room =>
     {
         IEnumerable<Point> besideDoors = room.Connections.SelectMany(door => door.Squares)
-            .SelectMany(square => FloorLayout.Directions.Select(step => square + step));
+            .SelectMany(square => SquareGeometry.Directions.Select(step => square + step));
         Assert.Empty(besideDoors.Intersect(map.GetStairs(room.Floor)));
     });
 
     /// <summary>The squares inside the walls of every room and hallway on a floor.</summary>
     private static List<HashSet<Point>> GetAreas(Map map, int floor) =>
     [
-        .. map.GetRooms(floor).Select(room => FloorLayout.GetFloor(room.Squares)),
+        .. map.GetRooms(floor).Select(room => SquareGeometry.GetFloor(room.Squares)),
         .. map.Plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway => hallway.Squares)
     ];
 
@@ -533,13 +533,13 @@ public class AdjacentMapTests
         HashSet<Point> used =
         [
             .. map.GetRooms(floor).SelectMany(room => room.Squares),
-            .. FloorLayout.GetSquares(map.Plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList()),
+            .. SquareGeometry.GetSquares(map.Plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList()),
             .. map.Plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares),
             .. GetHallways(false)
         ];
 
         // A landing can stick out of the shape, so only the squares around the rooms are looked at.
-        Rectangle area = FloorLayout.GetBounds(used);
+        Rectangle area = SquareGeometry.GetBounds(used);
         used.UnionWith(hasLandings ? GetHallways(true) : []);
 
         // Each row and column in short, such as "#.#" for one that has a gap between two filled parts.
@@ -554,7 +554,7 @@ public class AdjacentMapTests
             : FloorShape.Rectangle;
 
         IEnumerable<Point> GetHallways(bool isLanding) => map.GetHallways(floor).Where(hallway => hallway.IsLanding == isLanding)
-            .SelectMany(hallway => hallway.Squares).SelectMany(FloorLayout.GetSquaresAround);
+            .SelectMany(hallway => hallway.Squares).SelectMany(SquareGeometry.GetSquaresAround);
 
         string Shorten(IEnumerable<Point> line)
         {
@@ -580,7 +580,7 @@ public class AdjacentMapTests
 
         while (next.TryDequeue(out Point square))
         {
-            foreach (Point other in FloorLayout.Directions.Select(step => square + step).Where(left.Remove))
+            foreach (Point other in SquareGeometry.Directions.Select(step => square + step).Where(left.Remove))
             {
                 next.Enqueue(other);
             }

@@ -3,7 +3,7 @@ using System.Drawing;
 namespace DungeonGenerator.Tests;
 
 /// <summary>The geometry that floors are made of.</summary>
-public class FloorLayoutTests
+public class SquareGeometryTests
 {
     [Theory]
     [InlineData(FloorShape.Rectangle, 100, 1)]
@@ -23,8 +23,8 @@ public class FloorLayoutTests
             int covered = outline.Parts.Sum(part => (part.Width - 1) * (part.Height - 1)) * 100 / (40 * 30);
             Assert.InRange(covered, percent - 4, percent + 4);
 
-            HashSet<Point> squares = FloorLayout.GetSquares(outline.Parts);
-            Assert.All(outline.FloorSpaces, space => Assert.Subset(squares, FloorLayout.GetSquares([space])));
+            HashSet<Point> squares = SquareGeometry.GetSquares(outline.Parts);
+            Assert.All(outline.FloorSpaces, space => Assert.Subset(squares, SquareGeometry.GetSquares([space])));
         }
     }
 
@@ -32,10 +32,10 @@ public class FloorLayoutTests
     public void A_closed_gap_is_not_outside()
     {
         // A ring of walls with an empty middle.
-        HashSet<Point> ring = FloorLayout.GetSquares([new Rectangle(0, 0, 5, 5)]);
-        ring.ExceptWith(FloorLayout.GetSquares([new Rectangle(1, 1, 3, 3)]));
+        HashSet<Point> ring = SquareGeometry.GetSquares([new Rectangle(0, 0, 5, 5)]);
+        ring.ExceptWith(SquareGeometry.GetSquares([new Rectangle(1, 1, 3, 3)]));
 
-        HashSet<Point> outside = FloorLayout.GetOutside(ring);
+        HashSet<Point> outside = SquareGeometry.GetOutside(ring);
 
         Assert.DoesNotContain(new Point(2, 2), outside);
         Assert.Contains(new Point(2, -1), outside);

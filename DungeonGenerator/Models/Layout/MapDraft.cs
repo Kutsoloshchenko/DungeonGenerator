@@ -6,14 +6,14 @@ namespace DungeonGenerator;
 internal sealed class MapDraft
 {
     private readonly long _seed;
-    private readonly FloorWorkflows _workflows;
+    private readonly FloorGenerators _generators;
 
-    public MapDraft(long seed, TypeRules rules, FloorWorkflows workflows, MapRooms rooms)
+    public MapDraft(long seed, TypeRules rules, FloorGenerators generators, MapRooms rooms)
     {
-        (_seed, Rules, _workflows, Rooms) = (seed, rules, workflows, rooms);
+        (_seed, Rules, _generators, Rooms) = (seed, rules, generators, rooms);
         LargestFloor = rooms.Floors.Largest;
-        Shape = GetWorkflow(LargestFloor).GetFloorShapes().Count > 0 ? rooms.Floors.Shape : FloorShape.Rectangle;
-        Coverage = GetWorkflow(LargestFloor).RollCoverage(SeededRandom.ForStage(seed, GenerationStage.Coverage));
+        Shape = GetGenerator(LargestFloor).GetFloorShapes().Count > 0 ? rooms.Floors.Shape : FloorShape.Rectangle;
+        Coverage = GetGenerator(LargestFloor).RollCoverage(SeededRandom.ForStage(seed, GenerationStage.Coverage));
         Floors = rooms.All.Select(room => room.Floor).Distinct()
             .OrderBy(floor => Math.Abs(floor - LargestFloor)).ThenBy(floor => floor)
             .ToList();
@@ -42,7 +42,7 @@ internal sealed class MapDraft
     /// <summary>The size the floors start with, before they shrink. <see cref="StartSizeChooser"/> sets it.</summary>
     public Size StartSize { get; set; }
 
-    public FloorWorkflow GetWorkflow(int floor) => _workflows.Get(floor);
+    public FloorGeneratorService GetGenerator(int floor) => _generators.Get(floor);
 
     /// <summary>The floor next to it, on the side of the largest one.</summary>
     public int GetNeighbor(int floor) => floor + Math.Sign(LargestFloor - floor);
@@ -50,11 +50,11 @@ internal sealed class MapDraft
     public bool IsHidden(int floor) => MapRooms.IsHidden(Rooms.GetRooms(floor));
 
     /// <summary>
-    /// The workflow that links a floor to its neighbor. Null if both have corridors: <see cref="CorridorStacker"/> puts
+    /// The generator that links a floor to its neighbor. Null if both have corridors: <see cref="CorridorStacker"/> puts
     /// those over each other while the floor shrinks, and <see cref="ConnectionService"/> adds the stairs.
     /// </summary>
     public AdjacentGeneratorService? GetLinker(int floor) =>
-        GetWorkflow(floor) as AdjacentGeneratorService ?? GetWorkflow(GetNeighbor(floor)) as AdjacentGeneratorService;
+        GetGenerator(floor) as AdjacentGeneratorService ?? GetGenerator(GetNeighbor(floor)) as AdjacentGeneratorService;
 
     /// <summary>
     /// Lays a floor out at a size. Null if a room cannot be reached, or there is no place for the way into the map.
@@ -63,8 +63,8 @@ internal sealed class MapDraft
     {
         // Always the same sub-seed, so a layout that was tried is the one that is used.
         SeededRandom random = SeededRandom.ForRoom(_seed, GenerationStage.Layout, floor);
-        FloorLayout? layout = draft.LayOut(random, GetWorkflow(floor).Splitter, size);
-        return layout is not null && (floor != 0 || layout.HasPlaceForEntrance(Rules)) ? layout : null;
+        FloorLayout? layout = draft.LayOut(random, GetGenerator(floor).Splitter, size);
+        return layout is not null && (floor != 0 || FloorChecks.HasPlaceForEntrance(layout, Rules)) ? layout : null;
     }
 
     /// <summary>Lets half of the rooms and passages of a floor grow, or all of them until none can.</summary>
@@ -88,7 +88,7 @@ internal sealed class MapDraft
     public Size KeepProportions(int floor, Size size, Size largest)
     {
         // They are meant for the map. A smaller floor where rooms share walls would only get empty space.
-        if (floor != LargestFloor && GetWorkflow(floor).SharesWalls)
+        if (floor != LargestFloor && GetGenerator(floor).SharesWalls)
         {
             return size;
         }
@@ -114,7 +114,7 @@ internal sealed class MapDraft
     /// floor with corridors.
     /// </summary>
     /// <param name="more">Something that has to fit too.</param>
-    public int GetExcess(FloorDraft draft, int floor, params SpaceNeed[] more) => GetWorkflow(floor).SharesWalls
+    public int GetExcess(FloorDraft draft, int floor, params SpaceNeed[] more) => GetGenerator(floor).SharesWalls
         ? draft.GetExcess(Rules, GetSmallestSize(draft, floor, more))
         : 0;
 

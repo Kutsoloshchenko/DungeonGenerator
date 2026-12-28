@@ -7,7 +7,7 @@ namespace DungeonGenerator;
 /// Also adds the stairs that the plan does not have yet: those between two corridor floors.
 /// </summary>
 internal sealed class ConnectionService(
-    long seed, int largestFloor, TypeRules rules, FloorWorkflows workflows, MapPlan plan)
+    long seed, int largestFloor, TypeRules rules, FloorGenerators generators, MapPlan plan)
 {
     /// <summary>Two floors that need stairs or a ladder.</summary>
     /// <param name="Places">The squares that work on both floors.</param>
@@ -17,12 +17,12 @@ internal sealed class ConnectionService(
         .Range(plan.BottomFloor, plan.TopFloor - plan.BottomFloor + 1)
         .ToDictionary(floor => floor, floor => new DoorPlanner(
             plan, floor, rules, SeededRandom.ForRoom(seed, GenerationStage.Connections, floor),
-            workflows.Get(floor).SharesWalls));
+            generators.Get(floor).SharesWalls));
 
     /// <summary>What did not go as asked, such as another room that got the way in.</summary>
     public List<string> Warnings { get; } = [];
 
-    public void AddDoors() => ForEachFloor((floor, doors) => workflows.Get(floor).AddDoors(doors));
+    public void AddDoors() => ForEachFloor((floor, doors) => generators.Get(floor).AddDoors(doors));
 
     public void ShortenCorridors() => ForEachFloor((floor, doors) => CorridorShortener.Shorten(doors.Random, plan, floor));
 
@@ -67,7 +67,7 @@ internal sealed class ConnectionService(
             List<List<Point>> stairs =
             [
                 .. from square in places
-                   from step in FloorLayout.Directions[..2]
+                   from step in SquareGeometry.Directions[..2]
                    where pair.Places.Contains(square + step)
                    let squares = new List<Point> { square, square + step }
                    where LeavesPlaces(squares)

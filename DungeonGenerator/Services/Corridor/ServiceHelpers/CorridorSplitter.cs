@@ -62,7 +62,7 @@ internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) width
             {
                 Width = piece.Width,
                 IsHorizontal = piece.IsHorizontal,
-                Squares = FloorLayout.GetSquares([Rectangle.Intersect(piece.Spaces[0], inside)])
+                Squares = SquareGeometry.GetSquares([Rectangle.Intersect(piece.Spaces[0], inside)])
             });
         }
 

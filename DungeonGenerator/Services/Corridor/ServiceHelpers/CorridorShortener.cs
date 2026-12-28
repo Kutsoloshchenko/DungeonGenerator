@@ -13,7 +13,7 @@ internal static class CorridorShortener
             .. plan.Stairs.Where(stairs => stairs.Floor == floor).SelectMany(stairs => stairs.Squares),
             .. plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Connections)
                 .SelectMany(door => door.Squares)
-                .SelectMany(square => FloorLayout.Directions.Select(step => square + step))
+                .SelectMany(square => SquareGeometry.Directions.Select(step => square + step))
         ];
         List<(PlannedCorridor First, PlannedCorridor Second)> links = [];
 
@@ -54,7 +54,7 @@ internal static class CorridorShortener
         // The squares of a corridor that touch another one.
         static IEnumerable<Point> GetEnd(PlannedCorridor corridor, PlannedCorridor other) =>
             corridor.Squares.Where(square =>
-                FloorLayout.Directions.Any(step => other.Squares.Contains(square + step)));
+                SquareGeometry.Directions.Any(step => other.Squares.Contains(square + step)));
 
         static int GetPosition(PlannedCorridor corridor, Point square) => corridor.IsHorizontal ? square.X : square.Y;
     }

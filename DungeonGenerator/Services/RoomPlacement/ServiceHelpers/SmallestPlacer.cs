@@ -110,16 +110,14 @@ internal sealed class SmallestPlacer(
     private bool TryLastChance(PlannedRoom room, int floor)
     {
         room.Floor = floor;
-        maker.IsLastChance = true;
-        bool isPlaced = TryPlaceInAnyShape(floor, [.. map.Drafts[floor].Rooms, room]);
-        maker.IsLastChance = false;
-        return isPlaced;
+        return TryPlaceInAnyShape(floor, [.. map.Drafts[floor].Rooms, room], isLastChance: true);
     }
 
     /// <summary>Places rooms with the shapes that were chosen, or all as rectangles if they do not fit.</summary>
-    private bool TryPlaceInAnyShape(int floor, List<PlannedRoom> rooms)
+    /// <param name="isLastChance">Whether the map cannot be planned if this does not work.</param>
+    private bool TryPlaceInAnyShape(int floor, List<PlannedRoom> rooms, bool isLastChance = false)
     {
-        if (TryPlace(floor, rooms))
+        if (TryPlace(floor, rooms, isLastChance))
         {
             return true;
         }
@@ -127,7 +125,7 @@ internal sealed class SmallestPlacer(
         List<RoomShape> before = rooms.Select(room => room.Shape).ToList();
         rooms.ForEach(room => room.Shape = RoomShape.Rectangle);
 
-        if (TryPlace(floor, rooms))
+        if (TryPlace(floor, rooms, isLastChance))
         {
             return true;
         }
@@ -141,12 +139,13 @@ internal sealed class SmallestPlacer(
     }
 
     /// <summary>Tries several ways to cut a floor that all rooms fit in, and keeps the best one.</summary>
-    private bool TryPlace(int floor, List<PlannedRoom> rooms) =>
-        floor == map.LargestFloor ? TryPlaceLargest(rooms) : TryPlaceInside(floor, rooms);
+    private bool TryPlace(int floor, List<PlannedRoom> rooms, bool isLastChance = false) => floor == map.LargestFloor
+        ? TryPlaceLargest(rooms, isLastChance)
+        : TryPlaceInside(floor, rooms, isLastChance);
 
-    private bool TryPlaceLargest(List<PlannedRoom> rooms)
+    private bool TryPlaceLargest(List<PlannedRoom> rooms, bool isLastChance)
     {
-        if (PickBest(maker.CutLargest(rooms), map.LargestFloor, null) is not { } draft)
+        if (PickBest(maker.CutLargest(rooms, isLastChance), map.LargestFloor, null) is not { } draft)
         {
             return false;
         }
@@ -155,7 +154,7 @@ internal sealed class SmallestPlacer(
         return true;
     }
 
-    private bool TryPlaceInside(int floor, List<PlannedRoom> rooms)
+    private bool TryPlaceInside(int floor, List<PlannedRoom> rooms, bool isLastChance)
     {
         FloorDraft largest = map.Largest;
         FloorOutline outline = largest.GetOutline(map.StartSize);
@@ -170,7 +169,7 @@ internal sealed class SmallestPlacer(
         {
             int spaceIndex = outline.FloorSpaces.IndexOf(space);
 
-            if (PickBest(maker.CutOther(floor, rooms, space.Size, spaceIndex), floor, spaceIndex) is not { } draft)
+            if (PickBest(maker.CutOther(floor, rooms, space.Size, spaceIndex, isLastChance), floor, spaceIndex) is not { } draft)
             {
                 continue;
             }
@@ -223,7 +222,7 @@ internal sealed class SmallestPlacer(
         }
 
         // Where rooms share walls, more space does not help to reach them.
-        return lowest >= NotReachable && map.GetWorkflow(floor).SharesWalls ? null : best;
+        return lowest >= NotReachable && map.GetGenerator(floor).SharesWalls ? null : best;
 
         bool CanReach(FloorDraft draft, int on, Size size) => map.LayOut(draft, on, size) is not null;
     }

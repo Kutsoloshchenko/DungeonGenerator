@@ -8,14 +8,14 @@ internal sealed record FloorNeed(int Floor, bool IsOpenRoom)
     /// <param name="largestFloor">It can be outside the range.</param>
     /// <param name="placed">The rooms that already have a floor.</param>
     public static List<FloorNeed> FindAll(
-        FloorWorkflows workflows, FloorRange range, int largestFloor, FloorShape shape,
+        FloorGenerators generators, FloorRange range, int largestFloor, FloorShape shape,
         IEnumerable<(RoomRules Rule, int Floor)> placed)
     {
         List<(RoomRules Rule, int Floor)> rooms = placed.ToList();
         List<FloorNeed> needs = [];
 
         // The shape goes first. One of its rooms has to be open, for the middle part.
-        if (range.Contains(largestFloor) && workflows.Get(largestFloor).GetFloorShapes().Count > 0
+        if (range.Contains(largestFloor) && generators.Get(largestFloor).GetFloorShapes().Count > 0
             && FloorOutline.GetRoomsNeeded(shape) is > 1 and var fewest)
         {
             bool needsOpen = !rooms.Exists(room => room.Floor == largestFloor && room.Rule.PassThrough);
@@ -33,7 +33,7 @@ internal sealed record FloorNeed(int Floor, bool IsOpenRoom)
     /// <param name="rooms">The rooms that do not have a floor yet.</param>
     /// <param name="placed">The rooms that already have a floor. They count for MaxPerFloor.</param>
     public static int CountFilled(
-        FloorWorkflows workflows, FloorRange range, List<FloorNeed> needs, IEnumerable<RoomRules> rooms,
+        FloorGenerators generators, FloorRange range, List<FloorNeed> needs, IEnumerable<RoomRules> rooms,
         List<(RoomRules Rule, int Floor)> placed)
     {
         List<(RoomRules Rule, List<int> Floors)> left = rooms
@@ -45,7 +45,7 @@ internal sealed record FloorNeed(int Floor, bool IsOpenRoom)
 
         // Only the largest floor can need several rooms. If it cannot take that many with the same purpose, only the
         // first of them can go there. Which ones does not matter, because they are all the same.
-        List<int> GetFloors(RoomRules rule, int index) => workflows.GetAllowedFloors(rule, range)
+        List<int> GetFloors(RoomRules rule, int index) => generators.GetAllowedFloors(rule, range)
             .Where(floor =>
             {
                 int free = (rule.MaxPerFloor ?? int.MaxValue) - placed.Count(room => room == (rule, floor));

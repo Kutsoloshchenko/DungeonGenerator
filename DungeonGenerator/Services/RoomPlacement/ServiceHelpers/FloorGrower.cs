@@ -29,7 +29,7 @@ internal sealed class FloorGrower(MapDraft map)
     private (FloorLayout Layout, Size Size) Grow(int floor, Size start)
     {
         FloorDraft draft = map.Drafts[floor];
-        return map.GetWorkflow(floor).Grow(map, draft, floor, start, size => map.LayOut(draft, floor, size))
+        return map.GetGenerator(floor).Grow(map, draft, floor, start, size => map.LayOut(draft, floor, size))
             ?? throw new InvalidOperationException($"Floor {floor} has no size where all of its rooms can be reached.");
     }
 }

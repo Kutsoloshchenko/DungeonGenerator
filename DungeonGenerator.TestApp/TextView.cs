@@ -63,7 +63,7 @@ internal static class TextView
             text.AppendLine($"% Secret padding, {padding.Bounds.Width} x {padding.Bounds.Height}");
             Rectangle inside = Rectangle.Inflate(padding.Bounds, -1, -1);
 
-            foreach (Point square in FloorLayout.GetSquares([padding.Bounds]))
+            foreach (Point square in SquareGeometry.GetSquares([padding.Bounds]))
             {
                 squares[square.Y][square.X] = inside.Contains(square) ? '%' : '#';
             }

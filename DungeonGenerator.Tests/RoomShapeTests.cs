@@ -20,7 +20,7 @@ public class RoomShapeTests
         Assert.True(place.Squares.Count < bounds.Width * bounds.Height);
         Assert.True(place.Floor.SetEquals(place.Floor.Select(square => square with { X = bounds.Left + bounds.Right - 1 - square.X })));
         Assert.True(place.Floor.SetEquals(place.Floor.Select(square => square with { Y = bounds.Top + bounds.Bottom - 1 - square.Y })));
-        Assert.Equal(Rectangle.Inflate(bounds, -1, -1), FloorLayout.GetBounds(place.Floor));
+        Assert.Equal(Rectangle.Inflate(bounds, -1, -1), SquareGeometry.GetBounds(place.Floor));
         Assert.DoesNotContain(new Point(bounds.X + 1, bounds.Y + 1), place.Floor);
     }
 
@@ -38,7 +38,7 @@ public class RoomShapeTests
 
         for (long seed = 0; seed < 1000; seed++)
         {
-            Size side = seed % 5 == 4 ? Size.Empty : FloorLayout.Directions[seed % 5];
+            Size side = seed % 5 == 4 ? Size.Empty : SquareGeometry.Directions[seed % 5];
             RoomPlace place = RoomPlace.MakeCave(new SeededRandom(seed), bounds, side);
 
             AssertCurved(place, bounds);
@@ -58,12 +58,12 @@ public class RoomShapeTests
     private static void AssertCurved(RoomPlace place, Rectangle bounds)
     {
         Assert.True(place.Squares.All(bounds.Contains));
-        Assert.True(place.Floor.SelectMany(FloorLayout.GetSquaresAround).ToHashSet().SetEquals(place.Squares));
+        Assert.True(place.Floor.SelectMany(SquareGeometry.GetSquaresAround).ToHashSet().SetEquals(place.Squares));
         Assert.Equal(place.Floor.Count, CountConnected(place.Floor));
 
         // Everything around the floor is linked to the outside, so there is no hole.
-        Rectangle around = Rectangle.Inflate(FloorLayout.GetBounds(place.Floor), 1, 1);
-        Assert.Equal(around.Width * around.Height, FloorLayout.GetOutside(place.Floor).Count + place.Floor.Count);
+        Rectangle around = Rectangle.Inflate(SquareGeometry.GetBounds(place.Floor), 1, 1);
+        Assert.Equal(around.Width * around.Height, SquareGeometry.GetOutside(place.Floor).Count + place.Floor.Count);
     }
 
     private static int CountConnected(HashSet<Point> squares)
@@ -75,7 +75,7 @@ public class RoomShapeTests
         {
             if (left.Remove(square))
             {
-                Array.ForEach(FloorLayout.Directions, step => next.Push(square + step));
+                Array.ForEach(SquareGeometry.Directions, step => next.Push(square + step));
             }
         }
 

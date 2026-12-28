@@ -32,7 +32,7 @@ internal static class SettingsCheck
         level = settings is { BottomFloor: not null, TopFloor: not null } ? Math.Clamp(level, possible.Bottom, possible.Top) : level;
         int? largestFloor = fewest.Contains(level) ? level : null;
 
-        if (largestFloor is not null && FloorWorkflows.IsAlwaysAdjacent(settings, rules, level))
+        if (largestFloor is not null && FloorGenerators.IsAlwaysAdjacent(settings, rules, level))
         {
             CheckFloorShape(settings, rules, required, level, fewestFloors);
         }

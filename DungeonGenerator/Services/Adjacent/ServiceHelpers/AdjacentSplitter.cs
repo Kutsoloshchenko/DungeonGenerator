@@ -103,13 +103,13 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
 
             // The piece of a hallway includes its walls.
             Rectangle floor = Rectangle.Inflate(piece.Spaces[0], -1, -1);
-            hallways.Add(new PlannedCorridor { Width = piece.Width - 2, Squares = FloorLayout.GetSquares([floor]) });
+            hallways.Add(new PlannedCorridor { Width = piece.Width - 2, Squares = SquareGeometry.GetSquares([floor]) });
         }
 
         // An L-shape can be over its limit, because it is as large as the room in its corner needs.
         FloorLayout layout = new(rooms) { Hallways = hallways, Space = parts };
         return rooms.All(pair => RoomPiece.IsWithin(GetLimit(pair.Key), pair.Value.Bounds.Size))
-            && layout.CanReachAllRooms(Rules) ? layout : null;
+            && FloorChecks.CanReachAllRooms(layout, Rules) ? layout : null;
     }
 
     /// <summary>Gives every part the room it needs, and then each room to the part with the most space left.</summary>

@@ -3,8 +3,8 @@ using System.Drawing;
 namespace DungeonGenerator;
 
 /// <summary>
-/// Makes floors where rooms share walls, and dead ends are reached through open rooms, a hall or a hallway. The whole
-/// Adjacent workflow starts here. The members are in the order of the steps:
+/// Makes floors where rooms share walls, and dead ends are reached through open rooms, a hall or a hallway. Everything
+/// that makes them starts here. The members are in the order of the steps:
 /// <list type="number">
 /// <item>Say which shapes the largest floor and the rooms can have: <see cref="GetFloorShapes"/>.</item>
 /// <item>Make sure that dead ends do not block the way: <see cref="AddHall"/>.</item>
@@ -19,7 +19,7 @@ namespace DungeonGenerator;
 /// Between these steps, <see cref="MapPlannerService"/> does what concerns all floors of a map, also those with
 /// corridors: putting rooms on floors, and going through the floors from the largest one outward.
 /// </summary>
-internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : FloorWorkflow
+internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : FloorGeneratorService
 {
     private readonly AdjacentSplitter _splitter = new(rules);
 

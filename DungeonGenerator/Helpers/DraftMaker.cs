@@ -11,11 +11,6 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
     // Rooms that share walls and are close to their limits can need many more.
     private const int LastCutTries = 1000;
 
-    /// <summary>Whether the map cannot be planned if this does not find a way either.</summary>
-    public bool IsLastChance { get; set; }
-
-    private int Tries => IsLastChance ? LastCutTries : CutTries;
-
     /// <summary>The seed for the proportions of the floor shape. Every try can have other ones.</summary>
     public long GetOutlineSeed(int index) =>
         (long)SeededRandom.ForRoom(seed, GenerationStage.FloorOutline, index).NextUInt64();
@@ -28,16 +23,17 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
         FloorOutline outline = FloorOutline.Make(
             new SeededRandom(GetOutlineSeed(index)), floor == map.LargestFloor ? map.Shape : FloorShape.Rectangle, new Size(200, 200));
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.SmallestLayout, floor * CutTries + index);
-        return map.GetWorkflow(floor).Splitter.Split(random, rooms, outline, isLargest);
+        return map.GetGenerator(floor).Splitter.Split(random, rooms, outline, isLargest);
     }
 
     /// <summary>The ways to cut the largest floor that fit in the start size.</summary>
-    public IEnumerable<FloorDraft> CutLargest(List<PlannedRoom> rooms)
+    /// <param name="isLastChance">Whether the map cannot be planned if this does not find a way either.</param>
+    public IEnumerable<FloorDraft> CutLargest(List<PlannedRoom> rooms, bool isLastChance)
     {
         // The other floors keep their space if this one is placed again.
         FloorDraft? before = map.Drafts.GetValueOrDefault(map.LargestFloor);
 
-        for (int index = 0; index < Tries; index++)
+        for (int index = 0; index < GetTries(isLastChance); index++)
         {
             long outlineSeed = GetOutlineSeed(index);
 
@@ -89,9 +85,11 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
     /// <summary>The ways to cut a floor that is not the largest one.</summary>
     /// <param name="space">The space it has to fit in.</param>
     /// <param name="spaceIndex">Which space inside the largest floor this is.</param>
-    public IEnumerable<FloorDraft> CutOther(int floor, List<PlannedRoom> rooms, Size space, int spaceIndex)
+    /// <param name="isLastChance">Whether the map cannot be planned if this does not find a way either.</param>
+    public IEnumerable<FloorDraft> CutOther(
+        int floor, List<PlannedRoom> rooms, Size space, int spaceIndex, bool isLastChance = false)
     {
-        for (int index = 0; index < Tries; index++)
+        for (int index = 0; index < GetTries(isLastChance); index++)
         {
             List<FloorPiece> fitting = Split(floor, rooms, index, false)?[0]
                 .Where(option => FloorDraft.Fits(option.Size, new Rectangle(Point.Empty, space)))
@@ -121,6 +119,8 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             FloorDraft MakeDraft(FloorPiece piece) => new(GetOutlineSeed(index), FloorShape.Rectangle, rooms, [piece]);
         }
     }
+
+    private static int GetTries(bool isLastChance) => isLastChance ? LastCutTries : CutTries;
 
     /// <summary>One of the pieces with the lowest score.</summary>
     private static FloorPiece PickSmallest(SeededRandom random, List<FloorPiece> pieces, Func<FloorPiece, (int, int)> getScore)

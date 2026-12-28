@@ -1,15 +1,15 @@
 namespace DungeonGenerator;
 
-/// <summary>Decides the connection types before anything else is planned, and chooses the workflow of each floor.</summary>
-internal sealed class FloorWorkflows
+/// <summary>Decides the connection types before anything else is planned, and chooses the generator of each floor.</summary>
+internal sealed class FloorGenerators
 {
-    private readonly FloorWorkflow _aboveGround;
-    private readonly FloorWorkflow _underground;
+    private readonly FloorGeneratorService _aboveGround;
+    private readonly FloorGeneratorService _underground;
 
     /// <summary>Rolls the connection types that are not set.</summary>
-    public static FloorWorkflows Choose(long seed, GenerationSettings settings, TypeRules rules) => new(seed, settings, rules);
+    public static FloorGenerators Choose(long seed, GenerationSettings settings, TypeRules rules) => new(seed, settings, rules);
 
-    private FloorWorkflows(long seed, GenerationSettings settings, TypeRules rules)
+    private FloorGenerators(long seed, GenerationSettings settings, TypeRules rules)
     {
         // An empty list means any.
         List<ConnectionType> types = rules.ConnectionTypes.Count > 0
@@ -27,7 +27,7 @@ internal sealed class FloorWorkflows
         _aboveGround = Make(ConnectionType);
         _underground = Make(underground);
 
-        FloorWorkflow Make(ConnectionType type) => type == ConnectionType.Corridor
+        FloorGeneratorService Make(ConnectionType type) => type == ConnectionType.Corridor
             ? new CorridorGeneratorService(seed, settings, rules)
             : new AdjacentGeneratorService(seed, rules);
     }
@@ -35,7 +35,7 @@ internal sealed class FloorWorkflows
     /// <summary>The connection type of floor 0 and up.</summary>
     public ConnectionType ConnectionType { get; }
 
-    public FloorWorkflow Get(int floor) => floor >= 0 ? _aboveGround : _underground;
+    public FloorGeneratorService Get(int floor) => floor >= 0 ? _aboveGround : _underground;
 
     /// <summary>Whether it is certain, before anything is rolled, that rooms share walls on a floor.</summary>
     public static bool IsAlwaysAdjacent(GenerationSettings settings, TypeRules rules, int floor)
