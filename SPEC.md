@@ -351,7 +351,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `Generator` | `Rooms` |
 | `Scopes` | Scopes this type supports |
 | `NumberOfRooms` | Groups of room counts, each with a `Weight`, `Min` and `Max`. A group is picked by weight, then a count inside it |
-| `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. Empty means none |
+| `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. If left out or empty, the standard chances are used (section 10, "Secret rooms and padding"). For none, use a group from 0 to 0 |
 | `CorridorWidth` | Range for how wide corridors are, walls not included. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
 | `HallwayWidth` | Range for how wide hallways are, walls not included. Empty means no hallways |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
@@ -379,12 +379,11 @@ Each entry in `Rooms`:
 | `OnFloors` | Floor numbers it can appear on; a missing `Min` or `Max` means no limit |
 | `TopFloorOnly` | Whether it can only be on the top floor |
 | `Weight` | How often it is chosen for rooms left over after the minimum counts and scaling rooms. Not used by scaling rooms |
-| `IsHall` | Whether this is a hall: a large room with no special use. It counts as a room and is picked like any other, and an optional room can be turned into one when a floor needs a way through |
+| `IsHall` | Whether this is a hall: a large room with no special use. An extra one can fill space that is left over (section 10, "Virtual rooms"). It counts as a room and is picked like any other, and an optional room can be turned into one when a floor needs a way through |
 | `IsSecret` | Whether this is a secret room. It is never picked as a normal room, and its size range is also used for padding. Its `Doors` should be `secret_door` |
 | `PassThrough` | Whether a route to another room can lead through it; `false` makes it a dead end |
 | `HasEntrance` | Whether the map entrance is placed here |
-| `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. Ladders do not need it (section 10, "Stairs between floors") |
-| `CanFillVirtualRooms` | Whether an extra room of this kind may fill space that is left over on an `Adjacent` floor. Meant for rooms with a general use, such as a hall or living room, not for special ones like a bedroom. `false` if left out (section 10, "Virtual rooms") |
+| `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. It only counts together with `PassThrough`: a dead end never gets stairs, even if this is `true`. Ladders do not need it (section 10, "Stairs between floors") |
 | `ShortSide`, `LongSide` | Size ranges, walls included |
 | `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
 | `MinArmWidth` | How wide each arm of an LShape room is at least, walls not included. 1 if left out |
@@ -503,7 +502,7 @@ SecretRoom lists `secret_door`. On a hidden floor its way in is a secret ladder 
 | Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration | 1–4 | 1–3 |
 | SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 0–2 | 0–1 |
 
-Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`. LivingRoom and Hall have `AllowStairs` and `CanFillVirtualRooms`.
+Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`. LivingRoom and Hall have `AllowStairs`.
 
 | Per map | 0 | 1 | 2 |
 |---|---|---|---|
@@ -553,7 +552,7 @@ Generation goes from the most general decision to the most specific one. A full 
 
 This section describes the "smallest first" workflow.
 
-> **Not built yet:** on `Adjacent` floors, the code still places stairs before the floors shrink, lets rooms grow without the limit below, and has no virtual rooms, `AllowStairs` or `CanFillVirtualRooms`. Types without a secret room do not get the standard one yet.
+> **Not built yet:** on `Adjacent` floors, the code still places stairs before the floors shrink, lets rooms grow without the limit below, and has no virtual rooms or `AllowStairs`. Types without a secret room do not get the standard one yet.
 
 1. **Check the settings:** see "Checking the settings" below. This happens before anything is rolled.
 2. **Connection types:** decide one for floor 0 and up, and one for underground floors. A map can have both, but the type of a floor never changes afterwards.
@@ -586,7 +585,7 @@ The check only looks at area and length. Rooms can pass it and still not fit sid
 
 1. Floor 0 is always there.
 2. For each room on the list that cannot go on a floor that is already there, add the floor closest to 0 that it can go on. The list has the required rooms and the secret rooms. Paddings are on it too, but never add a floor. Add `LargestFloorLevel` if the caller set it, and every floor in between.
-3. Roll the bottom and top floor from the ranges of the type file, but never leave out a floor from the steps above. Floors set by the caller are used as they are.
+3. Roll the bottom and top floor from the ranges of the type file, but never leave out a floor from the steps above. The smallest range of the type is a promise: a type with `TopFloor` 3 to 5 always has floors 0 to 3. Floors set by the caller are used as they are.
 
 An additional floor is only added if a room can go there, and if there are enough rooms for every floor. That room can be an optional one, or a required one that can also go on other floors, such as the bedroom of a small house. If the caller set only one end of the range, the other one is chosen in this way. If the rolled `NumberOfRooms` is too low for the floors a map must have, it is raised. If it is too high for the chosen floors, more floors are added within the ranges of the type file.
 
@@ -615,7 +614,7 @@ Then each floor that is still empty gets a room from group 2, or from group 3 if
 | Space a floor needs | shared walls, the hallway and the floor shape | corridors |
 | Way through | hallway or hall, open zone and strips | not needed, corridors lead to every room |
 | Room shapes | Rectangle, LShape | Rectangle, LShape, Round, Cave |
-| Shrinks until | the rooms fill the floor | the rooms fill it, or `RoomCoverage` is reached |
+| Shrinks until | the rooms cannot grow any more; the rest is virtual rooms | the rooms fill it, or `RoomCoverage` is reached |
 | Doors | between rooms, with extra ones for loops | to corridors, which are then shortened |
 | Shared | order of the rooms, start size, moving rooms, growing and shrinking, choosing and placing doors, stairs, the way in, outside walls | the same |
 
@@ -652,12 +651,12 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 
 **Room sizes:** a room is never smaller than its range. On `Corridor` floors it is never larger either. On `Adjacent` floors, neighbors can share one depth, so each side can be up to 2 squares over the range. For example, a room of at most 7×8 can become 9×10. This is the same for every floor shape. Secret rooms and paddings stay inside their range, because a large one would stand out. Space that is left over becomes a virtual room.
 
-**Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each one gets the first use that works:
+**Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each virtual room is divided like a floor, in two rounds:
 
-1. **Decoys:** one or more secret paddings, at most 2 extra ones per floor.
-2. **A general room:** a room with `CanFillVirtualRooms`, if the space is in its size range and it can get a door to an open room or hallway. Its `OnFloors`, `TopFloorOnly` and `MaxPerFloor` still count, but the `Max` of its `Count` does not, because it is an extra room. If several rooms are possible, each is equally likely, because required rooms often have no `Weight`.
-3. **Cut off:** if it is at the outside of the floor, it is removed, with a warning that the shape can be irregular. A part that another floor lies over or under is never cut off.
-4. **Solid wall:** a small gap that nothing fits in.
+1. **At most one hall:** if a room with `IsHall` can be on this floor and fits in its size range, with a door to an open room or hallway, one is placed. What is left stays a virtual room. The `Max` of its `Count` is not checked, because it is an extra room. If several halls are possible, each is equally likely.
+2. **Everything else,** now that no other hall can be added. First come decoys, at most 2 extra ones per floor. The rest is cut off the floor, with a warning that the shape can be irregular.
+
+A part that another floor lies over or under, or that has rooms all around it, cannot be cut off. It becomes solid wall, whatever its size.
 
 The extra decoys and rooms come on top of the numbers that were set or rolled, also if those are 0. They are not written into the resolved settings, so a rerun gives the same map.
 
@@ -690,7 +689,7 @@ Both layouts use binary space partitioning guided by the rooms:
 2. Cut the space in two, so that both groups fit at their smallest size.
 3. Repeat on both sides until every piece holds one room.
 
-The order of the cuts is decided once, with all rooms at their smallest. Growing and shrinking only move the cuts, and share the spare space between both sides. A cut leaves a shared wall on `Adjacent` floors, and a gap for a corridor on `Corridor` floors. There are never pieces left over, and the space never runs out. Neither arm of an L-shaped room is narrower than `MinArmWidth`.
+The order of the cuts is decided once, with all rooms at their smallest. Growing and shrinking only move the cuts, and share the spare space between both sides. A cut leaves a shared wall on `Adjacent` floors, and a gap for a corridor on `Corridor` floors. The space never runs out. On `Adjacent` floors, what the rooms may not take is left over as virtual rooms. Neither arm of an L-shaped room is narrower than `MinArmWidth`.
 
 **Corridor:** rooms stand apart, and corridors run between them.
 
@@ -702,7 +701,7 @@ The order of the cuts is decided once, with all rooms at their smallest. Growing
 - **Round and Cave** stay inside the rectangle the room was given, with walls around the shape, and always have a place for a door to the corridor. Both need a rectangle of at least 7×7, so that is their smallest size. If the range of the room does not allow it, another shape of the room is rolled, or a Rectangle if there is none. These numbers are part of what the shapes mean, not type settings.
 - **Doors:** each room has one door to a corridor. An open room next to another corridor gets a door there too, half of the time.
 
-**Adjacent:** rooms fill their pieces, so there are no gaps. An L-shaped room gets one extra piece, which is joined to it. L-shaped rooms are placed first, so each can choose a room that fits its missing corner before other rooms take it. If no room fits there, the L-shaped room becomes a rectangle. Neighbors share one wall, and a door in it appears in both rooms' files. The floor is first divided into two zones, so that dead ends never block the way:
+**Adjacent:** rooms fill their pieces up to their size limit (see "Room sizes"). An L-shaped room gets one extra piece, which is joined to it. L-shaped rooms are placed first, so each can choose a room that fits its missing corner before other rooms take it. If no room fits there, the L-shaped room becomes a rectangle. Neighbors share one wall, and a door in it appears in both rooms' files. The floor is first divided into two zones, so that dead ends never block the way:
 
 ```
 +------+------+------+
@@ -753,7 +752,8 @@ There is no support for a floor that reaches outside the largest one, or for two
 
 A gap in the middle of a map would give a secret room away. Secret padding is a sealed decoy, so a gap may or may not hide something.
 
-- **Every type has them:** on `Adjacent` floors, every type allows secret rooms, and so paddings too. Any building can turn out to be a villain's lair, and players should never be able to rule that out. This is a rule of the code. A type without a secret room of its own uses a standard one. The caller can still ask for 0.
+- **Standard secret room:** a type without a secret room of its own gets the one from the table of Village, with `secret_door`, and a type without its own chances gets those of Village. They are fixed values in one helper class, which holds all standard objects of this kind.
+- **Every type has them:** on `Adjacent` floors, every type allows secret rooms, and so paddings too. Any building can turn out to be a villain's lair, and players should never be able to rule that out. This is a rule of the code. The caller can still ask for 0.
 - **Rooms like any other:** secret rooms and paddings are rolled at the start, are on the same list, and go through the same steps as all other rooms. They do not count towards `NumberOfRooms`, scaling rooms or hallways, and never have windows, stairs or the way in.
 - **Same look:** both use the size range of the secret room and are placed by the same rules, so a padding cannot be told from a secret room.
 - **Padding:** walls around an empty floor, with no door and no items. It can appear on maps with no secret rooms. It is only used on `Adjacent` floors, because corridor floors already have gaps between rooms.
@@ -766,7 +766,7 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - Every room on a floor can be reached.
 - A room without `PassThrough` is a dead end: no route to another room may lead through it.
 - Stairs and ladders are placed as described in "Stairs between floors". If a ladder is in a dead end, routes may lead through that room.
-- **The way in:** when the map is done, floor 0 is checked for a door that leads outside. If there is none, one is added in an outside wall. This is one function that works for every connection type. It tries these rooms in order: rooms with `HasEntrance`, other open rooms, dead ends. It never uses a secret room, and the door never opens onto stairs or a ladder. If the way in is in a dead end, routes begin there.
+- **The way in:** when the map is done, floor 0 is checked for a door that leads outside. If there is none, one is added in an outside wall. This is one function that works for every connection type. It tries these rooms in order: rooms with `HasEntrance`, other open rooms, the hallway, dead ends. It never uses a secret room, and the door never opens onto stairs or a ladder. If the way in is in a dead end, routes begin there.
 - Outside means empty space connected to the edge of the map. A closed gap between rooms is not outside, so walls facing it are not outside walls.
 - A dead end has exactly one door. The way into the map and secret doors do not count towards this. A dead end that is alone on its floor needs no door, because it is reached by its ladder. If the floor has a landing, the room has a door to it.
 - On an `Adjacent` floor, two open rooms that share a wall and have no door between them yet get an extra one half of the time, so there can be loops.
@@ -795,6 +795,7 @@ Planning returns a `MapPlan`:
 | Paddings | Floor number, position and size |
 | Corridors and hallways | Floor number, squares and width |
 | Stairs | Position, floor, and the floor they lead to |
+| Solid wall | Floor number and squares |
 
 | Room field | Meaning |
 |---|---|
@@ -830,13 +831,13 @@ The rooms decide the size of a floor, and the stairs come afterwards. The larges
 
 The new floor can be moved and mirrored, as long as it stays inside the largest one. The first of these steps that works on both floors is used:
 
-1. **Stairs in the space that is there:** a hallway at least 2 wide or a hall with `AllowStairs`, then a virtual room that becomes a landing, then any other room with `AllowStairs`. The two floors do not need the same kind of place.
-2. **Stairs in a new landing at the edge:** in the same spot on both floors, where it touches an open room or hallway on each. It uses a missing corner of the floor if it can. It makes the floor larger, but never larger than the start size, and on other floors never outside the largest one.
+1. **Stairs in the space that is there:** a hallway at least 2 wide or a hall with `AllowStairs`, then a virtual room, then any other room with `AllowStairs`. A landing in a virtual room only takes the space it needs, and the rest stays a virtual room. The two floors do not need the same kind of place.
+2. **Stairs in a new landing at the edge:** in the same spot on both floors, where it touches an open room or hallway on each. It uses a missing corner of the floor if it can. It makes the floor larger, but never larger than the start size, and on other floors never outside the largest one, whose own new landing counts as part of it.
 3. **A ladder,** in the same order: first open rooms, hallways and virtual rooms, whatever their `AllowStairs`, then a new and smaller landing.
 4. **A ladder in a dead end,** with a warning. Any room can hold one, apart from secret rooms.
 5. If nothing works, it is an error.
 
-If a ladder was rolled, it starts at step 3. If a dead end is the only normal room on its floor, a ladder there needs no warning. Hidden floors keep their own rule for secret ladders.
+If a ladder was rolled, it starts at step 3. The only normal room on a floor counts as open, with or without a landing, so a landing can touch it and a ladder there needs no warning. It gets no stairs inside it unless it has both `PassThrough` and `AllowStairs`. Hidden floors keep their own rule for secret ladders.
 
 - **Landing:** a small hallway, not a room. It does not count towards `NumberOfRooms`. For stairs it has the stairs and the same space next to them to stand on, and is at least 2 wide. One landing can hold the stairs up and the stairs down.
 - **Free squares:** stairs and ladders never split the free squares around them, so nobody has to cross them to get past. In a hallway 1 wide, a ladder stands at an end.
