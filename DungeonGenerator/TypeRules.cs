@@ -17,12 +17,12 @@ public sealed class TypeRules
     /// <summary>Groups of room counts for a full map. A group is picked by weight, then a count inside it.</summary>
     public List<RoomCountGroup> NumberOfRooms { get; set; } = [];
 
-    /// <summary>Groups of secret room counts, on top of the normal rooms. Empty means none.</summary>
+    /// <summary>Groups of secret room counts, on top of the normal rooms. Empty means those of <see cref="StandardObjects"/>.</summary>
     public List<RoomCountGroup> NumberOfSecretRooms { get; set; } = [];
 
     /// <summary>
     /// Groups of padding counts. Padding is a sealed decoy space the size of a secret room.
-    /// Not used on corridor floors. Empty means none.
+    /// Not used on corridor floors. Empty means those of <see cref="StandardObjects"/>.
     /// </summary>
     public List<RoomCountGroup> NumberOfSecretPaddings { get; set; } = [];
 

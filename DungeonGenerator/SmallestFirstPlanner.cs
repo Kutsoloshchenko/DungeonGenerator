@@ -23,6 +23,7 @@ internal sealed class SmallestFirstPlanner(long seed, GenerationSettings setting
 
         FloorWorkflows workflows = PlanningStep.Run("Choose how rooms connect",
             () => FloorWorkflows.Choose(seed, settings, rules));
+        StandardObjects.AddSecrets(rules, workflows);
         MapRooms rooms = ChooseRooms(workflows);
         MapPlan plan = new();
         MapDraft map = PlaceRooms(plan, workflows, rooms);
