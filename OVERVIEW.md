@@ -78,6 +78,7 @@ All settings, with their "not set" values:
   "FloorShape": "None",
   "BottomFloor": null,
   "TopFloor": null,
+  "HiddenFloors": null,
   "LargestFloorLevel": null,
   "PixelSize": 70
 }
@@ -85,6 +86,7 @@ All settings, with their "not set" values:
 
 - One square is 5×5 ft, and all sizes are in squares with walls included. Corridor and hallway widths are the exception: they do not include walls.
 - `NumberOfRooms` is for all floors together. Floor 0 is the ground floor, and negative floors are underground.
+- `HiddenFloors` lists floors that only hold a secret room, such as a secret cellar. They are the floor just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none.
 - If no type file has the name in `Type`, one of the existing types is rolled instead. There is no warning, so check the spelling.
 - `PixelSize` does not change the maps. It is only passed on to your game.
 
@@ -129,6 +131,7 @@ A small type that works with today's version:
       "OnFloors": { "Min": 0, "Max": 0 },
       "HasEntrance": true,
       "PassThrough": true,
+      "AllowStairs": true,
       "ShortSide": { "Min": 8, "Max": 10 },
       "LongSide": { "Min": 9, "Max": 14 },
       "Shapes": ["Rectangle"],
@@ -173,11 +176,17 @@ A small type that works with today's version:
 | `OnFloors` | The floors it can be on |
 | `HasEntrance` | The way into the map can be here |
 | `PassThrough` | `false` makes the room a dead end, such as a bedroom. No route leads through it |
+| `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it |
+| `IsHall` | A large room with no special use. A floor that needs a way through can get one |
+| `HallwayWidth`, `PreferHallways` | How wide hallways are, and whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
+| `MaxPerFloor`, `TopFloorOnly` | Limits for where a room can be |
+| `IsSecret` | The secret room of this type. Its size is also used for decoys |
 | `ShortSide`, `LongSide` | The size range, walls included |
 | `Required`, `Optional` | Furniture and clutter that must or may be in the room |
 
 **Easy to miss**
 
+- Every type can have secret rooms and decoys on `Adjacent` floors, even if its file does not mention them. It then gets a standard secret room and standard chances. For none, set `NumberOfSecretRooms` and `NumberOfSecretPaddings` in the type file to `[{ "Weight": 1, "Min": 0, "Max": 0 }]`. Leftover space can still become a decoy.
 - Type files are not checked, and missing fields are not filled in. Always give `ShortSide` and `LongSide` a `Min` and a `Max`.
 - Give at least one room `HasEntrance`, with a `Count.Min` of 1 and floor 0 in its `OnFloors`. If no such room is on floor 0, another room gets the way in, with a warning.
 - Every room needs at least 4 free squares inside its walls, so 4×4 or 3×6 is the smallest. If a type allows less, the room is made larger, with a warning.
@@ -231,10 +240,12 @@ The library goes from the big decisions to the small ones:
 
 1. **Rooms:** decide how many there are, and list the rooms the map must have, secret rooms included.
 2. **Floors:** add the floors those rooms need, then maybe more. Fill up with optional rooms, and put each room on a floor its rules allow.
-3. **Layout:** place every room at its smallest size, with the stairs. The map starts at the size you set, or one worked out from the rooms.
+3. **Layout:** place every room at its smallest size. The map starts at the size you set, or one worked out from the rooms.
 4. **Size:** let the rooms grow and the floors shrink until they match. So a map can come out smaller than the size you set, but never larger.
-5. **Connections:** add doors and the way in.
-6. **Filling:** place furniture, clutter and lights (not built yet).
+5. **Stairs:** link the floors with stairs or ladders, now that every floor has its final size.
+6. **Leftover space:** turn it into decoys, cut it off, or make it solid wall.
+7. **Connections:** add doors and the way in.
+8. **Filling:** place furniture, clutter and lights (not built yet).
 
 There are two kinds of layout. One map can use both, such as a house with caves under it:
 
@@ -247,40 +258,47 @@ There are two kinds of layout. One map can use both, such as a house with caves 
 
 `Corridor` will be replaced by a new layout for wild places, with a new name. Please do not build on its details yet.
 
-If the rooms do not fit, stairs become ladders, L-shaped rooms become rectangles, and then rooms move to another floor. If that is not enough, you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. Leave the size out if you do not need a certain one.
+**If the rooms do not fit,** you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. In a test with maps of at most 14 x 12 squares, this happened to 158 of 1,000 villages. Leave the size out if you do not need a certain one.
 
-On `Adjacent` floors, a room can come out a little larger than its type allows, because neighbors share walls.
+On `Adjacent` floors:
+
+- **Room sizes:** a normal room can come out up to 2 squares larger on a side than its type allows, because neighbors share walls.
+- **Stairs** go in a hallway, a hall or another room with `AllowStairs`. If there is no place, the floor gets a landing, a small extra hallway at its edge. It can stick out of the house like a small tower.
+- **Ladders** are used if stairs do not fit, and some are rolled. If the only place left is a dead end, you get a warning.
+- **Irregular shapes:** if a part of the largest floor is cut off, you get a warning, because the outline of the map can be irregular.
 
 ### Example floor
 
 Proof of concept: real output of the current version, drawn as text by our test app. This is the ground floor of a village house with seed 9. The same seed may give a different map in later versions.
 
 ```
-Floor 0, 16 x 12
+Floor 0, 13 x 14
 = Hallway, 2 wide
-A LivingRoom, 9 x 8, LShape
-B Kitchen, 6 x 5, Rectangle
-C DiningRoom, 6 x 5, Rectangle
-E Storage, 5 x 5, Rectangle
-% Secret padding, 5 x 4
+A LivingRoom, 8 x 10, LShape
+B Kitchen, 5 x 7, Rectangle
+C DiningRoom, 6 x 6, Rectangle
+E Storage, 4 x 5, Rectangle
+% Secret padding, 5 x 5
 stairs_up to floor 1
-######..........
-#CCCC#..........
-#CCCC#..........
-#CCCC#..........
-####O###########
-#U=OAAAAAAADEEE#
-#U=#AAAAAAA#EEE#
-#==#AA##O###EEE#
-#==#AA#BBBB#####
-#==#AA#BBBB#%%%#
-#==#AA#BBBB#%%%#
-#####D##########
+#############
+DAAAAAA#CCCC#
+#AAAAAAOCCCC#
+#AA#####CCCC#
+#AA#BBBOCCCC#
+#AA#BBB######
+#AAOBBB####..
+#AA#BBBO==#..
+#AA#BBB#UU#..
+#D#########..
+#EE#%%%#.....
+#EE#%%%#.....
+#EE#%%%#.....
+########.....
 ```
 
-`#` wall, `D` door, `O` open doorway, `U` stairs up, `=` hallway, `%` secret padding. The other letters are the rooms listed above the map.
+`#` wall, `D` door, `O` open doorway, `U` stairs up, `=` hallway, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
 
-The living room (A) is L-shaped around the kitchen, with the way in at the bottom. The stairs stand in a small hallway on the left. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
+The living room (A) is L-shaped around the kitchen, with the way in at the top left. The stairs stand in a small hallway that sticks out on the right. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
 ## What works today
 
@@ -308,7 +326,7 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 - **`rulesPath`** is the `Rules` folder with your type files, and you always have to pass it. If it does not exist, you get an error and nothing is generated.
 - **The result** is a `GenerationResult` with `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
 - **Your settings object** is never changed, so you can use it again for the next seed.
-- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. This is rare for houses with up to 12 rooms. A single room gives a `NotSupportedException`, because it is not built yet.
+- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. A single room gives a `NotSupportedException`, because it is not built yet.
 
 **You can start now with** your own type files, and assets for the IDs in the spec. Please wait with code that depends on the pictures or the manifest format.
 
@@ -361,6 +379,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "OnFloors": { "Min": 0, "Max": 0 },
       "HasEntrance": true,
       "PassThrough": true,
+      "AllowStairs": true,
       "ShortSide": { "Min": 6, "Max": 8 },
       "LongSide": { "Min": 6, "Max": 10 },
       "Shapes": ["Rectangle", "LShape"],
@@ -529,6 +548,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Weight": 1,
       "IsHall": true,
       "PassThrough": true,
+      "AllowStairs": true,
       "ShortSide": { "Min": 6, "Max": 8 },
       "LongSide": { "Min": 6, "Max": 10 },
       "Shapes": ["Rectangle"],
@@ -569,7 +589,6 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     }
   ]
 }
-
 ```
 
 </details>
