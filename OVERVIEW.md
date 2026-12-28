@@ -171,6 +171,9 @@ A small type that works with today's version:
 |---|---|
 | `NumberOfRooms` | Groups of room counts. A group is picked by weight, then a number inside it |
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
+| `HallwayWidth`, `PreferHallways` | How wide hallways are, and whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
+| `Windows` | The kinds of windows this type uses. Empty means none |
+| `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` below, for each hallway |
 | `Count` | How many of this room a map has. No `Max` means no limit |
 | `Weight` | How often this room is picked when there are places left over |
 | `OnFloors` | The floors it can be on |
@@ -178,14 +181,11 @@ A small type that works with today's version:
 | `PassThrough` | `false` makes the room a dead end, such as a bedroom. No route leads through it |
 | `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it |
 | `IsHall` | A large room with no special use. A floor that needs a way through can get one |
-| `HallwayWidth`, `PreferHallways` | How wide hallways are, and whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
 | `MaxPerFloor`, `TopFloorOnly` | Limits for where a room can be |
 | `IsSecret` | The secret room of this type. Its size is also used for decoys |
 | `ShortSide`, `LongSide` | The size range, walls included |
-| `Windows` | The kinds of windows this type uses. Empty means none |
 | `MaxWindows` | How many wall squares of the room can be windows. 0 means none, left out means no limit |
 | `WindowSizes` | How often windows of 1, 2, 3 or 4 squares are picked. If left out, all are equally likely |
-| `HallwayMaxWindows`, `HallwayWindowSizes` | The same for each hallway |
 | `Required`, `Optional` | Furniture and clutter that must or may be in the room |
 
 **Easy to miss**

@@ -843,7 +843,7 @@ Windows are added once the map plan is finished, and before anything is placed i
 3. For each wall:
    1. **Size:** roll one size for the whole wall by weight, from the sizes that fit in its longest row and in its share. If none fits, the wall gets no windows.
    2. **Number:** roll from 1 up to one for every 4 free squares, rounded up, but never more than fit in the rows and the share. All these numbers are equally likely.
-   3. **Rows:** each window goes to the row with the most free squares per window, counting the new one, if it still fits there. So two rows of 6 and 4 squares get one window each.
+   3. **Rows:** each window goes to the row with the most free squares per window, counting the new one, if it still fits there. So two rows of 6 and 4 squares get one window each. Between equal rows, chance decides.
    4. **Places:** the windows of a row are spread evenly, with at least 1 wall square between two of them. Squares that cannot be divided go to the ends of the row first, so windows avoid corners where they can. A window can be next to a door.
 4. The kind of each window is rolled from `Windows`.
 
