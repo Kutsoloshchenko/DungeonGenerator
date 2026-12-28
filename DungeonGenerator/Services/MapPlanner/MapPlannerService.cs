@@ -24,42 +24,13 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         FloorWorkflows workflows = PlanningStep.Run("Choose how rooms connect",
             () => FloorWorkflows.Choose(seed, settings, rules));
         StandardObjects.AddSecrets(rules, workflows);
-        MapRooms rooms = ChooseRooms(workflows);
+
+        MapRooms rooms = new RoomChoiceService(seed, settings, rules, workflows, Warnings).ChooseRooms();
+        (MapDraft map, FloorStack stack) =
+            new RoomPlacementService(seed, settings, rules, workflows, Warnings).PlaceRooms(rooms);
+
         MapPlan plan = new();
-        MapDraft map = PlaceRooms(plan, workflows, rooms);
-        Connect(plan, workflows, map.LargestFloor);
-        FillInSettings(workflows, map);
-        return plan;
-    }
-
-    /// <summary>Chooses the floors, the rooms, and the floor and shape of each room.</summary>
-    private MapRooms ChooseRooms(FloorWorkflows workflows)
-    {
-        PurposePicker purposes = new(seed, settings, rules, workflows);
-        ChosenFloors floors = PlanningStep.Run("Choose the floors and the floor shape",
-            new FloorChooser(seed, settings, rules, workflows, purposes, Warnings).Choose);
-        MapRooms rooms = PlanningStep.Run("Choose the rooms",
-            () => new MapRooms(rules, workflows, floors, purposes.MakeRooms(floors)));
-        PlanningStep.Run("Put the rooms on floors",
-            () => new RoomDistributor(seed, settings.Type, workflows, rooms, Warnings).Distribute());
-        PlanningStep.Run("Add halls", () => floors.Range.Floors.ToList().ForEach(floor => workflows.Get(floor).AddHall(rooms, floor)));
-        PlanningStep.Run("Choose the shape of the rooms", () => rooms.All.ForEach(new ShapeChooser(seed, rules, workflows).Choose));
-        return rooms;
-    }
-
-    /// <summary>Finds the final size of every floor, and the place of every room and of the stairs between them.</summary>
-    private MapDraft PlaceRooms(MapPlan plan, FloorWorkflows workflows, MapRooms rooms)
-    {
-        MapDraft map = new(seed, rules, workflows, rooms);
-        DraftMaker maker = new(seed, rules, map);
-        map.StartSize = PlanningStep.Run("Choose the start size",
-            new StartSizeChooser(seed, settings, rules, map, maker).Choose);
-        PlanningStep.Run("Place the rooms at their smallest",
-            new SmallestPlacer(settings.Type, rules, new ShapeChooser(seed, rules, workflows), map, maker, Warnings).Place);
-
-        FloorStack stack = PlanningStep.Run("Grow the rooms and shrink the floors", new FloorGrower(map).GrowAndShrink);
-        PlanningStep.Run("Link the floors with stairs and ladders",
-            () => LinkFloors(plan, map, stack, new CorridorStacker(seed, rules, map, maker)));
+        PlanningStep.Run("Link the floors with stairs and ladders", () => LinkFloors(plan, map, stack));
 
         // Every floor is filled first, because what lies over or under a floor cannot be cut off.
         PlanningStep.Run("Fill the space that is left over",
@@ -67,15 +38,27 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         PlanningStep.Run("Cut off the rest",
             () => map.Floors.ForEach(floor => workflows.Get(floor).CutOffVirtualRooms(map, stack, floor, Warnings)));
         PlanningStep.Run("Put the rooms and stairs in the plan", () => stack.AddTo(plan));
-        return map;
+
+        ConnectionService connections = PlanningStep.Run("Find where doors can go",
+            () => new ConnectionService(seed, map.LargestFloor, rules, workflows, plan));
+        PlanningStep.Run("Add the stairs between corridor floors", connections.AddStairs);
+        PlanningStep.Run("Add the doors", connections.AddDoors);
+        PlanningStep.Run("Shorten the corridors", connections.ShortenCorridors);
+        PlanningStep.Run("Add the way in and mark the outside walls", connections.FinishOutside);
+        Warnings.AddRange(connections.Warnings);
+
+        FillInSettings(workflows, map);
+        return plan;
     }
 
     /// <summary>
     /// Puts every floor over the one next to it: first the floors above the largest one going up, then the floors below
     /// it going down. A pair that is linked is not changed again.
     /// </summary>
-    private void LinkFloors(MapPlan plan, MapDraft map, FloorStack stack, CorridorStacker corridors)
+    private void LinkFloors(MapPlan plan, MapDraft map, FloorStack stack)
     {
+        CorridorStacker corridors = new(seed, rules, map, new DraftMaker(seed, rules, map));
+
         foreach (int floor in map.Floors.Skip(1).OrderBy(floor => floor < map.LargestFloor))
         {
             if (map.GetLinker(floor) is { } linker)
@@ -87,18 +70,6 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
                 stack.Layouts[floor] = corridors.FinishFloor(plan, stack, floor);
             }
         }
-    }
-
-    /// <summary>Adds the doors, the stairs that are still missing and the way in.</summary>
-    private void Connect(MapPlan plan, FloorWorkflows workflows, int largestFloor)
-    {
-        ConnectionService connections = PlanningStep.Run("Find where doors can go",
-            () => new ConnectionService(seed, largestFloor, rules, workflows, plan));
-        PlanningStep.Run("Add the stairs between corridor floors", connections.AddStairs);
-        PlanningStep.Run("Add the doors", connections.AddDoors);
-        PlanningStep.Run("Shorten the corridors", connections.ShortenCorridors);
-        PlanningStep.Run("Add the way in and mark the outside walls", connections.FinishOutside);
-        Warnings.AddRange(connections.Warnings);
     }
 
     /// <summary>Fills in what was rolled, so that running the settings again gives the same map.</summary>
