@@ -10,7 +10,7 @@ internal static class TextView
     private const string Symbols = "ABCEFGHIJKLMPQRTVWXYZabcdefghijklmopqrstvwxyz";
 
     /// <summary>
-    /// One character per square: # is a wall, a letter is the floor of a room, = is a hallway or corridor, a dot is empty.
+    /// One character per square: # is a wall or solid wall, a letter is the floor of a room, = is a hallway or corridor, a dot is empty.
     /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
     /// % is the floor of a secret padding.
     /// </summary>
@@ -67,6 +67,11 @@ internal static class TextView
             {
                 squares[square.Y][square.X] = inside.Contains(square) ? '%' : '#';
             }
+        }
+
+        foreach (Point square in plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares))
+        {
+            squares[square.Y][square.X] = '#';
         }
 
         foreach (PlannedConnection connection in rooms.SelectMany(room => room.Connections)

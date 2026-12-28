@@ -16,9 +16,6 @@ internal sealed record SpaceNeed(Func<FloorOutline, Rectangle> Where, Size Size)
 internal sealed class FloorDraft(
     long outlineSeed, FloorShape shape, List<PlannedRoom> rooms, List<FloorPiece> pieces)
 {
-    // More than the excess of all other rooms of a floor.
-    private const int SecretWeight = 1000;
-
     public List<PlannedRoom> Rooms => rooms;
 
     /// <summary>The rooms and passages, which can grow.</summary>
@@ -35,7 +32,7 @@ internal sealed class FloorDraft(
         .Concat(OtherFloors.Values.Select(size => SpaceNeed.ForFloor(SpaceIndex, size)));
 
     public FloorOutline GetOutline(Size size) =>
-        FloorOutline.Make(new SeededRandom(outlineSeed), shape, size, pieces.Select(piece => piece.Size).ToList());
+        FloorOutline.Make(new SeededRandom(outlineSeed), shape, size, pieces);
 
     public bool FitsIn(Size size)
     {
@@ -105,35 +102,36 @@ internal sealed class FloorDraft(
         while (isUntilFull && hasGrown);
     }
 
-    /// <summary>Lays the floor out. All spare space is shared between the pieces.</summary>
+    /// <summary>Lays the floor out. The spare space is shared between the pieces, as far as they can use it.</summary>
     /// <returns>Null if a room cannot be reached.</returns>
-    public FloorLayout? LayOut(SeededRandom random, FloorSplitter splitter, Size size) =>
-        splitter.MakeLayout(random, size, PlacePieces(size));
+    public FloorLayout? LayOut(SeededRandom random, FloorSplitter splitter, Size size)
+    {
+        FloorOutline outline = GetOutline(size);
+        return splitter.MakeLayout(random, outline.Parts, PlacePieces(outline));
+    }
 
     /// <summary>
-    /// How many squares the space for the rooms is over their ranges at a size of the floor. A secret room or padding
-    /// that is too large gives itself away, so one that cannot be divided counts more than all others together.
+    /// How many squares of a floor with shared walls are over the ranges of its rooms, or in no room at all.
     /// </summary>
-    public int GetExcess(TypeRules rules, Size size) => PlaceRooms(size).Sum(place =>
+    public int GetExcess(TypeRules rules, Size size)
     {
-        RoomRules rule = rules.GetRoom(place.Piece.Room.Purpose);
-        bool isStuck = place.Piece.Room.IsSecret && !RoomPiece.CanDivide(rule, place.Size);
-        return RoomPiece.GetExcess(rule, place.Size) + (isStuck ? SecretWeight : 0);
-    });
+        FloorOutline outline = GetOutline(size);
+        List<PlacedPiece> placed = PlacePieces(outline);
+        int unused = outline.Parts.Take(pieces.Count).Sum(part => RoomPiece.GetArea(part.Size))
+            - placed.SelectMany(piece => piece.Spaces).Sum(space => RoomPiece.GetArea(space.Size));
+        return unused + placed.Sum(place => place.Piece is RoomPiece { Room: var room }
+            ? RoomPiece.GetExcess(rules.GetRoom(room.Purpose), place.Spaces.Aggregate(Rectangle.Union).Size)
+            : 0);
+    }
 
-    /// <summary>The space every room gets at a size of the floor.</summary>
-    public IEnumerable<(RoomPiece Piece, Size Size)> PlaceRooms(Size size) =>
-        from place in PlacePieces(size)
-        where place.Piece is RoomPiece
-        select ((RoomPiece)place.Piece, place.Spaces.Aggregate(Rectangle.Union).Size);
-
-    private List<PlacedPiece> PlacePieces(Size size)
+    private List<PlacedPiece> PlacePieces(FloorOutline outline)
     {
         List<PlacedPiece> placed = [];
 
-        foreach ((FloorPiece piece, Rectangle part) in pieces.Zip(GetOutline(size).Parts))
+        foreach ((FloorPiece piece, Rectangle part) in pieces.Zip(outline.Parts))
         {
-            piece.Place(part, Size.Empty, placed);
+            Point target = outline.GetMeetingPoint(part);
+            piece.Place(FloorPiece.Limit(part, piece.Largest, target), target, Size.Empty, placed);
         }
 
         return placed;

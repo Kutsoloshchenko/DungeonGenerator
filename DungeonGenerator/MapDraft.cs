@@ -71,7 +71,8 @@ internal sealed class MapDraft
     /// <param name="space">What the floor has to fit in.</param>
     public void GrowRooms(SeededRandom random, FloorDraft draft, int floor, Size space, bool isUntilFull)
     {
-        // Where rooms share walls, a room that grows can make others longer too, but not longer than their ranges.
+        // Where rooms share walls, a room that grows can make others longer too. That must not take them over their
+        // ranges, or leave more space that no room may take.
         int excess = GetExcess(draft, floor);
         draft.Grow(random, isUntilFull, () => draft.FitsIn(space) && GetExcess(draft, floor) <= excess);
     }
@@ -86,7 +87,7 @@ internal sealed class MapDraft
     /// <summary>Keeps a floor at the proportions of the type where there is space for it.</summary>
     public Size KeepProportions(int floor, Size size, Size largest)
     {
-        // They are meant for the map. A smaller floor where rooms share walls would only stretch its rooms.
+        // They are meant for the map. A smaller floor where rooms share walls would only get empty space.
         if (floor != LargestFloor && GetWorkflow(floor).SharesWalls)
         {
             return size;
@@ -109,8 +110,8 @@ internal sealed class MapDraft
     }
 
     /// <summary>
-    /// How many squares the rooms of a floor are over their ranges at its smallest size. Only rooms that share walls
-    /// can be.
+    /// How many squares of a floor are over the ranges of its rooms, or in no room, at its smallest size. Always 0 for a
+    /// floor with corridors.
     /// </summary>
     /// <param name="more">Something that has to fit too.</param>
     public int GetExcess(FloorDraft draft, int floor, params SpaceNeed[] more) => GetWorkflow(floor).SharesWalls

@@ -61,9 +61,11 @@ internal sealed class SmallestFirstPlanner(long seed, GenerationSettings setting
         PlanningStep.Run("Link the floors with stairs and ladders",
             () => LinkFloors(plan, map, stack, new CorridorStacker(seed, rules, map, maker)));
 
-        // Virtual rooms go here, once the stairs have taken what they need.
-        PlanningStep.Run("Divide rooms that are too large",
-            () => map.Floors.ForEach(floor => workflows.Get(floor).DivideLargeRooms(map, stack, floor)));
+        // Every floor is filled first, because what lies over or under a floor cannot be cut off.
+        PlanningStep.Run("Fill the space that is left over",
+            () => map.Floors.ForEach(floor => workflows.Get(floor).FillVirtualRooms(map, stack, floor)));
+        PlanningStep.Run("Cut off the rest",
+            () => map.Floors.ForEach(floor => workflows.Get(floor).CutOffVirtualRooms(map, stack, floor, Warnings)));
         PlanningStep.Run("Put the rooms and stairs in the plan", () => stack.AddTo(plan));
         return map;
     }

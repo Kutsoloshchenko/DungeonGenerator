@@ -11,12 +11,20 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
 {
     /// <summary>One way to link the two floors.</summary>
     /// <param name="OnlyHalls">Whether stairs can only be in a hallway or hall, and not in other rooms.</param>
-    /// <param name="InNewLanding">Whether both floors get a landing for it.</param>
+    /// <param name="InVirtualRoom">Whether it can also be in a landing in a virtual room.</param>
+    /// <param name="InNewLanding">Whether both floors get a landing at their edge for it.</param>
     /// <param name="InDeadEnd">Whether it can be in a room that routes do not lead through.</param>
-    private sealed record LinkStep(FloorLink Kind, bool OnlyHalls = false, bool InNewLanding = false, bool InDeadEnd = false);
+    /// <param name="FreeSquares">How many free squares a landing for a ladder has.</param>
+    private sealed record LinkStep(
+        FloorLink Kind, bool OnlyHalls = false, bool InVirtualRoom = false, bool InNewLanding = false, bool InDeadEnd = false,
+        int FreeSquares = 1);
+
+    /// <summary>The longest landing that is tried before giving up.</summary>
+    private const int MostFreeSquares = 4;
 
     /// <summary>A place for the stairs or ladder on one floor.</summary>
-    /// <param name="Layout">The floor, with the new landing if there is one.</param>
+    /// <param name="Layout">The floor, with its new landing if it gets one.</param>
+    /// <param name="Landing">The new landing at the edge if there is one.</param>
     private sealed record LinkPlace(FloorLayout Layout, Rectangle Squares, Rectangle? Landing)
     {
         /// <summary>Whether the floor works with it. Null if it was not checked yet, because that takes long.</summary>
@@ -47,13 +55,16 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
         List<LinkStep> steps =
         [
             new(FloorLink.Stairs, OnlyHalls: true),
-            // Stairs in a virtual room go here.
-            new(FloorLink.Stairs),
+            new(FloorLink.Stairs, OnlyHalls: true, InVirtualRoom: true),
+            new(FloorLink.Stairs, InVirtualRoom: true),
             new(FloorLink.Stairs, InNewLanding: true),
-            // A ladder can be in a virtual room too, in this step.
-            new(FloorLink.Ladder),
+            new(FloorLink.Ladder, InVirtualRoom: true),
             new(FloorLink.Ladder, InNewLanding: true),
-            new(FloorLink.Ladder, InDeadEnd: true)
+            new(FloorLink.Ladder, InDeadEnd: true),
+
+            // Not in the spec. The open rooms of the two floors can be too far from each other for the smallest landing.
+            .. Enumerable.Range(2, MostFreeSquares - 1)
+                .Select(free => new LinkStep(FloorLink.Ladder, InNewLanding: true, FreeSquares: free))
         ];
         FloorLink rolled = rules.FloorLinks.Count == 0
             ? FloorLink.Ladder
@@ -116,12 +127,23 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     private IEnumerable<LinkPlace> GetPlaces(LinkStep step, FloorLayout layout, int on)
     {
         bool sharesWalls = map.GetWorkflow(on).SharesWalls;
-        return step.InNewLanding && sharesWalls
-            ? GetPlacesInLandings(step.Kind, layout)
-            : from area in Area.FindForStairs(layout.GetAreas(rules), step.InDeadEnd)
-              where !sharesWalls || step.Kind == FloorLink.Ladder || AllowsStairs(area, step.OnlyHalls)
-              from squares in GetSquares(step.Kind, area.Floor)
-              select new LinkPlace(layout, squares, null);
+
+        if (step.InNewLanding && sharesWalls)
+        {
+            return GetPlacesInLandings(step.Kind, layout, GetPlacesAtEdge(layout, step), isAtEdge: true);
+        }
+
+        IEnumerable<LinkPlace> places =
+            from area in Area.FindForStairs(layout.GetAreas(rules), step.InDeadEnd)
+            where !sharesWalls || step.Kind == FloorLink.Ladder || AllowsStairs(area, step.OnlyHalls)
+            from squares in GetSquares(step.Kind, area.Floor)
+            select new LinkPlace(layout, squares, null);
+
+        // A floor with corridors has no virtual rooms.
+        return step.InVirtualRoom
+            ? places.Concat(GetPlacesInLandings(
+                step.Kind, layout, GetLandingSizes(step).SelectMany(layout.FindVirtualPlaces), isAtEdge: false))
+            : places;
     }
 
     private bool AllowsStairs(Area area, bool onlyHalls)
@@ -136,23 +158,29 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
         return rule is { PassThrough: true, AllowStairs: true } && (rule.IsHall || !onlyHalls);
     }
 
-    /// <summary>
-    /// Every place in a new landing around a floor. With its walls, a landing for stairs is 4x4 and one for a ladder 3x4.
-    /// </summary>
-    private static IEnumerable<LinkPlace> GetPlacesInLandings(FloorLink kind, FloorLayout layout)
+    /// <summary>The sizes of a landing, with its walls.</summary>
+    private static Size[] GetLandingSizes(LinkStep step) => step.Kind == FloorLink.Stairs
+        ? [new(4, 4)]
+        : [new(3, 3 + step.FreeSquares), new(3 + step.FreeSquares, 3)];
+
+    /// <summary>Everywhere a landing could be on a floor or around it.</summary>
+    private static IEnumerable<Rectangle> GetPlacesAtEdge(FloorLayout layout, LinkStep step)
     {
         Rectangle bounds = FloorLayout.GetBounds(layout.Used);
-        Size[] sizes = kind == FloorLink.Stairs ? [new(4, 4)] : [new(3, 4), new(4, 3)];
-
-        return from size in sizes
+        return from size in GetLandingSizes(step)
                from y in Enumerable.Range(bounds.Top - size.Height + 1, bounds.Height + size.Height - 1)
                from x in Enumerable.Range(bounds.Left - size.Width + 1, bounds.Width + size.Width - 1)
-               let landing = new Rectangle(new Point(x, y), size)
-               let larger = layout.AddLanding(landing)
-               where larger is not null
-               from squares in GetSquares(kind, FloorLayout.GetSquares([Rectangle.Inflate(landing, -1, -1)]))
-               select new LinkPlace(larger, squares, landing);
+               select new Rectangle(new Point(x, y), size);
     }
+
+    /// <summary>Every place in these landings. Those that have no space are left out.</summary>
+    private static IEnumerable<LinkPlace> GetPlacesInLandings(
+        FloorLink kind, FloorLayout layout, IEnumerable<Rectangle> landings, bool isAtEdge) =>
+        from landing in landings
+        let larger = layout.AddLanding(landing)
+        where larger is not null
+        from squares in GetSquares(kind, FloorLayout.GetSquares([Rectangle.Inflate(landing, -1, -1)]))
+        select new LinkPlace(larger, squares, isAtEdge ? landing : null);
 
     /// <summary>Every place for stairs, lying or standing, or for a ladder.</summary>
     private static IEnumerable<Rectangle> GetSquares(FloorLink kind, HashSet<Point> inside)

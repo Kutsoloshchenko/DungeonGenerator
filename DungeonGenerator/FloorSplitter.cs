@@ -18,17 +18,18 @@ internal abstract class FloorSplitter(TypeRules rules)
         SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, bool isLargest);
 
     /// <summary>Turns the placed pieces into rooms and passages. Null if a room cannot be reached.</summary>
-    /// <param name="size">The size of the whole floor.</param>
-    public abstract FloorLayout? MakeLayout(SeededRandom random, Size size, List<PlacedPiece> placed);
+    /// <param name="parts">The parts of the floor shape at their final size.</param>
+    public abstract FloorLayout? MakeLayout(SeededRandom random, List<Rectangle> parts, List<PlacedPiece> placed);
 
-    /// <summary>Whether a room gets a part of the spare space. If not, the pieces next to it get it first.</summary>
-    protected virtual bool TakesSpare(PlannedRoom room) => true;
+    /// <summary>The most space a room can be given, with the short side as the width.</summary>
+    protected abstract Size GetLimit(PlannedRoom room);
 
     /// <summary>A room on its own, lying and standing.</summary>
     protected List<FloorPiece> MakeRoom(PlannedRoom room, bool isLargest) =>
         FloorPiece.KeepSmallest(GetSizes(room, isLargest)
             .Select(size => new RoomPiece(
-                room, size, next => RoomPiece.IsInRange(rules.GetRoom(room.Purpose), next), TakesSpare(room))));
+                room, size, next => RoomPiece.IsInRange(rules.GetRoom(room.Purpose), next), GetLimit(room),
+                !room.IsSecret && rules.GetRoom(room.Purpose).PassThrough)));
 
     /// <summary>The smallest or largest size of a room, lying and standing.</summary>
     protected List<Size> GetSizes(PlannedRoom room, bool isLargest)

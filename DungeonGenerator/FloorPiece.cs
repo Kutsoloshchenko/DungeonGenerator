@@ -12,15 +12,40 @@ internal abstract class FloorPiece
     /// <summary>The smallest space that everything in it fits in, walls included.</summary>
     public abstract Size Size { get; }
 
+    /// <summary>
+    /// The most space it can use. For a passage, that is only true across its direction: it is as long as its neighbors.
+    /// </summary>
+    public abstract Size Largest { get; }
+
+    /// <summary>Whether something in it leads on to other rooms.</summary>
+    public abstract bool IsOpen { get; }
+
     /// <summary>The rooms and passages in it, which can grow.</summary>
     public abstract IEnumerable<GrowingPiece> Growing { get; }
 
     /// <summary>How much of the spare space it takes compared to other pieces. A corridor or hallway takes none.</summary>
     public abstract int GetShare(bool isWidth);
 
-    /// <summary>Divides a space of at least <see cref="Size"/>, and adds the place of every room and passage.</summary>
+    /// <summary>
+    /// Divides a space of at least <see cref="Size"/>, and adds the place of every room and passage. What is more than
+    /// <see cref="Largest"/> stays empty.
+    /// </summary>
+    /// <param name="target">
+    /// A piece that does not fill its space is as close to this as possible. Neighbors have the same one along the wall
+    /// they share, so they still meet there.
+    /// </param>
     /// <param name="toCut">The side of the last cut, as a step towards it.</param>
-    public abstract void Place(Rectangle space, Size toCut, List<PlacedPiece> placed);
+    public abstract void Place(Rectangle space, Point target, Size toCut, List<PlacedPiece> placed);
+
+    /// <summary>The part of a space that something with a largest size takes, as close to the target as possible.</summary>
+    public static Rectangle Limit(Rectangle space, Size largest, Point target)
+    {
+        Size size = new(Math.Min(space.Width, largest.Width), Math.Min(space.Height, largest.Height));
+        return new Rectangle(
+            Math.Clamp(target.X - size.Width / 2, space.Left, space.Right - size.Width),
+            Math.Clamp(target.Y - size.Height / 2, space.Top, space.Bottom - size.Height),
+            size.Width, size.Height);
+    }
 
     /// <summary>Every way to put two pieces next to each other that needs no more space than another one.</summary>
     /// <param name="first">The ways to lay out the first piece.</param>
@@ -80,9 +105,6 @@ internal abstract class GrowingPiece(Size size, Predicate<Size> canBe) : FloorPi
 
     public override IEnumerable<GrowingPiece> Growing => [this];
 
-    public override void Place(Rectangle space, Size toCut, List<PlacedPiece> placed) =>
-        placed.Add(new PlacedPiece(this, [space], toCut));
-
     /// <summary>Goes back to an earlier size.</summary>
     public void Restore(Size size) => _size = size;
 
@@ -109,12 +131,23 @@ internal abstract class GrowingPiece(Size size, Predicate<Size> canBe) : FloorPi
 }
 
 /// <summary>A room that lies or stands. It stays that way when it grows.</summary>
-/// <param name="takesSpare">Whether it gets a part of the spare space. Other pieces get it first if not.</param>
-internal sealed class RoomPiece(PlannedRoom room, Size size, Predicate<Size> canBe, bool takesSpare = true) : GrowingPiece(size, canBe)
+/// <param name="limit">The most space it can be given, with the short side as the width.</param>
+/// <param name="isOpen">Whether a route to another room can lead through it.</param>
+internal sealed class RoomPiece(PlannedRoom room, Size size, Predicate<Size> canBe, Size limit, bool isOpen) : GrowingPiece(size, canBe)
 {
     public PlannedRoom Room => room;
 
-    public override int GetShare(bool isWidth) => !takesSpare ? 0 : isWidth ? Size.Width : Size.Height;
+    public override Size Largest => GetLargestLike(Size);
+
+    public override bool IsOpen => isOpen;
+
+    public override int GetShare(bool isWidth) => isWidth ? Size.Width : Size.Height;
+
+    public override void Place(Rectangle space, Point target, Size toCut, List<PlacedPiece> placed) =>
+        placed.Add(new PlacedPiece(this, [Limit(space, Largest, target)], toCut));
+
+    /// <summary>The most space it can be given if it lies or stands like this size.</summary>
+    public Size GetLargestLike(Size size) => TurnLike(size, limit);
 
     /// <summary>The area without the walls on two sides, because neighbors share them.</summary>
     public static int GetArea(Size size) => (size.Width - 1) * (size.Height - 1);
@@ -138,48 +171,47 @@ internal sealed class RoomPiece(PlannedRoom room, Size size, Predicate<Size> can
     public static Size GetLargest(RoomRules rule) =>
         new(Math.Min(rule.ShortSide.Max!.Value, rule.LongSide.Max!.Value), rule.LongSide.Max.Value);
 
+    /// <summary>Every size in the range of a room, lying and standing.</summary>
+    public static IEnumerable<Size> GetSizesInRange(RoomRules rule) =>
+        from width in Enumerable.Range(1, GetLargest(rule).Height)
+        from height in Enumerable.Range(1, GetLargest(rule).Height)
+        let size = new Size(width, height)
+        where IsLargeEnough(GetSmallest(rule), size) && IsInRange(rule, size)
+        select size;
+
     /// <param name="smallest">With the short side as the width.</param>
     public static bool IsLargeEnough(Size smallest, Size size) =>
         Math.Min(size.Width, size.Height) >= smallest.Width && Math.Max(size.Width, size.Height) >= smallest.Height;
 
     /// <summary>Whether a size is not over the range of a room, lying or standing.</summary>
-    public static bool IsInRange(RoomRules rule, Size size) => GetExcess(rule, size) == 0;
+    public static bool IsInRange(RoomRules rule, Size size) => IsWithin(GetLargest(rule), size);
 
-    /// <summary>
-    /// The next size that can be filled with one or more spaces in the range of a room, which share walls. For example,
-    /// if the sides are 4 to 5 long, a side of 6 has no such spaces, but a side of 7 has two.
-    /// </summary>
-    public static Size GetNextToDivide(RoomRules rule, Size size)
-    {
-        Size smallest = GetSmallest(rule);
-        Size largest = GetLargest(rule);
-        bool isWide = size.Width > size.Height;
-        return new Size(
-            isWide ? GetNext(size.Width, smallest.Height, largest.Height) : GetNext(size.Width, smallest.Width, largest.Width),
-            isWide ? GetNext(size.Height, smallest.Width, largest.Width) : GetNext(size.Height, smallest.Height, largest.Height));
-
-        static int GetNext(int side, int shortest, int longest)
-        {
-            int count = (side - 2) / (longest - 1) + 1;
-            return Math.Max(side, count * (shortest - 1) + 1);
-        }
-    }
-
-    /// <summary>Whether a size can be filled with one or more spaces in the range of a room.</summary>
-    public static bool CanDivide(RoomRules rule, Size size) => GetNextToDivide(rule, size) == size;
-
-    /// <summary>How many squares the sides are longer than the range of a room allows, lying or standing.</summary>
+    /// <summary>How many squares of a size are over the range of a room.</summary>
     public static int GetExcess(RoomRules rule, Size size)
     {
-        Size largest = GetLargest(rule);
-        return Math.Max(0, Math.Min(size.Width, size.Height) - largest.Width)
-            + Math.Max(0, Math.Max(size.Width, size.Height) - largest.Height);
+        Size largest = TurnLike(size, GetLargest(rule));
+        return GetArea(size) - GetArea(new Size(Math.Min(size.Width, largest.Width), Math.Min(size.Height, largest.Height)));
     }
+
+    /// <summary>Whether a size is not over another one that has the short side as the width.</summary>
+    public static bool IsWithin(Size largest, Size size) =>
+        TurnLike(size, largest) is var turned && size.Width <= turned.Width && size.Height <= turned.Height;
+
+    /// <param name="shortAndLong">With the short side as the width.</param>
+    private static Size TurnLike(Size size, Size shortAndLong) =>
+        size.Width < size.Height ? shortAndLong : new Size(shortAndLong.Height, shortAndLong.Width);
 }
 
 /// <summary>A corridor without its walls, or a hallway with them. It only grows wider, not longer.</summary>
 internal sealed class PassagePiece(Size size, Predicate<Size> canBe) : GrowingPiece(size, canBe)
 {
+    public override Size Largest => Size;
+
+    public override bool IsOpen => true;
+
+    public override void Place(Rectangle space, Point target, Size toCut, List<PlacedPiece> placed) =>
+        placed.Add(new PlacedPiece(this, [space], toCut));
+
     public override int GetShare(bool isWidth) => 0;
 }
 
@@ -190,12 +222,17 @@ internal sealed class LShapePiece(RoomPiece room, RoomPiece corner, int arm, boo
     public override Size Size => new(
         Math.Max(room.Size.Width, corner.Size.Width + arm), Math.Max(room.Size.Height, corner.Size.Height + arm));
 
+    public override Size Largest => room.GetLargestLike(Size);
+
+    public override bool IsOpen => true;
+
     public override IEnumerable<GrowingPiece> Growing => [room, corner];
 
     public override int GetShare(bool isWidth) => isWidth ? Size.Width : Size.Height;
 
-    public override void Place(Rectangle space, Size toCut, List<PlacedPiece> placed)
+    public override void Place(Rectangle space, Point target, Size toCut, List<PlacedPiece> placed)
     {
+        space = Limit(space, Largest, target);
         Rectangle inCorner = new(
             isLeft ? space.Left : space.Right - corner.Size.Width,
             isTop ? space.Top : space.Bottom - corner.Size.Height,
@@ -219,19 +256,34 @@ internal sealed class CutPiece(FloorPiece first, FloorPiece second, bool isSideB
 {
     public override Size Size => Join(first.Size, second.Size, isSideBySide, sharedWalls);
 
+    public override Size Largest => Join(
+        GetLargest(first, second), GetLargest(second, first), isSideBySide, sharedWalls);
+
+    public override bool IsOpen => first.IsOpen || second.IsOpen;
+
     public override IEnumerable<GrowingPiece> Growing => first.Growing.Concat(second.Growing);
 
     public override int GetShare(bool isWidth) => isWidth == isSideBySide
         ? first.GetShare(isWidth) + second.GetShare(isWidth)
         : Math.Max(first.GetShare(isWidth), second.GetShare(isWidth));
 
-    public override void Place(Rectangle space, Size toCut, List<PlacedPiece> placed)
+    public override void Place(Rectangle space, Point target, Size toCut, List<PlacedPiece> placed)
     {
+        // Along the cut, each side limits itself, because a passage takes all of that length.
+        Size size = Largest;
+        (Size firstLargest, Size secondLargest) = (GetLargest(first, second), GetLargest(second, first));
+        space = Limit(space, isSideBySide ? size with { Height = space.Height } : size with { Width = space.Width }, target);
+
         int needed = isSideBySide ? first.Size.Width : first.Size.Height;
         int spare = isSideBySide ? space.Width - Size.Width : space.Height - Size.Height;
         int firstShare = first.GetShare(isSideBySide);
         int allShares = firstShare + second.GetShare(isSideBySide);
         int length = needed + (allShares == 0 ? 0 : spare * firstShare / allShares);
+
+        // What one side cannot use goes to the other one.
+        length = isSideBySide
+            ? Math.Clamp(length, space.Width + sharedWalls - secondLargest.Width, firstLargest.Width)
+            : Math.Clamp(length, space.Height + sharedWalls - secondLargest.Height, firstLargest.Height);
 
         Rectangle firstSpace = isSideBySide ? space with { Width = length } : space with { Height = length };
         Rectangle secondSpace = isSideBySide
@@ -239,17 +291,35 @@ internal sealed class CutPiece(FloorPiece first, FloorPiece second, bool isSideB
             : Rectangle.FromLTRB(space.Left, firstSpace.Bottom - sharedWalls, space.Right, space.Bottom);
         Size toSecond = isSideBySide ? new Size(1, 0) : new Size(0, 1);
 
+        // Both sides stay at the cut.
+        target = isSideBySide ? target with { X = secondSpace.Left } : target with { Y = secondSpace.Top };
+
+        firstSpace = first.IsOpen ? firstSpace : Limit(firstSpace, firstLargest, target);
+        secondSpace = second.IsOpen ? secondSpace : Limit(secondSpace, secondLargest, target);
+
         // Corridors go first, because each one has to be listed after the corridor it ends at.
         if (second is PassagePiece)
         {
-            second.Place(secondSpace, Size.Empty - toSecond, placed);
-            first.Place(firstSpace, toSecond, placed);
+            second.Place(secondSpace, target, Size.Empty - toSecond, placed);
+            first.Place(firstSpace, target, toSecond, placed);
         }
         else
         {
-            first.Place(firstSpace, toSecond, placed);
-            second.Place(secondSpace, Size.Empty - toSecond, placed);
+            first.Place(firstSpace, target, toSecond, placed);
+            second.Place(secondSpace, target, Size.Empty - toSecond, placed);
         }
+    }
+
+    /// <summary>
+    /// The most space one side can use. Dead ends next to open rooms do not reach further along the cut than those,
+    /// because a way in would be missing there. Next to a passage they can, because it is as long as the floor.
+    /// </summary>
+    private Size GetLargest(FloorPiece side, FloorPiece other)
+    {
+        Size largest = side.Largest;
+        return side.IsOpen || !other.IsOpen || other is PassagePiece ? largest
+            : isSideBySide ? largest with { Height = Math.Min(largest.Height, Math.Max(side.Size.Height, other.Largest.Height)) }
+            : largest with { Width = Math.Min(largest.Width, Math.Max(side.Size.Width, other.Largest.Width)) };
     }
 
     public static Size Join(Size first, Size second, bool isSideBySide, int sharedWalls) => isSideBySide

@@ -8,11 +8,12 @@ namespace DungeonGenerator;
 /// <list type="number">
 /// <item>Say which shapes the largest floor and the rooms can have: <see cref="GetFloorShapes"/>.</item>
 /// <item>Make sure that dead ends do not block the way: <see cref="AddHall"/>.</item>
-/// <item>Cut the floor into rooms at their smallest: <see cref="Splitter"/>.</item>
-/// <item>Give secret rooms space to be divided: <see cref="StretchSecretRooms"/>.</item>
+/// <item>Cut the floor into rooms at their smallest: <see cref="Splitter"/>. It also limits the size of each room. The
+/// space that no room may take is a virtual room.</item>
 /// <item>Let the rooms grow while the floor shrinks: <see cref="Grow"/>.</item>
 /// <item>Put the finished floor over the one next to it, with stairs or a ladder: <see cref="Link"/>.</item>
-/// <item>Turn space that rooms do not need into paddings: <see cref="DivideLargeRooms"/>.</item>
+/// <item>Put halls and decoys in the virtual rooms: <see cref="FillVirtualRooms"/>.</item>
+/// <item>Cut off the rest, or make it solid wall: <see cref="CutOffVirtualRooms"/>.</item>
 /// <item>Add the doors: <see cref="AddDoors"/>.</item>
 /// </list>
 /// Between these steps, <see cref="SmallestFirstPlanner"/> does what concerns all floors of a map, also those with
@@ -76,29 +77,6 @@ internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : Flo
 
     public override FloorSplitter Splitter => _splitter;
 
-    public override void StretchSecretRooms(MapDraft map, FloorDraft draft, int floor, Size largest)
-    {
-        List<Size> before = draft.GetSizes();
-
-        while (GetSecretRooms() is var secrets
-            && secrets.Exists(place => !RoomPiece.CanDivide(rules.GetRoom(place.Piece.Room.Purpose), place.Size)))
-        {
-            foreach ((RoomPiece piece, Size size) in secrets)
-            {
-                piece.Restore(RoomPiece.GetNextToDivide(rules.GetRoom(piece.Room.Purpose), size));
-            }
-
-            if (!draft.FitsIn(largest))
-            {
-                draft.Restore(before);
-                return;
-            }
-        }
-
-        List<(RoomPiece Piece, Size Size)> GetSecretRooms() =>
-            draft.PlaceRooms(map.GetSmallestSize(draft, floor)).Where(place => place.Piece.Room.IsSecret).ToList();
-    }
-
     public override (FloorLayout Layout, Size Size)? Grow(
         MapDraft map, FloorDraft draft, int floor, Size start, Func<Size, FloorLayout?> layOut) =>
         new AdjacentGrower(seed, map, draft, floor, layOut).Grow(start);
@@ -110,8 +88,11 @@ internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : Flo
     public void Link(MapDraft map, FloorStack stack, int floor, List<string> warnings) =>
         new FloorLinker(seed, rules, map, stack, floor).Link(warnings);
 
-    public override void DivideLargeRooms(MapDraft map, FloorStack stack, int floor) =>
-        new ExtraPaddings(rules, map, stack, floor).Add();
+    public override void FillVirtualRooms(MapDraft map, FloorStack stack, int floor) =>
+        new VirtualRooms(seed, rules, map, stack, floor).Fill();
+
+    public override void CutOffVirtualRooms(MapDraft map, FloorStack stack, int floor, List<string> warnings) =>
+        new VirtualRooms(seed, rules, map, stack, floor).CutOffRest(warnings);
 
     public override void AddDoors(DoorPlanner doors) => new AdjacentDoors(rules, doors).Add();
 }

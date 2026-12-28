@@ -7,6 +7,9 @@ namespace DungeonGenerator;
 /// </summary>
 internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
 {
+    /// <summary>How many squares each side of a room can be over its range.</summary>
+    private const int MostOverRange = 2;
+
     /// <summary>A part of the floor shape and the rooms that go in it.</summary>
     private sealed record Part(Rectangle Space, List<PlannedRoom> Open, List<PlannedRoom> DeadEnds)
     {
@@ -29,8 +32,12 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         (normal.Count >= Rules.MinRoomsForHallway && !normal.Exists(room => Rules.GetRoom(room.Purpose).IsHall))
         || (normal.Count > 1 && !normal.Exists(room => Rules.GetRoom(room.Purpose).PassThrough));
 
-    // Other rooms get the spare space first, because a secret room or padding that is too large gives itself away.
-    protected override bool TakesSpare(PlannedRoom room) => !room.IsSecret;
+    /// <summary>
+    /// Each side can be a little over the range, because neighbors can share one depth. Not for a secret room or padding,
+    /// because a large one gives itself away.
+    /// </summary>
+    protected override Size GetLimit(PlannedRoom room) =>
+        RoomPiece.GetLargest(Rules.GetRoom(room.Purpose)) + (room.IsSecret ? Size.Empty : new Size(MostOverRange, MostOverRange));
 
     public override List<List<FloorPiece>>? Split(
         SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, bool isLargest)
@@ -81,7 +88,7 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         return pieces;
     }
 
-    public override FloorLayout? MakeLayout(SeededRandom random, Size size, List<PlacedPiece> placed)
+    public override FloorLayout? MakeLayout(SeededRandom random, List<Rectangle> parts, List<PlacedPiece> placed)
     {
         List<PlannedCorridor> hallways = [];
         Dictionary<PlannedRoom, RoomPlace> rooms = [];
@@ -99,8 +106,10 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             hallways.Add(new PlannedCorridor { Width = piece.Width - 2, Squares = FloorLayout.GetSquares([floor]) });
         }
 
-        FloorLayout layout = new(rooms) { Hallways = hallways };
-        return layout.CanReachAllRooms(Rules) ? layout : null;
+        // An L-shape can be over its limit, because it is as large as the room in its corner needs.
+        FloorLayout layout = new(rooms) { Hallways = hallways, Space = parts };
+        return rooms.All(pair => RoomPiece.IsWithin(GetLimit(pair.Key), pair.Value.Bounds.Size))
+            && layout.CanReachAllRooms(Rules) ? layout : null;
     }
 
     /// <summary>Gives every part the room it needs, and then each room to the part with the most space left.</summary>
@@ -190,19 +199,23 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         }
     }
 
-    /// <summary>Both ways to stack zones. Strips do not go where the parts of a floor shape meet.</summary>
+    /// <summary>
+    /// Both ways to stack zones. Strips do not go where the parts of a floor shape meet, or at an end that a shorter
+    /// part is beside, because that one could then only reach dead ends.
+    /// </summary>
     private static IEnumerable<Direction> GetDirections(Part part, List<Part> parts)
     {
         return new[] { false, true }.Select(isTurned => new Direction(isTurned, IsFree(isTurned, false), IsFree(isTurned, true)));
 
-        // Touching another part with only a corner does not count.
+        // Touching a longer part with only a corner does not count.
         bool IsFree(bool isTurned, bool isEnd)
         {
             Rectangle space = isTurned ? FloorOutline.Turn(part.Space) : part.Space;
             Rectangle side = space with { Y = isEnd ? space.Bottom - 1 : space.Y, Height = 1 };
             return parts.Where(other => other != part)
                 .Select(other => isTurned ? FloorOutline.Turn(other.Space) : other.Space)
-                .All(other => Rectangle.Intersect(other, side).Width <= 1);
+                .All(other => Rectangle.Intersect(other, side) is var shared
+                    && (shared.IsEmpty || (shared.Width == 1 && other.Height >= space.Height)));
         }
     }
 
@@ -282,9 +295,9 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             from cornerSize in GetSizes(corner, isLargest)
             where isLargest || RoomPiece.IsInRange(rule, cornerSize + arm)
             select new LShapePiece(
-                new RoomPiece(room, size, next => RoomPiece.IsInRange(rule, next)),
+                new RoomPiece(room, size, next => RoomPiece.IsInRange(rule, next), GetLimit(room), isOpen: true),
                 new RoomPiece(corner, cornerSize, next =>
-                    RoomPiece.IsInRange(cornerRule, next) && RoomPiece.IsInRange(rule, next + arm)),
+                    RoomPiece.IsInRange(cornerRule, next) && RoomPiece.IsInRange(rule, next + arm), GetLimit(corner), isOpen: true),
                 arm.Width, isLeft, isTop));
     }
 

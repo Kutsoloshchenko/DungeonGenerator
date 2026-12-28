@@ -40,12 +40,15 @@ internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) width
         }
     }
 
-    public override FloorLayout MakeLayout(SeededRandom random, Size size, List<PlacedPiece> placed)
+    // More than any floor has. A room takes what it needs of its space, and the rest stays empty.
+    protected override Size GetLimit(PlannedRoom room) => new(1_000_000, 1_000_000);
+
+    public override FloorLayout MakeLayout(SeededRandom random, List<Rectangle> parts, List<PlacedPiece> placed)
     {
         FloorLayout layout = new([]);
 
-        // A corridor needs a wall where it reaches the edge of the floor.
-        Rectangle inside = Rectangle.Inflate(new Rectangle(Point.Empty, size), -1, -1);
+        // A corridor needs a wall where it reaches the edge of the floor, which is always a rectangle.
+        Rectangle inside = Rectangle.Inflate(parts[0], -1, -1);
 
         foreach (PlacedPiece piece in placed)
         {

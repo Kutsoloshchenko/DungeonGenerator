@@ -20,6 +20,8 @@ internal sealed class SmallestPlacer(
 
         foreach (PlannedRoom room in leftOver.OrderBy(map.Rooms.All.IndexOf))
         {
+            int floor = room.Floor;
+
             if (TryMove(room))
             {
                 continue;
@@ -27,6 +29,11 @@ internal sealed class SmallestPlacer(
 
             if (!room.IsPadding)
             {
+                if (TryLastChance(room, floor))
+                {
+                    continue;
+                }
+
                 throw new ArgumentException($"{room.Purpose} does not fit on any floor, even at its smallest size.");
             }
 
@@ -99,6 +106,16 @@ internal sealed class SmallestPlacer(
         return false;
     }
 
+    /// <summary>Adds a room to the floor it was meant for, with many more ways to cut it.</summary>
+    private bool TryLastChance(PlannedRoom room, int floor)
+    {
+        room.Floor = floor;
+        maker.IsLastChance = true;
+        bool isPlaced = TryPlaceInAnyShape(floor, [.. map.Drafts[floor].Rooms, room]);
+        maker.IsLastChance = false;
+        return isPlaced;
+    }
+
     /// <summary>Places rooms with the shapes that were chosen, or all as rectangles if they do not fit.</summary>
     private bool TryPlaceInAnyShape(int floor, List<PlannedRoom> rooms)
     {
@@ -161,16 +178,6 @@ internal sealed class SmallestPlacer(
             map.Drafts[floor] = draft;
             others[floor] = draft.GetNeededSize();
             (largest.OtherFloors, largest.SpaceIndex) = (others, spaceIndex);
-
-            // The space for this floor can stretch the secret rooms on the largest one.
-            List<Size> sizes = largest.GetSizes();
-            map.GetWorkflow(map.LargestFloor).StretchSecretRooms(map, largest, map.LargestFloor, map.StartSize);
-
-            if (map.LayOut(largest, map.LargestFloor, map.StartSize) is null)
-            {
-                largest.Restore(sizes);
-            }
-
             return true;
         }
 
@@ -178,12 +185,12 @@ internal sealed class SmallestPlacer(
     }
 
     /// <summary>
-    /// The cut that makes rooms the least larger than their ranges. Rooms that share walls can need that.
+    /// The cut that leaves the least space over the ranges of the rooms. Rooms that share walls can need that.
     /// </summary>
     /// <param name="spaceIndex">
     /// Which space inside the largest floor this one goes in, which can make that one larger. Null for the largest floor.
     /// </param>
-    /// <returns>Null if there are no cuts.</returns>
+    /// <returns>Null if there are no cuts that work.</returns>
     // The spec lets these rooms be larger than their ranges, but does not say which cut to use then.
     private FloorDraft? PickBest(IEnumerable<FloorDraft> drafts, int floor, int? spaceIndex)
     {
@@ -215,7 +222,8 @@ internal sealed class SmallestPlacer(
             }
         }
 
-        return best;
+        // Where rooms share walls, more space does not help to reach them.
+        return lowest >= NotReachable && map.GetWorkflow(floor).SharesWalls ? null : best;
 
         bool CanReach(FloorDraft draft, int on, Size size) => map.LayOut(draft, on, size) is not null;
     }

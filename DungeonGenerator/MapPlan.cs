@@ -29,6 +29,9 @@ internal sealed class MapPlan
 
     public List<PlannedStairs> Stairs { get; set; } = [];
 
+    /// <summary>Space on adjacent floors that has no use and could not be cut off.</summary>
+    public List<PlannedWall> SolidWalls { get; set; } = [];
+
     /// <summary>
     /// Floors that only fit if a ladder to the next floor, on the side of the largest one, can be in any room on
     /// either floor. If it is in a dead end, the routes on that floor start there.
@@ -109,6 +112,14 @@ internal sealed class PlannedPadding
 
     /// <summary>Position and size, walls included.</summary>
     public Rectangle Bounds { get; set; }
+}
+
+/// <summary>All solid wall of one floor. The walls of the rooms around it are not part of it.</summary>
+internal sealed class PlannedWall
+{
+    public int Floor { get; set; }
+
+    public HashSet<Point> Squares { get; set; } = [];
 }
 
 /// <summary>A corridor or a hallway.</summary>

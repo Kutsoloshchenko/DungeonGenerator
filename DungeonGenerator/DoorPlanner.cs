@@ -120,7 +120,8 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
 
     /// <summary>The empty squares around everything on the floor.</summary>
     private HashSet<Point> GetOutside() => FloorLayout.GetOutside(FloorLayout.GetUsed(
-        plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Squares),
+        plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Squares)
+            .Concat(plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares)),
         plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList(),
         plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor).SelectMany(passage => passage.Squares)));
 

@@ -8,6 +8,14 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
     // The spec does not set this number. The first try nearly always works.
     private const int CutTries = 40;
 
+    // Rooms that share walls and are close to their limits can need many more.
+    private const int LastCutTries = 1000;
+
+    /// <summary>Whether the map cannot be planned if this does not find a way either.</summary>
+    public bool IsLastChance { get; set; }
+
+    private int Tries => IsLastChance ? LastCutTries : CutTries;
+
     /// <summary>The seed for the proportions of the floor shape. Every try can have other ones.</summary>
     public long GetOutlineSeed(int index) =>
         (long)SeededRandom.ForRoom(seed, GenerationStage.FloorOutline, index).NextUInt64();
@@ -29,7 +37,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
         // The other floors keep their space if this one is placed again.
         FloorDraft? before = map.Drafts.GetValueOrDefault(map.LargestFloor);
 
-        for (int index = 0; index < CutTries; index++)
+        for (int index = 0; index < Tries; index++)
         {
             long outlineSeed = GetOutlineSeed(index);
 
@@ -63,7 +71,6 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             if (chosen.Count == parts.Count)
             {
                 FloorDraft made = MakeDraft(chosen);
-                map.GetWorkflow(map.LargestFloor).StretchSecretRooms(map, made, map.LargestFloor, map.StartSize);
 
                 if (map.LayOut(made, map.LargestFloor, map.StartSize) is not null)
                 {
@@ -84,7 +91,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
     /// <param name="spaceIndex">Which space inside the largest floor this is.</param>
     public IEnumerable<FloorDraft> CutOther(int floor, List<PlannedRoom> rooms, Size space, int spaceIndex)
     {
-        for (int index = 0; index < CutTries; index++)
+        for (int index = 0; index < Tries; index++)
         {
             List<FloorPiece> fitting = Split(floor, rooms, index, false)?[0]
                 .Where(option => FloorDraft.Fits(option.Size, new Rectangle(Point.Empty, space)))
@@ -95,7 +102,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
                 continue;
             }
 
-            // The one that stretches the rooms least, and then the one that keeps the largest floor as small as possible.
+            // The one that leaves the least space over, and then the one that keeps the largest floor as small as possible.
             SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.SmallestLayout, floor * CutTries + index);
             FloorPiece chosen = PickSmallest(random, fitting, option =>
             {
@@ -105,7 +112,6 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
                     needed.Width * needed.Height);
             });
             FloorDraft draft = MakeDraft(chosen);
-            map.GetWorkflow(floor).StretchSecretRooms(map, draft, floor, space);
 
             if (map.LayOut(draft, floor, space) is not null)
             {

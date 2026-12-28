@@ -10,8 +10,8 @@ namespace DungeonGenerator;
 internal abstract class FloorWorkflow
 {
     /// <summary>
-    /// Whether rooms share walls, so they fill the floor and can come out larger than their range. Paddings and landings
-    /// can be here, and no door opens onto stairs or a ladder.
+    /// Whether rooms share walls, so they can come out a little larger than their range. Paddings, landings and virtual
+    /// rooms can be here, and no door opens onto stairs or a ladder.
     /// </summary>
     public abstract bool SharesWalls { get; }
 
@@ -39,22 +39,19 @@ internal abstract class FloorWorkflow
     /// </summary>
     public virtual int? RollCoverage(SeededRandom random) => null;
 
-    /// <summary>
-    /// Gives secret rooms and paddings more space if their neighbors make them too large, but not large enough to
-    /// become two. <see cref="DivideLargeRooms"/> divides them.
-    /// </summary>
-    public virtual void StretchSecretRooms(MapDraft map, FloorDraft draft, int floor, Size largest)
-    {
-    }
-
     /// <summary>Lets the rooms of a floor grow while the floor shrinks, until they match.</summary>
     /// <param name="layOut">Lays the floor out at a size. Null if that does not work.</param>
     /// <returns>What <paramref name="layOut"/> gave for the last size that works. Null if there is none.</returns>
     public abstract (FloorLayout Layout, Size Size)? Grow(
         MapDraft map, FloorDraft draft, int floor, Size start, Func<Size, FloorLayout?> layOut);
 
-    /// <summary>Divides the rooms that came out too large.</summary>
-    public virtual void DivideLargeRooms(MapDraft map, FloorStack stack, int floor)
+    /// <summary>Finds a use for the space that no room may take, once all floors are linked.</summary>
+    public virtual void FillVirtualRooms(MapDraft map, FloorStack stack, int floor)
+    {
+    }
+
+    /// <summary>Cuts off the space that is still left, once every floor has filled what it can.</summary>
+    public virtual void CutOffVirtualRooms(MapDraft map, FloorStack stack, int floor, List<string> warnings)
     {
     }
 

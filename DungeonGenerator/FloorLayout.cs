@@ -18,12 +18,16 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     // Found once, because every place for stairs and ladders is checked against them.
     private List<Area>? _areas;
     private List<DoorPlace>? _doorPlaces;
+    private HashSet<Point>? _space;
+    private HashSet<Point>? _built;
+    private HashSet<Point>? _virtual;
     private HashSet<Point>? _used;
     private HashSet<Point>? _outside;
 
     // Used by "with". What was found is not copied, because it can be different for the new floor.
     private FloorLayout(FloorLayout other) =>
-        (Rooms, Hallways, Corridors, Paddings) = (other.Rooms, other.Hallways, other.Corridors, other.Paddings);
+        (Rooms, Hallways, Corridors, Paddings, Space, Solid) =
+            (other.Rooms, other.Hallways, other.Corridors, other.Paddings, other.Space, other.Solid);
 
     /// <summary>The hallway if the floor has one, and the landings.</summary>
     public List<PlannedCorridor> Hallways { get; init; } = [];
@@ -31,16 +35,38 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <summary>The corridors in the order they were cut, so each one ends at an earlier one.</summary>
     public List<PlannedCorridor> Corridors { get; init; } = [];
 
-    /// <summary>The paddings made of the extra space of rooms. The others are still rooms here.</summary>
+    /// <summary>The extra paddings in virtual rooms. The others are still rooms here.</summary>
     public List<Rectangle> Paddings { get; init; } = [];
 
-    /// <summary>Every square of the floor, walls included.</summary>
-    public HashSet<Point> Used => _used ??= GetUsed(Rooms.Values.SelectMany(place => place.Squares), Paddings,
+    /// <summary>
+    /// The parts of the floor shape, where virtual rooms can be. Empty for a floor with corridors, and once the virtual
+    /// rooms are gone.
+    /// </summary>
+    public List<Rectangle> Space { get; init; } = [];
+
+    /// <summary>What was left of the virtual rooms and could not be cut off.</summary>
+    public HashSet<Point> Solid { get; init; } = [];
+
+    /// <summary>Every square of the rooms, paddings and passages, walls included.</summary>
+    public HashSet<Point> Built => _built ??= GetUsed(Rooms.Values.SelectMany(place => place.Squares), Paddings,
         Hallways.Concat(Corridors).SelectMany(passage => passage.Squares));
 
-    /// <summary>The same floor with less space for a room, and a padding in the rest of it.</summary>
-    public FloorLayout Replace(PlannedRoom room, RoomPlace place, Rectangle padding) =>
-        this with { Rooms = new(Rooms) { [room] = place }, Paddings = [.. Paddings, padding] };
+    /// <summary>The squares of all virtual rooms. The walls around them belong to their neighbors.</summary>
+    public HashSet<Point> Virtual => _virtual ??= [.. SpaceSquares.Except(Built)];
+
+    /// <summary>Every square of the floor, walls and virtual rooms included.</summary>
+    public HashSet<Point> Used => _used ??= [.. Built, .. SpaceSquares, .. Solid];
+
+    private HashSet<Point> SpaceSquares => _space ??= GetSquares(Space);
+
+    /// <summary>Every place for something in a virtual room. Its walls can be those of its neighbors.</summary>
+    /// <param name="size">With its walls.</param>
+    public IEnumerable<Rectangle> FindVirtualPlaces(Size size) =>
+        // Sorted, because the order of a set is not promised to stay the same.
+        from square in Virtual.OrderBy(square => square.Y).ThenBy(square => square.X)
+        let place = new Rectangle(square - new Size(1, 1), size)
+        where GetSquares([Rectangle.Inflate(place, -1, -1)]).All(Virtual.Contains) && GetSquares([place]).All(SpaceSquares.Contains)
+        select place;
 
     /// <summary>
     /// The same floor with a landing at its edge. A landing that is already there becomes larger if the new one
@@ -55,7 +81,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         Rectangle inside = Rectangle.Inflate(old is null ? landing : Rectangle.Union(landing, GetWithWalls(old)), -1, -1);
         HashSet<Point> squares = GetSquares([inside]);
 
-        return squares.Overlaps(rest.Used) ? null : rest with
+        return squares.Overlaps(rest.Built) ? null : rest with
         {
             Hallways =
             [
@@ -93,7 +119,9 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         {
             Hallways = Hallways.Select(MovePassage).ToList(),
             Corridors = Corridors.Select(MovePassage).ToList(),
-            Paddings = Paddings.Select(move).ToList()
+            Paddings = Paddings.Select(move).ToList(),
+            Space = Space.Select(move).ToList(),
+            Solid = MoveSquares(Solid, move)
         };
 
         PlannedCorridor MovePassage(PlannedCorridor passage) => new()
@@ -147,7 +175,8 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <param name="blocked">Squares that the door cannot lead to.</param>
     public bool HasPlaceForEntrance(TypeRules rules, HashSet<Point>? blocked = null)
     {
-        _outside ??= GetOutside(Used);
+        // A virtual room counts as outside. Whatever goes in it later must leave a place.
+        _outside ??= GetOutside([.. Built, .. Solid]);
         bool hasEntrance = Rooms.Keys.Any(room => rules.GetRoom(room.Purpose).HasEntrance);
 
         return Rooms
@@ -172,7 +201,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
             int stairs = links.Where(link => link.Width * link.Height > 1 && floor.Contains(link.Location))
                 .Sum(link => link.Width * link.Height);
 
-            if (free.Count < stairs || !IsInOnePiece(free) || links.Exists(link => floor.Contains(link.Location)
+            if (free.Count < stairs || GetPieces(free).Count != 1 || links.Exists(link => floor.Contains(link.Location)
                 && !GetSquares([link]).Any(square => Directions.Any(step => free.Contains(square + step)))))
             {
                 return false;
@@ -212,10 +241,6 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
 
         return outside;
     }
-
-    /// <summary>How many squares the sides of all rooms are longer than their ranges allow.</summary>
-    public int GetExcess(TypeRules rules) =>
-        Rooms.Sum(pair => RoomPiece.GetExcess(rules.GetRoom(pair.Key.Purpose), pair.Value.Bounds.Size));
 
     /// <summary>The smallest rectangle around these squares.</summary>
     public static Rectangle GetBounds(HashSet<Point> squares) => Rectangle.FromLTRB(
@@ -307,19 +332,33 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         ];
     }
 
-    private static bool IsInOnePiece(HashSet<Point> squares)
+    /// <summary>Groups squares that are connected side by side.</summary>
+    public static List<HashSet<Point>> GetPieces(HashSet<Point> squares)
     {
-        HashSet<Point> reached = [.. squares.Take(1)];
-        Queue<Point> next = new(reached);
+        List<HashSet<Point>> pieces = [];
 
-        while (next.TryDequeue(out Point square))
+        // Sorted, because the order of a set is not promised to stay the same.
+        foreach (Point start in squares.OrderBy(square => square.Y).ThenBy(square => square.X))
         {
-            foreach (Point other in Directions.Select(step => square + step).Where(squares.Contains).Where(reached.Add))
+            if (pieces.Exists(piece => piece.Contains(start)))
             {
-                next.Enqueue(other);
+                continue;
             }
+
+            HashSet<Point> reached = [start];
+            Queue<Point> next = new(reached);
+
+            while (next.TryDequeue(out Point square))
+            {
+                foreach (Point other in Directions.Select(step => square + step).Where(squares.Contains).Where(reached.Add))
+                {
+                    next.Enqueue(other);
+                }
+            }
+
+            pieces.Add(reached);
         }
 
-        return squares.Count > 0 && reached.Count == squares.Count;
+        return pieces;
     }
 }
