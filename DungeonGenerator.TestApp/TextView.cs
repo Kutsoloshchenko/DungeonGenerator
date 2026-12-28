@@ -13,6 +13,7 @@ internal static class TextView
     /// One character per square: # is a wall or solid wall, a letter is the floor of a room, = is a hallway or corridor, a dot is empty.
     /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
     /// % is the floor of a secret padding. + is a window.
+    /// Below it is the same floor with its furniture. There, a letter is an object, and empty floor is blank.
     /// </summary>
     public static string Draw(MapPlan plan, int floor)
     {
@@ -101,12 +102,52 @@ internal static class TextView
             stairs.Squares.ForEach(square => squares[square.Y][square.X] = symbol);
         }
 
+        AddRows(text, squares);
+        AddFurniture(text, plan, floor, squares);
+        return text.ToString();
+    }
+
+    /// <param name="squares">The drawing of the rooms. Their letters are replaced.</param>
+    private static void AddFurniture(StringBuilder text, MapPlan plan, int floor, char[][] squares)
+    {
+        // The same letters on every floor.
+        List<string> items = plan.Rooms.SelectMany(room => room.Objects)
+            .Concat(plan.Hallways.SelectMany(hallway => hallway.Objects))
+            .Select(placed => placed.Item).Distinct().Order().ToList();
+        List<PlannedObject> objects = plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Objects)
+            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Objects))
+            .ToList();
+
+        foreach (Point square in plan.Rooms.Where(room => room.Floor == floor)
+            .SelectMany(room => SquareGeometry.GetFloor(room.Squares))
+            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Squares))
+            .Except(plan.GetStairsSquares(floor)))
+        {
+            squares[square.Y][square.X] = ' ';
+        }
+
+        text.AppendLine();
+
+        foreach (IGrouping<string, PlannedObject> kind in objects.GroupBy(placed => placed.Item).OrderBy(kind => kind.Key))
+        {
+            char symbol = Symbols[items.IndexOf(kind.Key) % Symbols.Length];
+            text.AppendLine($"{symbol} {kind.Key}, {kind.Count()}");
+
+            foreach (Point square in kind.SelectMany(placed => placed.Squares))
+            {
+                squares[square.Y][square.X] = symbol;
+            }
+        }
+
+        AddRows(text, squares);
+    }
+
+    private static void AddRows(StringBuilder text, char[][] squares)
+    {
         foreach (char[] row in squares)
         {
             text.AppendLine(new string(row));
         }
-
-        return text.ToString();
     }
 
     /// <summary>A square is a wall if any of the eight squares around it is not part of the room.</summary>
