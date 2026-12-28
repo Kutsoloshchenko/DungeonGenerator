@@ -3,39 +3,37 @@ namespace DungeonGenerator;
 /// <summary>Decides the connection types before anything else is planned, and chooses the workflow of each floor.</summary>
 internal sealed class FloorWorkflows
 {
-    private readonly TypeRules _rules;
     private readonly FloorWorkflow _aboveGround;
     private readonly FloorWorkflow _underground;
 
-    /// <summary>Rolls the connection types. The one for floor 0 and up is filled in on the settings if it is not set.</summary>
+    /// <summary>Rolls the connection types that are not set.</summary>
     public static FloorWorkflows Choose(long seed, GenerationSettings settings, TypeRules rules) => new(seed, settings, rules);
 
     private FloorWorkflows(long seed, GenerationSettings settings, TypeRules rules)
     {
-        _rules = rules;
-
-        if (settings.ConnectionType == ConnectionType.None)
-        {
-            // An empty list means any.
-            List<ConnectionType> types = rules.ConnectionTypes.Count > 0
-                ? rules.ConnectionTypes
-                : [ConnectionType.Corridor, ConnectionType.Adjacent];
-
-            settings.ConnectionType = SeededRandom.ForStage(seed, GenerationStage.ConnectionType).Pick(types);
-        }
+        // An empty list means any.
+        List<ConnectionType> types = rules.ConnectionTypes.Count > 0
+            ? rules.ConnectionTypes
+            : [ConnectionType.Corridor, ConnectionType.Adjacent];
+        ConnectionType = settings.ConnectionType == ConnectionType.None
+            ? SeededRandom.ForStage(seed, GenerationStage.ConnectionType).Pick(types)
+            : settings.ConnectionType;
 
         // There is no setting to fill this in on, so it has its own sub-seed and is rolled again in the next run.
         ConnectionType underground = rules.UndergroundConnectionTypes.Count == 0
-            ? settings.ConnectionType
+            ? ConnectionType
             : SeededRandom.ForStage(seed, GenerationStage.UndergroundConnectionType).Pick(rules.UndergroundConnectionTypes);
 
-        _aboveGround = Make(settings.ConnectionType);
+        _aboveGround = Make(ConnectionType);
         _underground = Make(underground);
 
         FloorWorkflow Make(ConnectionType type) => type == ConnectionType.Corridor
-            ? new CorridorWorkflow(settings, rules)
-            : new AdjacentWorkflow(seed, settings, rules);
+            ? new CorridorWorkflow(seed, settings, rules)
+            : new AdjacentGeneratorService(seed, rules);
     }
+
+    /// <summary>The connection type of floor 0 and up.</summary>
+    public ConnectionType ConnectionType { get; }
 
     public FloorWorkflow Get(int floor) => floor >= 0 ? _aboveGround : _underground;
 
@@ -48,24 +46,25 @@ internal sealed class FloorWorkflows
         return types.Count > 0 && types.TrueForAll(type => type == ConnectionType.Adjacent);
     }
 
-    [Obsolete(OldWorkflow.Message)]
-    public void ChooseFloorShape(List<PlannedRoom> rooms, GenerationSettings settings) =>
-        Get(settings.LargestFloorLevel!.Value).ChooseFloorShape(rooms.Where(room => room.Floor == settings.LargestFloorLevel).ToList());
-
-    /// <summary>The floors a room can be on, if the map has the floors from bottom to top.</summary>
-    public List<int> GetAllowedFloors(RoomRules room, int bottom, int top) =>
-        Enumerable.Range(bottom, top - bottom + 1)
-            .Where(floor => CanBeOn(room, floor) && (!room.TopFloorOnly || floor == top))
-            .ToList();
+    /// <summary>The floors a room can be on, if the map has these floors.</summary>
+    public List<int> GetAllowedFloors(RoomRules room, FloorRange range) => range.Floors
+        .Where(floor => CanBeOn(room, floor) && (!room.TopFloorOnly || floor == range.Top))
+        .ToList();
 
     /// <summary>Whether a floor is in the range of a room, and the room can have one of its shapes there.</summary>
     public bool CanBeOn(RoomRules room, int floor) =>
         !(floor < room.OnFloors.Min || floor > room.OnFloors.Max) && Get(floor).GetShapes(room).Count > 0;
 
-    /// <summary>Puts a room on a floor, and settles which shapes it can have there.</summary>
-    public void PutOnFloor(PlannedRoom room, int floor)
+    /// <summary>How many of this room the floors can have together.</summary>
+    public int GetCapacity(RoomRules room, FloorRange range)
     {
-        room.Floor = floor;
-        room.Shapes = Get(floor).GetShapes(_rules.GetRoom(room.Purpose));
+        int floors = GetAllowedFloors(room, range).Count;
+        return floors == 0 ? 0 : floors * room.MaxPerFloor ?? int.MaxValue;
     }
+
+    /// <summary>A secret room that can be on a hidden floor, and that the other floors cannot have.</summary>
+    /// <param name="range">The floors that are not hidden.</param>
+    public RoomRules? FindForHiddenFloor(List<RoomRules> secrets, int hiddenFloor, FloorRange range) =>
+        secrets.Find(rule => CanBeOn(rule, hiddenFloor)
+            && secrets.Count(other => other == rule) > GetCapacity(rule, range));
 }

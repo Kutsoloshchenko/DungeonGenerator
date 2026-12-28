@@ -106,7 +106,7 @@ public sealed class TypeRules
     }
 
     /// <summary>How many squares a map is too long or too short for LengthToWidth. 0 means it fits.</summary>
-    // The spec does not say what happens if the rooms are too wide for these proportions. The closest are used.
+    // The spec only keeps the proportions where possible. If the rooms do not allow them, the closest ones are used.
     internal int GetLengthMiss(Size size)
     {
         int shortSide = Math.Min(size.Width, size.Height);
@@ -239,6 +239,14 @@ public sealed class RoomRules
     public IntRange OptionalCount { get; set; } = new();
 
     public LightRules Lights { get; set; } = new();
+
+    /// <summary>The number of rooms on the map divided by ScalesEvery, with halves rounded up, within Count.</summary>
+    internal int GetScaledCount(int numberOfRooms)
+    {
+        int every = ScalesEvery!.Value;
+        int rounded = (2 * numberOfRooms + every) / (2 * every);
+        return Math.Clamp(rounded, Count.Min ?? 0, Count.Max ?? int.MaxValue);
+    }
 
     /// <summary>The floor closest to 0 that this room can be on.</summary>
     internal int GetClosestFloor() => Math.Clamp(0, OnFloors.Min ?? int.MinValue, OnFloors.Max ?? int.MaxValue);

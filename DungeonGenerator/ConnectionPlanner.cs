@@ -7,7 +7,7 @@ namespace DungeonGenerator;
 /// Also adds the stairs that the plan does not have yet: those between two corridor floors.
 /// </summary>
 internal sealed class ConnectionPlanner(
-    long seed, GenerationSettings settings, TypeRules rules, FloorWorkflows workflows, MapPlan plan)
+    long seed, int largestFloor, TypeRules rules, FloorWorkflows workflows, MapPlan plan)
 {
     /// <summary>Two floors that need stairs or a ladder.</summary>
     /// <param name="Places">The squares that work on both floors.</param>
@@ -17,7 +17,7 @@ internal sealed class ConnectionPlanner(
         .Range(plan.BottomFloor, plan.TopFloor - plan.BottomFloor + 1)
         .ToDictionary(floor => floor, floor => new DoorPlanner(
             plan, floor, rules, SeededRandom.ForRoom(seed, GenerationStage.Connections, floor),
-            workflows.Get(floor).Splitter.SharesWalls));
+            workflows.Get(floor).SharesWalls));
 
     /// <summary>What did not go as asked, such as another room that got the way in.</summary>
     public List<string> Warnings { get; } = [];
@@ -97,9 +97,9 @@ internal sealed class ConnectionPlanner(
     private FloorPair GetFloorPair(int lower)
     {
         // The plan lists the floor that is further from the largest one.
-        int outer = lower >= settings.LargestFloorLevel ? lower + 1 : lower;
+        int outer = lower >= largestFloor ? lower + 1 : lower;
         bool needsLadder = plan.FloorsWithLadderInAnyRoom.Contains(outer);
-        
+
         // Stairs to a floor where rooms share walls are already there.
         IEnumerable<Point> taken = plan.Stairs.Where(stairs => stairs.Floor == lower || stairs.Floor == lower + 1)
             .SelectMany(stairs => stairs.Squares);
@@ -109,7 +109,7 @@ internal sealed class ConnectionPlanner(
         IEnumerable<Point> GetSquaresForStairs(int floor)
         {
             // Secret rooms never have stairs, unless there is nothing else on the floor.
-            List<Area> areas = _floors[floor].Areas.Where(area => !area.IsSecret || IsHidden(floor)).ToList();
+            List<DoorArea> areas = _floors[floor].Areas.Where(area => !area.IsSecret || IsHidden(floor)).ToList();
             bool inAnyRoom = needsLadder || !areas.Any(area => area.IsOpen);
             return areas.Where(area => inAnyRoom || area.IsOpen).SelectMany(area => area.Floor);
         }

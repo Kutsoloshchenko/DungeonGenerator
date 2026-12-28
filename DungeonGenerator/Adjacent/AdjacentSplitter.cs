@@ -2,7 +2,9 @@ using System.Drawing;
 
 namespace DungeonGenerator;
 
-/// <summary>Cuts a floor where rooms share walls: open rooms together, and strips of dead ends along them.</summary>
+/// <summary>
+/// Cuts a floor where rooms share walls: open rooms together, and strips of dead ends along them. Planning step 10.
+/// </summary>
 internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
 {
     /// <summary>A part of the floor shape and the rooms that go in it.</summary>
@@ -12,19 +14,28 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         public int Area { get; set; }
     }
 
-    private bool HasHallways => Rules.HallwayWidth is not { Min: null, Max: null };
+    /// <summary>The hallway or landing of a floor.</summary>
+    /// <param name="IsHallway">Whether it runs along a whole part of the floor. A landing is a small part of the open zone.</param>
+    /// <param name="Stairs">How many stairs stand in it.</param>
+    private sealed record Passage(bool IsHallway, int Stairs);
 
-    public override bool CanHavePaddings => true;
+    /// <summary>The way the zones of a part are stacked.</summary>
+    /// <param name="IsTurned">Whether they go from left to right, instead of from top to bottom.</param>
+    /// <param name="CanStart">Whether a strip can be at the start.</param>
+    /// <param name="CanEnd">Whether a strip can be at the end.</param>
+    private sealed record Direction(bool IsTurned, bool CanStart, bool CanEnd);
 
-    public override bool SharesWalls => true;
+    /// <summary>Whether the type has hallways.</summary>
+    public bool HasHallways => Rules.HallwayWidth is not { Min: null, Max: null };
 
-    public override bool HasLandings => true;
-
-    public override int? RollCoverage(SeededRandom random) => null;
-
-    public override bool NeedsWayThrough(List<PlannedRoom> normal) =>
+    /// <summary>Whether a floor needs a hallway or hall, so its dead ends do not block the way.</summary>
+    /// <param name="normal">The rooms on the floor that are not secret.</param>
+    public bool NeedsWayThrough(List<PlannedRoom> normal) =>
         (normal.Count >= Rules.MinRoomsForHallway && !normal.Exists(room => Rules.GetRoom(room.Purpose).IsHall))
         || (normal.Count > 1 && !normal.Exists(room => Rules.GetRoom(room.Purpose).PassThrough));
+
+    // Other rooms get the spare space first, because a secret room or padding that is too large gives itself away.
+    protected override bool TakesSpare(PlannedRoom room) => !room.IsSecret;
 
     public override List<List<FloorPiece>>? Split(
         SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, int stairs, bool isLargest)
@@ -42,9 +53,9 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         // Secret ones last, so that a wing of a floor shape does not end up with only one of those.
         List<PlannedRoom> deadEnds = shuffled.Except(open).OrderBy(room => room.IsSecret).ToList();
 
-        // The landing becomes the hallway if the floor needs one. Otherwise it is a small part of the open zone.
+        // The landing becomes the hallway if the floor needs one.
         bool hasHallway = (HasHallways && NeedsWayThrough(normal)) || (stairs > 0 && open.Count == 0);
-        bool hasLanding = stairs > 0 && !hasHallway;
+        Passage? passage = hasHallway || stairs > 0 ? new Passage(hasHallway, stairs) : null;
 
         // The middle part of a floor shape needs an open room, and each wing any room. Dead ends on a floor without a
         // shape need something to reach them through.
@@ -54,7 +65,7 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         }
 
         List<Part> parts = outline.Parts.Select(space => new Part(space, [], [])).ToList();
-        Part? passagePart = hasHallway || hasLanding ? random.Pick(parts) : null;
+        Part? passagePart = passage is null ? null : random.Pick(parts);
         DivideRooms(random, parts, open, deadEnds, passagePart);
 
         List<List<FloorPiece>> pieces = [];
@@ -64,9 +75,7 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             // A wing can be a single dead end, which is reached from the middle part.
             List<FloorPiece>? options = part.Open.Count == 0 && part != passagePart
                 ? MakeRoom(part.DeadEnds[0], isLargest)
-                : SplitPart(random, part, parts,
-                    hasHallway && part == passagePart ? turned => MakeHallway(turned, stairs, isLargest) : null,
-                    hasLanding && part == passagePart ? MakeLanding(stairs) : null, isLargest);
+                : SplitPart(random, part, parts, part == passagePart ? passage : null, isLargest);
 
             if (options is null)
             {
@@ -137,48 +146,36 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
     /// Stacks the zones of one part from one side to the other: a strip, the hallway, the open rooms and a second
     /// strip. Any of them can be missing.
     /// </summary>
-    /// <param name="makeHallway">Makes the hallway, turned or not. Null if this part has none.</param>
-    /// <param name="landing">Every way to lay out the landing. Null if this part has none.</param>
-    private List<FloorPiece>? SplitPart(
-        SeededRandom random, Part part, List<Part> parts, Func<bool, PassagePiece>? makeHallway, List<FloorPiece>? landing,
-        bool isLargest)
+    /// <param name="passage">The hallway or landing. Null if this part has none.</param>
+    /// <returns>Null if there is no side for a strip or hallway.</returns>
+    private List<FloorPiece>? SplitPart(SeededRandom random, Part part, List<Part> parts, Passage? passage, bool isLargest)
     {
-        // Strips do not go where the parts of a floor shape meet, and the hallway is next to a strip.
-        List<(bool IsTurned, bool CanStart, bool CanEnd)> ways = new[] { false, true }
-            .Select(isTurned => (isTurned, IsFree(isTurned, false), IsFree(isTurned, true)))
-            .Where(way => way.Item2 || way.Item3 || (part.DeadEnds.Count == 0 && makeHallway is null))
+        // The hallway is next to a strip.
+        List<Direction> directions = GetDirections(part, parts)
+            .Where(way => way.CanStart || way.CanEnd || (part.DeadEnds.Count == 0 && passage is not { IsHallway: true }))
             .ToList();
 
-        if (ways.Count == 0)
+        if (directions.Count == 0)
         {
             return null;
         }
 
-        (bool isTurned, bool canStart, bool canEnd) = random.Pick(ways);
-        bool isFlipped = !canStart || (canEnd && random.NextInt(0, 1) == 0);
-        bool hasTwoStrips = canStart && canEnd && part.DeadEnds.Count > 1 && random.NextInt(0, 1) == 0;
-        List<PlannedRoom> firstStrip = [];
-        List<PlannedRoom> secondStrip = [];
-
-        foreach (PlannedRoom room in part.DeadEnds)
-        {
-            bool isSecond = hasTwoStrips && secondStrip.Sum(GetArea) < firstStrip.Sum(GetArea);
-            (isSecond ? secondStrip : firstStrip).Add(room);
-        }
-
+        Direction direction = random.Pick(directions);
+        bool isFlipped = !direction.CanStart || (direction.CanEnd && random.NextInt(0, 1) == 0);
+        (List<PlannedRoom> firstStrip, List<PlannedRoom> secondStrip) = DivideDeadEnds(random, part, direction);
         List<List<FloorPiece>> zones = [];
         AddStrip(firstStrip);
 
-        if (makeHallway is not null)
+        if (passage is { IsHallway: true })
         {
-            zones.Add([makeHallway(isTurned)]);
+            zones.Add([MakeHallway(direction.IsTurned, passage.Stairs, isLargest)]);
         }
 
         List<List<FloorPiece>> units = MakeUnits(random, part.Open, isLargest);
 
-        if (landing is not null)
+        if (passage is { IsHallway: false })
         {
-            units.Insert(random.NextInt(0, units.Count), landing);
+            units.Insert(random.NextInt(0, units.Count), MakeLanding(passage.Stairs));
         }
 
         if (units.Count > 0)
@@ -193,7 +190,7 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             zones.Reverse();
         }
 
-        return zones.Aggregate((first, second) => FloorPiece.Combine(first, second, isTurned, sharedWalls: 1));
+        return zones.Aggregate((first, second) => FloorPiece.Combine(first, second, direction.IsTurned, sharedWalls: 1));
 
         // Strips are only cut crosswise, so each dead end has a full side against the zone next to it.
         void AddStrip(List<PlannedRoom> strip)
@@ -201,19 +198,42 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             if (strip.Count > 0)
             {
                 zones.Add(strip.Select(room => MakeRoom(room, isLargest))
-                    .Aggregate((first, second) => FloorPiece.Combine(first, second, !isTurned, sharedWalls: 1)));
+                    .Aggregate((first, second) => FloorPiece.Combine(first, second, !direction.IsTurned, sharedWalls: 1)));
             }
         }
+    }
+
+    /// <summary>Both ways to stack zones. Strips do not go where the parts of a floor shape meet.</summary>
+    private static IEnumerable<Direction> GetDirections(Part part, List<Part> parts)
+    {
+        return new[] { false, true }.Select(isTurned => new Direction(isTurned, IsFree(isTurned, false), IsFree(isTurned, true)));
 
         // Touching another part with only a corner does not count.
-        bool IsFree(bool turned, bool isEnd)
+        bool IsFree(bool isTurned, bool isEnd)
         {
-            Rectangle space = turned ? FloorOutline.Turn(part.Space) : part.Space;
+            Rectangle space = isTurned ? FloorOutline.Turn(part.Space) : part.Space;
             Rectangle side = space with { Y = isEnd ? space.Bottom - 1 : space.Y, Height = 1 };
             return parts.Where(other => other != part)
-                .Select(other => turned ? FloorOutline.Turn(other.Space) : other.Space)
+                .Select(other => isTurned ? FloorOutline.Turn(other.Space) : other.Space)
                 .All(other => Rectangle.Intersect(other, side).Width <= 1);
         }
+    }
+
+    /// <summary>Puts the dead ends of a part in one strip, or in two that are about as large if both sides are free.</summary>
+    private (List<PlannedRoom> First, List<PlannedRoom> Second) DivideDeadEnds(
+        SeededRandom random, Part part, Direction direction)
+    {
+        bool hasTwoStrips = direction is { CanStart: true, CanEnd: true } && part.DeadEnds.Count > 1 && random.NextInt(0, 1) == 0;
+        List<PlannedRoom> first = [];
+        List<PlannedRoom> second = [];
+
+        foreach (PlannedRoom room in part.DeadEnds)
+        {
+            bool isSecond = hasTwoStrips && second.Sum(GetArea) < first.Sum(GetArea);
+            (isSecond ? second : first).Add(room);
+        }
+
+        return (first, second);
     }
 
     /// <summary>A hallway with its walls, across the direction the zones are stacked in. It grows wider with the rooms.</summary>

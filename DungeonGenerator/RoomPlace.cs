@@ -16,6 +16,9 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
     /// <summary>The squares inside the walls.</summary>
     public HashSet<Point> Floor { get; } = FloorLayout.GetFloor(Squares);
 
+    /// <summary>Whether a shape needs a rectangle with sides of at least <see cref="SmallestCurvedSide"/>.</summary>
+    public static bool IsCurved(RoomShape shape) => shape is RoomShape.Round or RoomShape.Cave;
+
     /// <summary>Gives a room this place.</summary>
     public void Fill(PlannedRoom room)
     {

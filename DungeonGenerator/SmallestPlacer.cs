@@ -6,7 +6,7 @@ namespace DungeonGenerator;
 /// Places every floor with its rooms at their smallest, before any floor shrinks. Planning step 10.
 /// </summary>
 internal sealed class SmallestPlacer(
-    GenerationSettings settings, TypeRules rules, RoomChooser chooser, MapDraft map, DraftMaker maker, List<string> warnings)
+    string? type, TypeRules rules, ShapeChooser shapes, MapDraft map, DraftMaker maker, List<string> warnings)
 {
     // Higher than the excess of any floor.
     private const int NotReachable = 1_000_000;
@@ -35,7 +35,7 @@ internal sealed class SmallestPlacer(
         map.Drafts.Clear();
         List<PlannedRoom> leftOver = map.Floors.SelectMany(PlaceFloor).ToList();
 
-        foreach (PlannedRoom room in leftOver.OrderBy(chooser.Rooms.IndexOf))
+        foreach (PlannedRoom room in leftOver.OrderBy(map.Rooms.All.IndexOf))
         {
             if (TryMove(room))
             {
@@ -47,7 +47,7 @@ internal sealed class SmallestPlacer(
                 throw new ArgumentException($"{room.Purpose} does not fit on any floor, even at its smallest size.");
             }
 
-            chooser.Rooms.Remove(room);
+            map.Rooms.All.Remove(room);
             warnings.Add("A secret padding did not fit on any floor and was left out.");
         }
     }
@@ -55,14 +55,14 @@ internal sealed class SmallestPlacer(
     private bool TryPlaceAll()
     {
         map.Drafts.Clear();
-        return map.Floors.TrueForAll(floor => TryPlace(floor, map.GetRooms(floor)));
+        return map.Floors.TrueForAll(floor => TryPlace(floor, map.Rooms.GetRooms(floor)));
     }
 
     /// <summary>Places a floor with all rooms if they fit, and otherwise with as many as possible.</summary>
     /// <returns>The rooms that are left over.</returns>
     private List<PlannedRoom> PlaceFloor(int floor)
     {
-        List<PlannedRoom> rooms = map.GetRooms(floor);
+        List<PlannedRoom> rooms = map.Rooms.GetRooms(floor);
 
         if (TryPlaceInAnyShape(floor, rooms))
         {
@@ -70,7 +70,7 @@ internal sealed class SmallestPlacer(
         }
 
         // The rooms the floor shape cannot do without go first, and one of them is open.
-        rooms.ForEach(MakeRectangle);
+        rooms.ForEach(room => room.Shape = RoomShape.Rectangle);
         int needed = floor == map.LargestFloor ? FloorOutline.GetRoomsNeeded(map.Shape) : 1;
         List<PlannedRoom> kept = needed == 1 ? [] : rooms
             .OrderByDescending(room => room == rooms.Find(other => rules.GetRoom(other.Purpose).PassThrough))
@@ -96,7 +96,7 @@ internal sealed class SmallestPlacer(
         return isPlaced
             ? leftOver
             : throw new ArgumentException(
-                $"The rooms {settings.Type} needs on floor {floor} do not fit, even at their smallest size.");
+                $"The rooms {type} needs on floor {floor} do not fit, even at their smallest size.");
     }
 
     /// <summary>Adds a room to a floor that is already placed.</summary>
@@ -106,11 +106,12 @@ internal sealed class SmallestPlacer(
         int from = room.Floor;
 
         // The spec does not say which floor is tried first. The one with the fewest rooms is.
-        foreach (int floor in chooser.GetAllowedFloors(room)
+        foreach (int floor in map.Rooms.GetAllowedFloors(room)
             .Where(floor => floor != from && !(map.Drafts[floor].Rooms.Count(other => other.Purpose == room.Purpose) >= highest))
             .OrderBy(floor => map.Drafts[floor].Rooms.Count).ThenBy(map.Floors.IndexOf))
         {
-            chooser.Move(room, floor);
+            room.Floor = floor;
+            shapes.Choose(room);
 
             if (TryPlaceInAnyShape(floor, [.. map.Drafts[floor].Rooms, room]))
             {
@@ -129,8 +130,8 @@ internal sealed class SmallestPlacer(
             return true;
         }
 
-        List<RoomShape> shapes = rooms.Select(room => room.Shape).ToList();
-        rooms.ForEach(MakeRectangle);
+        List<RoomShape> before = rooms.Select(room => room.Shape).ToList();
+        rooms.ForEach(room => room.Shape = RoomShape.Rectangle);
 
         if (TryPlace(floor, rooms))
         {
@@ -139,14 +140,11 @@ internal sealed class SmallestPlacer(
 
         for (int i = 0; i < rooms.Count; i++)
         {
-            (rooms[i].Shape, rooms[i].Shapes) = (shapes[i], [shapes[i]]);
+            rooms[i].Shape = before[i];
         }
 
         return false;
     }
-
-    private static void MakeRectangle(PlannedRoom room) =>
-        (room.Shape, room.Shapes) = (RoomShape.Rectangle, [RoomShape.Rectangle]);
 
     /// <summary>Tries several ways to cut a floor that all rooms fit in, and keeps the best one.</summary>
     private bool TryPlace(int floor, List<PlannedRoom> rooms) =>
@@ -189,7 +187,7 @@ internal sealed class SmallestPlacer(
 
             // The space for this floor can stretch the secret rooms on the largest one.
             List<Size> sizes = largest.GetSizes();
-            maker.StretchSecretRooms(largest, map.LargestFloor, map.StartSize);
+            map.GetWorkflow(map.LargestFloor).StretchSecretRooms(map, largest, map.LargestFloor, map.StartSize);
 
             if (!map.CanStack(largest, map.LargestFloor, map.StartSize, spaceIndex))
             {
@@ -209,7 +207,7 @@ internal sealed class SmallestPlacer(
     /// Which space inside the largest floor this one goes in, which can make that one larger. Null for the largest floor.
     /// </param>
     /// <returns>Null if the floors do not work together with any of the cuts.</returns>
-    // The spec only says that these rooms can be a little larger.
+    // The spec lets these rooms be larger than their ranges, but does not say which cut to use then.
     private FloorDraft? PickBest(IEnumerable<FloorDraft> drafts, int floor, int? spaceIndex)
     {
         int lowestPossible = spaceIndex is null ? 0 : map.GetExcess(map.Largest, map.LargestFloor);

@@ -20,7 +20,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
         FloorOutline outline = FloorOutline.Make(
             new SeededRandom(GetOutlineSeed(index)), floor == map.LargestFloor ? map.Shape : FloorShape.Rectangle, new Size(200, 200));
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.SmallestLayout, floor * CutTries + index);
-        return map.GetSplitter(floor).Split(random, rooms, outline, map.Stack.CountStairs(floor), isLargest);
+        return map.GetWorkflow(floor).Splitter.Split(random, rooms, outline, map.Stack.CountStairs(floor), isLargest);
     }
 
     /// <summary>The ways to cut the largest floor that fit in the start size.</summary>
@@ -63,7 +63,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             if (chosen.Count == parts.Count)
             {
                 FloorDraft made = MakeDraft(chosen);
-                StretchSecretRooms(made, map.LargestFloor, map.StartSize);
+                map.GetWorkflow(map.LargestFloor).StretchSecretRooms(map, made, map.LargestFloor, map.StartSize);
                 yield return made;
             }
 
@@ -101,7 +101,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
                     needed.Width * needed.Height);
             });
             FloorDraft draft = MakeDraft(chosen);
-            StretchSecretRooms(draft, floor, space);
+            map.GetWorkflow(floor).StretchSecretRooms(map, draft, floor, space);
 
             if (map.LayOut(draft, floor, new Rectangle(Point.Empty, space)) is not null)
             {
@@ -110,38 +110,6 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
 
             FloorDraft MakeDraft(FloorPiece piece) => new(GetOutlineSeed(index), FloorShape.Rectangle, rooms, [piece]);
         }
-    }
-
-    /// <summary>
-    /// Gives secret rooms and paddings more space if their neighbors make them too large, but not large enough to
-    /// become two. <see cref="ExtraPaddings"/> divides them.
-    /// </summary>
-    public void StretchSecretRooms(FloorDraft draft, int floor, Size largest)
-    {
-        if (!map.GetSplitter(floor).SharesWalls)
-        {
-            return;
-        }
-
-        List<Size> before = draft.GetSizes();
-
-        while (GetSecretRooms() is var secrets
-            && secrets.Exists(place => !RoomPiece.CanDivide(rules.GetRoom(place.Piece.Room.Purpose), place.Size)))
-        {
-            foreach ((RoomPiece piece, Size size) in secrets)
-            {
-                piece.Restore(RoomPiece.GetNextToDivide(rules.GetRoom(piece.Room.Purpose), size));
-            }
-
-            if (!draft.FitsIn(largest))
-            {
-                draft.Restore(before);
-                return;
-            }
-        }
-
-        List<(RoomPiece Piece, Size Size)> GetSecretRooms() =>
-            draft.PlaceRooms(map.GetSmallestSize(draft, floor)).Where(place => place.Piece.Room.IsSecret).ToList();
     }
 
     /// <summary>One of the pieces with the lowest score.</summary>

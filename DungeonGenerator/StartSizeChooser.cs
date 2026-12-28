@@ -7,17 +7,17 @@ namespace DungeonGenerator;
 /// Planning step 9.
 /// </summary>
 internal sealed class StartSizeChooser(
-    long seed, GenerationSettings settings, TypeRules rules, RoomChooser chooser, MapDraft map, DraftMaker maker)
+    long seed, GenerationSettings settings, TypeRules rules, MapDraft map, DraftMaker maker)
 {
     // The spec does not say how long a map can be without a Max in LengthToWidth.
     private const int LongestWithoutLimit = 3;
 
-    /// <summary>The size is filled in on the settings where the caller did not set it.</summary>
-    public void Choose()
+    /// <summary>Keeps the sides that the caller set.</summary>
+    public Size Choose()
     {
-        if (settings is { MapHorizontalSize: not null, MapVerticalSize: not null })
+        if (settings is { MapHorizontalSize: { } width, MapVerticalSize: { } height })
         {
-            return;
+            return new Size(width, height);
         }
 
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.MapSize);
@@ -26,14 +26,12 @@ internal sealed class StartSizeChooser(
         bool isWide = random.NextInt(0, 1) == 0;
 
         // Longer than the rooms can need, so there always is a size that they fit in if the caller set none.
-        int longest = chooser.Rooms.Sum(GetLongest);
+        int longest = map.Rooms.All.Sum(GetLongest);
         List<Size> sizes = Enumerable
             .Range(1, 2 * longest * (map.Coverage is null ? 1 : 100 / map.Coverage.Value + 1)).Select(GetSize).ToList();
 
         // If the caller set one side, the rooms may not fit in it at their largest. Their smallest size decides then.
-        Size size = FindSize(sizes, isLargest: true) ?? FindSize(sizes, isLargest: false) ?? GetSize(longest);
-        settings.MapHorizontalSize = size.Width;
-        settings.MapVerticalSize = size.Height;
+        return FindSize(sizes, isLargest: true) ?? FindSize(sizes, isLargest: false) ?? GetSize(longest);
 
         // One side has this length, or the one that the caller did not set.
         Size GetSize(int side)
@@ -55,13 +53,13 @@ internal sealed class StartSizeChooser(
         // The same cuts as the first try of placing the floors, so that one fits. Floors that cannot be cut because a
         // room is not reachable are left out here.
         Dictionary<int, List<List<FloorPiece>>> pieces = map.Floors
-            .Select(floor => (Floor: floor, Pieces: maker.Split(floor, map.GetRooms(floor), 0, isLargest)))
+            .Select(floor => (Floor: floor, Pieces: maker.Split(floor, map.Rooms.GetRooms(floor), 0, isLargest)))
             .Where(pair => pair.Pieces is not null)
             .ToDictionary(pair => pair.Floor, pair => pair.Pieces!);
         List<FloorDraft> drafts = Combine(pieces.GetValueOrDefault(map.LargestFloor) ?? [])
             .Select(parts => new FloorDraft(maker.GetOutlineSeed(0), map.Shape, [], parts))
             .ToList();
-        int roomArea = map.GetRooms(map.LargestFloor).Sum(room =>
+        int roomArea = map.Rooms.GetRooms(map.LargestFloor).Sum(room =>
         {
             Size largest = RoomPiece.GetLargest(rules.GetRoom(room.Purpose));
             return largest.Width * largest.Height;

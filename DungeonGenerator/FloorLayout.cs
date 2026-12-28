@@ -5,8 +5,20 @@ namespace DungeonGenerator;
 /// <summary>One way to cut a floor. The rooms are not changed until it is used.</summary>
 internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
 {
+    /// <summary>A place for a door between two areas.</summary>
+    /// <param name="First">The index of one area.</param>
+    /// <param name="Second">The index of the other one.</param>
+    /// <param name="Near">The square in front of the door, in the first area.</param>
+    /// <param name="Far">The square behind it, in the second area.</param>
+    private readonly record struct DoorPlace(int First, int Second, Point Near, Point Far);
+
     /// <summary>One step in each direction. The first two are enough to find each pair of neighbors once.</summary>
     public static readonly Size[] Directions = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
+
+    // Found once, because every place for stairs and ladders is checked against them.
+    private List<Area>? _areas;
+    private List<DoorPlace>? _doorPlaces;
+    private HashSet<Point>? _outside;
 
     public PlannedCorridor? Hallway { get; init; }
 
@@ -15,18 +27,6 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
 
     /// <summary>The paddings made of the extra space of rooms. The others are still rooms here.</summary>
     public List<Rectangle> Paddings { get; init; } = [];
-
-    // Found once, because every place for stairs and ladders is checked against them.
-    private List<(PlannedRoom? Room, HashSet<Point> Floor)>? _areas;
-    private List<(int First, int Second, Point Near, Point Far)>? _links;
-    private HashSet<Point>? _outside;
-
-    /// <summary>The rooms, and the hallway or landing. That one has no room.</summary>
-    private List<(PlannedRoom? Room, HashSet<Point> Floor)> Areas => _areas ??=
-    [
-        .. Rooms.Select(pair => ((PlannedRoom?)pair.Key, pair.Value.Floor)),
-        .. Hallway is null ? [] : new[] { ((PlannedRoom?)null, Hallway.Squares) }
-    ];
 
     /// <summary>The squares of the hallway and all corridors, without their walls.</summary>
     private IEnumerable<Point> Passages =>
@@ -40,23 +40,20 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         };
 
     /// <summary>
-    /// Whether every room can be reached without crossing a dead end. Only a secret room can be behind one.
-    /// Rooms are linked if a door fits in their shared wall, with floor on both sides of it.
+    /// Whether every room can be reached without crossing a dead end. Two rooms are neighbors if a door fits in their
+    /// shared wall, with floor on both sides of it. Not for floors with corridors.
     /// </summary>
     /// <param name="blocked">Squares that no door can lead to.</param>
     public bool CanReachAllRooms(TypeRules rules, HashSet<Point>? blocked = null)
     {
-        List<(PlannedRoom? Room, HashSet<Point> Floor)> areas = Areas;
-        HashSet<(int, int)> links = (_links ??= FindLinks())
+        List<Area> areas = GetAreas(rules);
+        HashSet<(int, int)> neighbors = (_doorPlaces ??= FindDoorPlaces(areas))
             .Where(place => blocked is null || !(blocked.Contains(place.Near) || blocked.Contains(place.Far)))
             .Select(place => (place.First, place.Second))
             .ToHashSet();
 
         // A dead end can be where the route starts if there is nothing else, such as on a floor with one room.
-        List<bool> isOpen = areas
-            .Select(area => area.Room is null || rules.IsOpen(area.Room, Rooms.Keys, Hallway is not null))
-            .ToList();
-        int start = isOpen.IndexOf(true);
+        int start = areas.FindIndex(area => area.IsOpen);
         start = start >= 0 ? start : Math.Max(0, areas.FindIndex(area => area.Room is { IsSecret: false }));
         HashSet<int> reached = [start];
         Queue<int> next = new([start]);
@@ -65,10 +62,8 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         {
             for (int other = 0; other < areas.Count; other++)
             {
-                bool canPass = current == start || isOpen[current]
-                    || (areas[current].Room is { IsSecret: false } && areas[other].Room is { IsSecret: true });
-
-                if (canPass && (links.Contains((current, other)) || links.Contains((other, current))) && reached.Add(other))
+                if ((current == start || areas[current].LeadsTo(areas[other]))
+                    && (neighbors.Contains((current, other)) || neighbors.Contains((other, current))) && reached.Add(other))
                 {
                     next.Enqueue(other);
                 }
@@ -85,8 +80,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <param name="blocked">Squares that the door cannot lead to.</param>
     public bool HasPlaceForEntrance(TypeRules rules, HashSet<Point>? blocked = null)
     {
-        _outside ??= GetOutside(
-            [.. Rooms.Values.SelectMany(place => place.Squares), .. Passages.SelectMany(GetSquaresAround), .. GetSquares(Paddings)]);
+        _outside ??= GetOutside(Rooms.Values.SelectMany(place => place.Squares), Paddings, Passages);
         bool hasEntrance = Rooms.Keys.Any(room => rules.GetRoom(room.Purpose).HasEntrance);
 
         return Rooms
@@ -104,7 +98,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     {
         HashSet<Point> blocked = GetSquares(links);
 
-        foreach ((_, HashSet<Point> floor) in Areas.Where(area => area.Floor.Overlaps(blocked)))
+        foreach (HashSet<Point> floor in GetAreas(rules).Select(area => area.Floor).Where(floor => floor.Overlaps(blocked)))
         {
             HashSet<Point> free = [.. floor.Except(blocked)];
 
@@ -117,6 +111,12 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
 
         return CanReachAllRooms(rules, blocked) && (!needsEntrance || HasPlaceForEntrance(rules, blocked));
     }
+
+    /// <summary>The empty squares around a floor with these rooms, paddings and passages.</summary>
+    /// <param name="rooms">The squares of all rooms, walls included.</param>
+    /// <param name="passages">The squares of all hallways and corridors, without their walls.</param>
+    public static HashSet<Point> GetOutside(IEnumerable<Point> rooms, List<Rectangle> paddings, IEnumerable<Point> passages) =>
+        GetOutside([.. rooms, .. GetSquares(paddings), .. passages.SelectMany(GetSquaresAround)]);
 
     /// <summary>
     /// The empty squares around a floor. Closed gaps between rooms and corridors do not count, because a way
@@ -226,14 +226,21 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         }
     }
 
+    /// <summary>The rooms, and the hallway or landing.</summary>
+    private List<Area> GetAreas(TypeRules rules) => _areas ??=
+    [
+        .. Rooms.Select(pair => new Area(pair.Key, rules.IsOpen(pair.Key, Rooms.Keys, Hallway is not null), pair.Value.Floor)),
+        .. Hallway is null ? [] : new[] { new Area(null, true, Hallway.Squares) }
+    ];
+
     /// <summary>Every place for a door between two areas, listed once.</summary>
-    private List<(int First, int Second, Point Near, Point Far)> FindLinks()
+    private static List<DoorPlace> FindDoorPlaces(List<Area> areas)
     {
         Dictionary<Point, int> areaOf = [];
 
-        for (int index = 0; index < Areas.Count; index++)
+        for (int index = 0; index < areas.Count; index++)
         {
-            foreach (Point square in Areas[index].Floor)
+            foreach (Point square in areas[index].Floor)
             {
                 areaOf[square] = index;
             }
@@ -241,9 +248,9 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
 
         return
         [
-            .. from first in Enumerable.Range(0, Areas.Count)
-               from place in GetPlacesForDoors(Areas[first].Floor, far => areaOf.GetValueOrDefault(far) > first)
-               select (first, areaOf[place.Far], place.Near, place.Far)
+            .. from first in Enumerable.Range(0, areas.Count)
+               from place in GetPlacesForDoors(areas[first].Floor, far => areaOf.GetValueOrDefault(far) > first)
+               select new DoorPlace(first, areaOf[place.Far], place.Near, place.Far)
         ];
     }
 

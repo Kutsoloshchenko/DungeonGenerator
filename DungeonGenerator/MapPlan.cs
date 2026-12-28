@@ -71,10 +71,7 @@ internal sealed class PlannedRoom
     /// <summary>Position and size, walls included.</summary>
     public Rectangle Bounds { get; set; }
 
-    /// <summary>The shapes this room can have on its floor.</summary>
-    // Not in the spec's table. They are settled when the room gets its floor, and the layout rolls one of them.
-    public List<RoomShape> Shapes { get; set; } = [];
-
+    /// <summary>The shape it should get. Once it has its place, the shape it has there.</summary>
     public RoomShape Shape { get; set; }
 
     /// <summary>Every square of the room, walls included. Neighbors that share a wall both list its squares.</summary>

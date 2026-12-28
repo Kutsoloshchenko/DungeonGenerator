@@ -3,34 +3,31 @@ using System.Drawing;
 namespace DungeonGenerator;
 
 /// <summary>
-/// Turns the extra space of rooms that are larger than their range into secret paddings. Only for floors where rooms
-/// share walls. Secret rooms and other paddings give up space in the same way, because a large one would stand out.
+/// Turns the extra space of rooms that are larger than their range into secret paddings, on one floor where rooms share
+/// walls. Secret rooms and other paddings give up space in the same way, because a large one would stand out.
 /// Planning step 12.
 /// </summary>
-internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack.Placed placed)
+internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack.Placed placed, int floor)
 {
     /// <summary>The rules that give a padding its size. Without any, nothing is added.</summary>
     private readonly List<RoomRules> _secretRules = rules.Rooms.Where(rule => rule.IsSecret).ToList();
 
     public void Add()
     {
-        foreach (int floor in map.Floors.Where(floor => map.GetSplitter(floor).SharesWalls))
-        {
-            // Filling a UShape matters more than the size of its rooms.
-            bool onlySecret = floor == map.LargestFloor && map.Shape == FloorShape.UShape;
+        // Filling a UShape matters more than the size of its rooms.
+        bool onlySecret = floor == map.LargestFloor && map.Shape == FloorShape.UShape;
 
-            foreach (PlannedRoom room in placed.Layouts[floor].Rooms.Keys.Where(room => room.IsSecret || !onlySecret).ToList())
+        foreach (PlannedRoom room in placed.Layouts[floor].Rooms.Keys.Where(room => room.IsSecret || !onlySecret).ToList())
+        {
+            // A room that is too wide and too long needs more than one.
+            while (TryCut(room))
             {
-                // A room that is too wide and too long needs more than one.
-                while (TryCut(floor, room))
-                {
-                }
             }
         }
     }
 
     /// <summary>Cuts one strip off a room, if that brings it closer to its range and everything can still be reached.</summary>
-    private bool TryCut(int floor, PlannedRoom room)
+    private bool TryCut(PlannedRoom room)
     {
         FloorLayout layout = placed.Layouts[floor];
         RoomPlace place = layout.Rooms[room];
@@ -41,7 +38,7 @@ internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack.Pl
         foreach ((RoomPlace rest, Rectangle strip) in GetCuts(rule, place)
             .Where(cut => GetExcess(cut.Room) < GetExcess(place)
                 && RoomPiece.IsLargeEnough(RoomPiece.GetSmallest(rule, room), cut.Room.Bounds.Size)
-                && _secretRules.Exists(secret => map.CanBeOn(secret, floor) && RoomPiece.IsInRange(secret, cut.Strip.Size)
+                && _secretRules.Exists(secret => map.Rooms.CanBeOn(secret, floor) && RoomPiece.IsInRange(secret, cut.Strip.Size)
                     && RoomPiece.IsLargeEnough(RoomPiece.GetSmallest(secret), cut.Strip.Size)))
             .OrderBy(cut => room.IsSecret && !RoomPiece.CanDivide(rule, cut.Room.Bounds.Size))
             .ThenBy(cut => GetExcess(cut.Room)).ThenBy(cut => RoomPiece.GetArea(cut.Strip.Size)))

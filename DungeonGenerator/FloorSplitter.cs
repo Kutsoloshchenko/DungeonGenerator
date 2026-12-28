@@ -2,35 +2,10 @@ using System.Drawing;
 
 namespace DungeonGenerator;
 
-/// <summary>
-/// What is different between floors where rooms share walls and floors where corridors link them, in the
-/// "smallest first" workflow. <see cref="FloorWorkflow"/> has one for each kind of floor.
-/// </summary>
+/// <summary>Cuts a floor into rooms, and turns the pieces into a layout. Each kind of floor has its own way.</summary>
 internal abstract class FloorSplitter(TypeRules rules)
 {
     protected TypeRules Rules => rules;
-
-    /// <summary>Whether secret paddings can be on this kind of floor.</summary>
-    public abstract bool CanHavePaddings { get; }
-
-    /// <summary>
-    /// Whether rooms share walls, so they fill the floor and can come out larger than their range. No door opens onto
-    /// stairs or a ladder here.
-    /// </summary>
-    public abstract bool SharesWalls { get; }
-
-    /// <summary>Whether stairs stand in a landing here.</summary>
-    public abstract bool HasLandings { get; }
-
-    /// <summary>Whether the floor needs a hallway or hall, so its dead ends do not block the way.</summary>
-    /// <param name="normal">The rooms on the floor that are not secret.</param>
-    public abstract bool NeedsWayThrough(List<PlannedRoom> normal);
-
-    /// <summary>
-    /// How much of the largest floor its rooms cover when it stops shrinking, in percent. Null if it shrinks as far
-    /// as the rooms allow.
-    /// </summary>
-    public abstract int? RollCoverage(SeededRandom random);
 
     /// <summary>Decides the order of the cuts. The same seed always gives the same order, whatever the room sizes are.</summary>
     /// <param name="outline">The parts of the floor shape. Their sizes only matter compared to each other.</param>
@@ -47,11 +22,14 @@ internal abstract class FloorSplitter(TypeRules rules)
     /// <param name="space">The whole floor.</param>
     public abstract FloorLayout? MakeLayout(SeededRandom random, Rectangle space, List<PlacedPiece> placed);
 
+    /// <summary>Whether a room gets a part of the spare space. If not, the pieces next to it get it first.</summary>
+    protected virtual bool TakesSpare(PlannedRoom room) => true;
+
     /// <summary>A room on its own, lying and standing.</summary>
     protected List<FloorPiece> MakeRoom(PlannedRoom room, bool isLargest) =>
         FloorPiece.KeepSmallest(GetSizes(room, isLargest)
-            .Select(size => new RoomPiece(room, size, next => RoomPiece.IsInRange(rules.GetRoom(room.Purpose), next),
-                takesSpare: !(SharesWalls && room.IsSecret))));
+            .Select(size => new RoomPiece(
+                room, size, next => RoomPiece.IsInRange(rules.GetRoom(room.Purpose), next), TakesSpare(room))));
 
     /// <summary>The smallest or largest size of a room, lying and standing.</summary>
     protected List<Size> GetSizes(PlannedRoom room, bool isLargest)

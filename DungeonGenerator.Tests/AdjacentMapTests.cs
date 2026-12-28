@@ -42,7 +42,7 @@ public class AdjacentMapTests
     {
         FloorWorkflows workflows = FloorWorkflows.Choose(map.Seed, map.Settings, map.Rules);
         Assert.Equal(ConnectionType.Adjacent, map.Settings.ConnectionType);
-        Assert.All(map.Floors, floor => Assert.IsType<AdjacentWorkflow>(workflows.Get(floor)));
+        Assert.All(map.Floors, floor => Assert.IsType<AdjacentGeneratorService>(workflows.Get(floor)));
         Assert.Empty(map.Plan.Corridors);
     });
 

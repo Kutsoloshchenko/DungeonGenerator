@@ -547,7 +547,7 @@ Generation goes from the most general decision to the most specific one. A full 
 
 ### Planning a full map (`GenerateOverallMap`)
 
-This section describes the "smallest first" workflow. The code still has the earlier workflow (`MapPlanner`), but it is marked as obsolete and no longer used or changed.
+This section describes the "smallest first" workflow.
 
 1. **Check the settings:** see "Checking the settings" below. This happens before anything is rolled.
 2. **Connection types:** decide one for floor 0 and up, and one for underground floors. A map can have both, but the type of a floor never changes afterwards.

@@ -1,0 +1,48 @@
+namespace DungeonGenerator;
+
+/// <summary>All rooms of a map while it is planned, and what the rules say about their floors.</summary>
+internal sealed class MapRooms(TypeRules rules, FloorWorkflows workflows, ChosenFloors floors, List<PlannedRoom> rooms)
+{
+    /// <summary>
+    /// All rooms, secret rooms and paddings included. Once they have a floor, the ones the map needs most are first, and
+    /// they are placed in this order.
+    /// </summary>
+    public List<PlannedRoom> All { get; } = rooms;
+
+    public ChosenFloors Floors => floors;
+
+    /// <summary>The rooms that are not secret.</summary>
+    public List<PlannedRoom> GetNormal() => All.Where(room => !room.IsSecret).ToList();
+
+    /// <summary>The normal rooms that are not needed for a minimum or scaling count.</summary>
+    public List<PlannedRoom> GetOptional()
+    {
+        List<PlannedRoom> normal = GetNormal();
+        return normal
+            .GroupBy(room => room.Purpose)
+            .SelectMany(group =>
+            {
+                RoomRules rule = rules.GetRoom(group.Key);
+                int needed = rule.ScalesEvery is null ? rule.Count.Min ?? 0 : rule.GetScaledCount(normal.Count);
+                return group.Skip(needed);
+            })
+            .ToList();
+    }
+
+    public List<PlannedRoom> GetRooms(int floor) => All.Where(room => room.Floor == floor).ToList();
+
+    public RoomRules GetRule(PlannedRoom room) => rules.GetRoom(room.Purpose);
+
+    /// <summary>The floors a room can be on. Hidden floors are not one of them.</summary>
+    // Corridor floors already have gaps between their rooms, so paddings are only on floors where rooms share walls.
+    public List<int> GetAllowedFloors(PlannedRoom room) => workflows.GetAllowedFloors(GetRule(room), floors.Range)
+        .Where(floor => !room.IsPadding || workflows.Get(floor).SharesWalls)
+        .ToList();
+
+    /// <summary>Whether the rules of a room allow it on a floor. A hidden floor does not count.</summary>
+    public bool CanBeOn(RoomRules rule, int floor) => workflows.GetAllowedFloors(rule, floors.Range).Contains(floor);
+
+    /// <summary>What the floors of a range still need, if only these rooms are on them.</summary>
+    public List<FloorNeed> FindNeeds(FloorRange range, IEnumerable<PlannedRoom> placed) => FloorNeed.FindAll(
+        workflows, range, floors.Largest, floors.Shape, placed.Select(room => (GetRule(room), room.Floor)));
+}

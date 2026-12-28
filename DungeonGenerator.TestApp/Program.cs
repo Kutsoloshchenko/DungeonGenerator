@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using Newtonsoft.Json;
 
 namespace DungeonGenerator.TestApp;
 
@@ -10,7 +9,6 @@ internal static class Program
 
     /// <param name="args">
     /// The settings file next to the app, MapSettings.json if left out. Then the seed, random if left out.
-    /// Then "old" to plan the map with the old workflow, which is obsolete.
     /// </param>
     private static void Main(string[] args)
     {
@@ -28,28 +26,17 @@ internal static class Program
 
         Console.WriteLine($"Saved {result.Files.Count} files to {outputFolder}");
 
-        GenerationSettings settings =
-            JsonConvert.DeserializeObject<GenerationSettings>(settingsJson, RoomGenerator.SerializerSettings)!;
-        ShowFloors(seed, settings, args.Length > 2 && args[2] == "old");
+        ShowFloors(result.Plan!);
+        result.Warnings.ToList().ForEach(warning => Console.WriteLine($"Warning: {warning}"));
     }
 
-    /// <summary>Plans the floors and shows them as text.</summary>
-    // This calls the planning stages directly, because the result has no images yet.
-    private static void ShowFloors(long seed, GenerationSettings settings, bool isOld)
+    /// <summary>Shows the floors as text, because there are no images yet.</summary>
+    private static void ShowFloors(MapPlan plan)
     {
-        TypeRules rules = SettingsResolver.Resolve(seed, settings, RulesPath);
-        SmallestFirstPlanner planner = new(seed, settings, rules);
-#pragma warning disable CS0618 // The old workflow can still be compared with the new one.
-        MapPlanner oldPlanner = new(seed, settings, rules);
-        MapPlan plan = isOld ? oldPlanner.Plan() : planner.Plan();
-#pragma warning restore CS0618
-
         for (int floor = plan.BottomFloor; floor <= plan.TopFloor; floor++)
         {
             Console.WriteLine(TextView.Draw(plan, floor));
         }
-
-        planner.Warnings.Concat(oldPlanner.Warnings).ToList().ForEach(warning => Console.WriteLine($"Warning: {warning}"));
     }
 
     /// <summary>Creates a random seed covering the full 64-bit range.</summary>

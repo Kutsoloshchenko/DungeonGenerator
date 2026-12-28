@@ -56,7 +56,7 @@ internal sealed class FloorStack
     public bool Links(int floor, int neighbor) => _links.ContainsKey(Math.Min(floor, neighbor));
 
     /// <summary>How many stairs stand in the landing of a floor. It has no landing if there are none.</summary>
-    public int CountStairs(int floor) => HasLandings(floor)
+    public int CountStairs(int floor) => SharesWalls(floor)
         ? GetLinks(floor).Count(lower => _links[lower] == FloorLink.Stairs)
         : 0;
 
@@ -133,9 +133,7 @@ internal sealed class FloorStack
         }
     }
 
-    private bool SharesWalls(int floor) => _workflows.Get(floor).Splitter.SharesWalls;
-
-    private bool HasLandings(int floor) => _workflows.Get(floor).Splitter.HasLandings;
+    private bool SharesWalls(int floor) => _workflows.Get(floor).SharesWalls;
 
     /// <summary>The links of a floor, each named by the lower of its two floors.</summary>
     private IEnumerable<int> GetLinks(int floor) => new[] { floor - 1, floor }.Where(_links.ContainsKey);
@@ -172,7 +170,7 @@ internal sealed class FloorStack
         // A secret ladder can start in any room, but not in another secret one.
         bool isStairs = _links[lower] == FloorLink.Stairs;
         bool inAnyRoom = _hidden.Contains(floor == lower ? lower + 1 : lower);
-        HashSet<Point> squares = isStairs && HasLandings(floor)
+        HashSet<Point> squares = isStairs && SharesWalls(floor)
             ? layout.Hallway!.Squares
             : layout.GetPlacesForStairs(_rules, inAnyRoom);
         Size[] sizes = isStairs ? [new Size(2, 1), new Size(1, 2)] : [new Size(1, 1)];

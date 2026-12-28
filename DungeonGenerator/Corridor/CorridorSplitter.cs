@@ -6,24 +6,6 @@ namespace DungeonGenerator;
 /// <param name="widths">The range that the width of each corridor is rolled from.</param>
 internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) widths) : FloorSplitter(rules)
 {
-    // Corridor floors already have gaps between their rooms.
-    public override bool CanHavePaddings => false;
-
-    public override bool SharesWalls => false;
-
-    public override bool HasLandings => false;
-
-    // Corridors already lead to every room.
-    public override bool NeedsWayThrough(List<PlannedRoom> normal) => false;
-
-    public override int? RollCoverage(SeededRandom random)
-    {
-        // A Min of 0 is the same as leaving it out. With only a Max, that coverage is used.
-        int? highest = Rules.RoomCoverage.Max;
-        int? lowest = Rules.RoomCoverage.Min > 0 ? Rules.RoomCoverage.Min : highest;
-        return lowest is null ? null : random.NextInt(lowest.Value, highest ?? 100);
-    }
-
     public override List<List<FloorPiece>> Split(
         SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, int stairs, bool isLargest)
     {
@@ -69,10 +51,7 @@ internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) width
         {
             if (piece.Piece is RoomPiece { Room: var room })
             {
-                // The size the room has grown to is its target.
-                room.Bounds = new Rectangle(Point.Empty, piece.Piece.Size);
-                layout.Rooms[room] =
-                    PlaceRoom(random, Rules, room, piece.Spaces[0], piece.ToCut, isCompact: false);
+                layout.Rooms[room] = PlaceRoom(random, room, piece);
                 continue;
             }
 
@@ -87,44 +66,39 @@ internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) width
         return layout;
     }
 
-    /// <summary>Puts a room in its piece, with its target size if there is space for it.</summary>
-    public static RoomPlace PlaceRoom(
-        SeededRandom random, TypeRules rules, PlannedRoom room, Rectangle piece, Size toCorridor, bool isCompact)
+    /// <summary>Puts a room in its piece, with the size it has grown to if there is space for it.</summary>
+    private RoomPlace PlaceRoom(SeededRandom random, PlannedRoom room, PlacedPiece placed)
     {
-        RoomRules rule = rules.GetRoom(room.Purpose);
-        Size target = room.Bounds.Size;
+        RoomRules rule = Rules.GetRoom(room.Purpose);
+        Rectangle space = placed.Spaces[0];
+        Size target = placed.Piece.Size;
 
         // Lying or standing, whichever keeps more of the target size. Random if both do.
         List<Size> sizes = new[] { target, new Size(target.Height, target.Width) }
-            .Select(size => new Size(Math.Min(size.Width, piece.Width), Math.Min(size.Height, piece.Height)))
+            .Select(size => new Size(Math.Min(size.Width, space.Width), Math.Min(size.Height, space.Height)))
             .Where(size => Math.Min(size.Width, size.Height) >= rule.ShortSide.Min
                 && Math.Max(size.Width, size.Height) >= rule.LongSide.Min)
             .ToList();
         int largest = sizes.Max(size => size.Width * size.Height);
         Size chosen = random.Pick(sizes.Where(size => size.Width * size.Height == largest).ToList());
 
+        // The corridor is on the side of the cut.
         Rectangle bounds = new(
-            PickPosition(piece.Left, piece.Right - chosen.Width, toCorridor.Width),
-            PickPosition(piece.Top, piece.Bottom - chosen.Height, toCorridor.Height),
+            PickPosition(space.Left, space.Right - chosen.Width, placed.ToCut.Width),
+            PickPosition(space.Top, space.Bottom - chosen.Height, placed.ToCut.Height),
             chosen.Width, chosen.Height);
 
-        if (isCompact)
-        {
-            return RoomPlace.FromPieces([bounds]);
-        }
+        // The shape is already chosen. This number is not used, but without it, the same seed would give another map.
+        random.NextInt(0, 0);
 
-        // A shape that needs more space than the room got is not rolled. A Rectangle is always possible.
+        // A shape that needs more space than the room got becomes a rectangle.
         bool canBeCurved = Math.Min(bounds.Width, bounds.Height) >= RoomPlace.SmallestCurvedSide;
-        List<RoomShape> shapes = room.Shapes
-            .Where(shape => canBeCurved || shape is not (RoomShape.Round or RoomShape.Cave))
-            .DefaultIfEmpty(RoomShape.Rectangle)
-            .ToList();
 
-        return random.Pick(shapes) switch
+        return room.Shape switch
         {
-            RoomShape.LShape => MakeLShape(random, rule.MinArmWidth, bounds, toCorridor),
-            RoomShape.Round => RoomPlace.MakeRound(bounds),
-            RoomShape.Cave => RoomPlace.MakeCave(random, bounds, toCorridor),
+            RoomShape.LShape => MakeLShape(random, rule.MinArmWidth, bounds, placed.ToCut),
+            RoomShape.Round when canBeCurved => RoomPlace.MakeRound(bounds),
+            RoomShape.Cave when canBeCurved => RoomPlace.MakeCave(random, bounds, placed.ToCut),
             _ => RoomPlace.FromPieces([bounds])
         };
 

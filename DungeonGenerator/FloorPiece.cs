@@ -130,7 +130,7 @@ internal sealed class RoomPiece(PlannedRoom room, Size size, Predicate<Size> can
     public static Size GetSmallest(RoomRules rule, PlannedRoom room)
     {
         Size smallest = GetSmallest(rule);
-        int shortest = room.Shape is RoomShape.Round or RoomShape.Cave ? RoomPlace.SmallestCurvedSide : 0;
+        int shortest = RoomPlace.IsCurved(room.Shape) ? RoomPlace.SmallestCurvedSide : 0;
         return new Size(Math.Max(smallest.Width, shortest), Math.Max(smallest.Height, shortest));
     }
 

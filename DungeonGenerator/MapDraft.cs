@@ -12,25 +12,24 @@ internal sealed class MapDraft
     private const int StackTries = 4;
 
     private readonly long _seed;
-    private readonly GenerationSettings _settings;
     private readonly TypeRules _rules;
     private readonly FloorWorkflows _workflows;
-    private readonly RoomChooser _chooser;
 
-    public MapDraft(
-        long seed, GenerationSettings settings, TypeRules rules, FloorWorkflows workflows, RoomChooser chooser)
+    public MapDraft(long seed, TypeRules rules, FloorWorkflows workflows, MapRooms rooms)
     {
-        (_seed, _settings, _rules, _workflows, _chooser) = (seed, settings, rules, workflows, chooser);
-        LargestFloor = settings.LargestFloorLevel!.Value;
-        Shape = workflows.Get(LargestFloor).FloorShape;
-        Coverage = GetSplitter(LargestFloor).RollCoverage(SeededRandom.ForStage(seed, GenerationStage.Coverage));
-        Floors = chooser.Rooms.Select(room => room.Floor).Distinct()
+        (_seed, _rules, _workflows, Rooms) = (seed, rules, workflows, rooms);
+        LargestFloor = rooms.Floors.Largest;
+        Shape = GetWorkflow(LargestFloor).GetFloorShapes().Count > 0 ? rooms.Floors.Shape : FloorShape.Rectangle;
+        Coverage = GetWorkflow(LargestFloor).RollCoverage(SeededRandom.ForStage(seed, GenerationStage.Coverage));
+        Floors = rooms.All.Select(room => room.Floor).Distinct()
             .OrderBy(floor => Math.Abs(floor - LargestFloor)).ThenBy(floor => floor)
             .ToList();
 
         // Stairs or a ladder are rolled here, because the floors need space for the landings.
         Stack = new FloorStack(seed, rules, workflows, Floors, Floors.Where(IsHidden).ToHashSet());
     }
+
+    public MapRooms Rooms { get; }
 
     public int LargestFloor { get; }
 
@@ -50,20 +49,15 @@ internal sealed class MapDraft
 
     public FloorDraft Largest => Drafts[LargestFloor];
 
-    public Size StartSize => new(_settings.MapHorizontalSize!.Value, _settings.MapVerticalSize!.Value);
+    /// <summary>The size the floors start with, before they shrink. <see cref="StartSizeChooser"/> sets it.</summary>
+    public Size StartSize { get; set; }
 
-    public FloorSplitter GetSplitter(int floor) => _workflows.Get(floor).Splitter;
+    public FloorWorkflow GetWorkflow(int floor) => _workflows.Get(floor);
 
     /// <summary>The floor next to it, on the side of the largest one.</summary>
     public int GetNeighbor(int floor) => floor + Math.Sign(LargestFloor - floor);
 
-    /// <summary>Whether the rules of a room allow it on a floor. A hidden floor does not count.</summary>
-    public bool CanBeOn(RoomRules rule, int floor) =>
-        _workflows.GetAllowedFloors(rule, _chooser.Bottom, _chooser.Top).Contains(floor);
-
-    public bool IsHidden(int floor) => FloorStack.IsHidden(GetRooms(floor));
-
-    public List<PlannedRoom> GetRooms(int floor) => _chooser.Rooms.Where(room => room.Floor == floor).ToList();
+    public bool IsHidden(int floor) => FloorStack.IsHidden(Rooms.GetRooms(floor));
 
     /// <summary>Lays a floor out. Null if a room cannot be reached, or there is no place for the way into the map.</summary>
     public FloorLayout? LayOut(
@@ -71,7 +65,7 @@ internal sealed class MapDraft
     {
         // Always the same sub-seed, so a layout that was tried is the one that is used.
         SeededRandom random = SeededRandom.ForRoom(_seed, GenerationStage.Layout, floor);
-        FloorLayout? layout = draft.LayOut(random, GetSplitter(floor), space, isMirrored, isUpsideDown);
+        FloorLayout? layout = draft.LayOut(random, GetWorkflow(floor).Splitter, space, isMirrored, isUpsideDown);
         return layout is not null && (floor != 0 || layout.HasPlaceForEntrance(_rules)) ? layout : null;
     }
 
@@ -79,7 +73,7 @@ internal sealed class MapDraft
     /// <param name="spaceIndex">Which space inside the largest floor the others go in.</param>
     // A floor that cannot hold its own stairs and ladders is found first, because lining all floors up takes long.
     public bool CanStack(FloorDraft draft, int floor, Size size, int spaceIndex) =>
-        (floor == LargestFloor || !GetSplitter(floor).SharesWalls || CanHoldLinks(draft, floor))
+        (floor == LargestFloor || !GetWorkflow(floor).SharesWalls || CanHoldLinks(draft, floor))
         && StackAll(new Dictionary<int, FloorDraft>(Drafts) { [floor] = draft }, size, spaceIndex) is not null;
 
     /// <summary>Whether a floor on its own at its smallest has a place for all of its stairs and ladders.</summary>
@@ -159,7 +153,7 @@ internal sealed class MapDraft
     public Size KeepProportions(int floor, Size size, Size largest)
     {
         // They are meant for the map. A smaller floor where rooms share walls would only stretch its rooms.
-        if (floor != LargestFloor && GetSplitter(floor).SharesWalls)
+        if (floor != LargestFloor && GetWorkflow(floor).SharesWalls)
         {
             return size;
         }
@@ -185,7 +179,7 @@ internal sealed class MapDraft
     /// can be.
     /// </summary>
     /// <param name="more">Something that has to fit too.</param>
-    public int GetExcess(FloorDraft draft, int floor, params SpaceNeed[] more) => GetSplitter(floor).SharesWalls
+    public int GetExcess(FloorDraft draft, int floor, params SpaceNeed[] more) => GetWorkflow(floor).SharesWalls
         ? draft.GetExcess(_rules, GetSmallestSize(draft, floor, more))
         : 0;
 
@@ -216,8 +210,8 @@ internal sealed class MapDraft
         }
 
         Stack.AddStairs(plan, placed);
-        plan.Rooms = _chooser.Rooms.Where(room => !room.IsPadding).OrderBy(room => room.Id).ToList();
-        plan.Paddings.AddRange(_chooser.Rooms.Where(room => room.IsPadding)
+        plan.Rooms = Rooms.All.Where(room => !room.IsPadding).OrderBy(room => room.Id).ToList();
+        plan.Paddings.AddRange(Rooms.All.Where(room => room.IsPadding)
             .Select(room => new PlannedPadding { Floor = room.Floor, Bounds = room.Bounds }));
     }
 }

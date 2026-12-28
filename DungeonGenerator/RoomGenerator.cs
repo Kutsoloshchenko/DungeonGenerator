@@ -52,7 +52,7 @@ public static class RoomGenerator
         }
 
         SmallestFirstPlanner planner = new(seed, resolved, rules);
-        planner.Plan();
+        MapPlan plan = planner.Plan();
 
         return new GenerationResult(
             new Dictionary<string, byte[]>
@@ -60,7 +60,10 @@ public static class RoomGenerator
                 ["GenerationSettings.input.json"] = Encoding.UTF8.GetBytes(input),
                 ["GenerationSettings.resolved.json"] = Encoding.UTF8.GetBytes(ToJson(resolved))
             },
-            planner.Warnings);
+            planner.Warnings)
+        {
+            Plan = plan
+        };
     }
 
     private static string ToJson(GenerationSettings settings) =>

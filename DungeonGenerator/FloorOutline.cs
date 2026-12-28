@@ -15,7 +15,7 @@ internal sealed record FloorOutline(List<Rectangle> Parts, List<Rectangle> Floor
     /// <summary>
     /// The least the shape itself needs, for a UShape that follows its rooms. The parts can need more than this.
     /// </summary>
-    public Size Smallest { get; private init; }
+    public Size Smallest { get; private init; } = new(1, 1);
 
     /// <summary>Lays the shape out on the whole map, turned and mirrored at random.</summary>
     /// <param name="partSizes">
@@ -34,71 +34,20 @@ internal sealed record FloorOutline(List<Rectangle> Parts, List<Rectangle> Floor
         int right = (isTurned ? map.Height : map.Width) - 1;
         int bottom = (isTurned ? map.Width : map.Height) - 1;
 
-        Size smallest = new(1, 1);
-
-        (List<Rectangle> parts, List<Rectangle> floorSpaces) = shape switch
+        FloorOutline outline = shape switch
         {
-            FloorShape.LShape => MakeL(random.NextInt(35, 65)),
-            FloorShape.TShape => MakeT(random.NextInt(30, 50)),
-            FloorShape.UShape when partSizes is not null => MakeFittedU([.. partSizes.Select(size => isTurned ? Turn(size) : size)]),
-            FloorShape.UShape => MakeFixedU(random.NextInt(50, 70)),
-            _ => ([Between(0, 0, right, bottom)], [Between(0, 0, right, bottom)])
+            FloorShape.LShape => MakeL(right, bottom, random.NextInt(35, 65)),
+            FloorShape.TShape => MakeT(right, bottom, random.NextInt(30, 50)),
+            FloorShape.UShape when partSizes is not null =>
+                MakeFittedU(right, bottom, [.. partSizes.Select(size => isTurned ? Turn(size) : size)]),
+            FloorShape.UShape => MakeFixedU(right, bottom, random.NextInt(50, 70)),
+            _ => new FloorOutline([Between(0, 0, right, bottom)], [Between(0, 0, right, bottom)])
         };
 
-        return new FloorOutline(parts.Select(TurnAndMirror).ToList(), floorSpaces.Select(TurnAndMirror).ToList())
+        return new FloorOutline(outline.Parts.Select(TurnAndMirror).ToList(), outline.FloorSpaces.Select(TurnAndMirror).ToList())
         {
-            Smallest = isTurned ? Turn(smallest) : smallest
+            Smallest = isTurned ? Turn(outline.Smallest) : outline.Smallest
         };
-
-        // The top right corner is missing, a quarter of the map.
-        (List<Rectangle>, List<Rectangle>) MakeL(int missingWidth)
-        {
-            int x = right - Percent(right, missingWidth);
-            int y = Percent(bottom, 2500 / missingWidth);
-            return ([Between(0, 0, x, bottom), Between(x, y, right, bottom)],
-                [Between(0, 0, x, bottom), Between(0, y, right, bottom)]);
-        }
-
-        // A bar at the top and a stem below its middle.
-        (List<Rectangle>, List<Rectangle>) MakeT(int barHeight)
-        {
-            int y = Percent(bottom, barHeight);
-            int stem = Percent(right, 100 * (70 - barHeight) / (100 - barHeight));
-            int x = (right - stem) / 2;
-            return ([Between(0, 0, right, y), Between(x, y, x + stem, bottom)],
-                [Between(0, 0, right, y), Between(x, 0, x + stem, bottom)]);
-        }
-
-        // The middle of the top side is missing, a quarter of the map.
-        (List<Rectangle>, List<Rectangle>) MakeFixedU(int missingHeight)
-        {
-            int leg = (right - Percent(right, 2500 / missingHeight)) / 2;
-            return MakeU(Percent(bottom, missingHeight), leg, 0, leg, 0);
-        }
-
-        // Each wing is as wide as its rooms need. Spare height is shared between the wings and the middle part.
-        (List<Rectangle>, List<Rectangle>) MakeFittedU(List<Size> sizes)
-        {
-            // Counted from wall to wall, because the parts share walls. A part without rooms yet needs nothing.
-            Size[] lengths = Enumerable.Range(0, 3)
-                .Select(part => part < sizes.Count ? sizes[part] - new Size(1, 1) : Size.Empty)
-                .ToArray();
-            (Size middle, Size first, Size second) = (lengths[0], lengths[1], lengths[2]);
-            int wingHeight = Math.Max(first.Height, second.Height);
-            smallest = new Size(
-                Math.Max(middle.Width, first.Width + 1 + SmallestGap + second.Width) + 1, middle.Height + wingHeight + 1);
-
-            int extra = Math.Max(0, bottom - middle.Height - wingHeight) * wingHeight
-                / Math.Max(1, middle.Height + wingHeight);
-            int y = wingHeight + extra;
-            return MakeU(y, first.Width, wingHeight - first.Height, second.Width, wingHeight - second.Height);
-        }
-
-        // The middle part at the bottom, and a wing at each end of it.
-        (List<Rectangle>, List<Rectangle>) MakeU(int y, int firstWidth, int firstTop, int secondWidth, int secondTop) =>
-            ([Between(0, y, right, bottom), Between(0, firstTop, firstWidth, y), Between(right - secondWidth, secondTop, right, y)],
-                [Between(0, y, right, bottom), Between(0, firstTop, firstWidth, bottom),
-                    Between(right - secondWidth, secondTop, right, bottom)]);
 
         Rectangle TurnAndMirror(Rectangle part)
         {
@@ -107,6 +56,66 @@ internal sealed record FloorOutline(List<Rectangle> Parts, List<Rectangle> Floor
             return isTurned ? Turn(part) : part;
         }
     }
+
+    /// <summary>The top right corner is missing, a quarter of the map.</summary>
+    /// <param name="missingWidth">In percent, like the other proportions here.</param>
+    private static FloorOutline MakeL(int right, int bottom, int missingWidth)
+    {
+        int x = right - Percent(right, missingWidth);
+        int y = Percent(bottom, 2500 / missingWidth);
+        return new FloorOutline(
+            [Between(0, 0, x, bottom), Between(x, y, right, bottom)],
+            [Between(0, 0, x, bottom), Between(0, y, right, bottom)]);
+    }
+
+    /// <summary>A bar at the top and a stem below its middle.</summary>
+    private static FloorOutline MakeT(int right, int bottom, int barHeight)
+    {
+        int y = Percent(bottom, barHeight);
+        int stem = Percent(right, 100 * (70 - barHeight) / (100 - barHeight));
+        int x = (right - stem) / 2;
+        return new FloorOutline(
+            [Between(0, 0, right, y), Between(x, y, x + stem, bottom)],
+            [Between(0, 0, right, y), Between(x, 0, x + stem, bottom)]);
+    }
+
+    /// <summary>The middle of the top side is missing, a quarter of the map.</summary>
+    private static FloorOutline MakeFixedU(int right, int bottom, int missingHeight)
+    {
+        int wing = (right - Percent(right, 2500 / missingHeight)) / 2;
+        return MakeU(right, bottom, Percent(bottom, missingHeight), new Point(wing, 0), new Point(wing, 0));
+    }
+
+    /// <summary>Each wing is as wide as its rooms need. Spare height is shared between the wings and the middle part.</summary>
+    /// <param name="sizes">What the rooms of the middle part and the two wings need.</param>
+    private static FloorOutline MakeFittedU(int right, int bottom, List<Size> sizes)
+    {
+        // Counted from wall to wall, because the parts share walls. A part without rooms yet needs nothing.
+        Size[] lengths = Enumerable.Range(0, 3)
+            .Select(part => part < sizes.Count ? sizes[part] - new Size(1, 1) : Size.Empty)
+            .ToArray();
+        (Size middle, Size first, Size second) = (lengths[0], lengths[1], lengths[2]);
+        int wingHeight = Math.Max(first.Height, second.Height);
+
+        int extra = Math.Max(0, bottom - middle.Height - wingHeight) * wingHeight
+            / Math.Max(1, middle.Height + wingHeight);
+        FloorOutline outline = MakeU(right, bottom, wingHeight + extra,
+            new Point(first.Width, wingHeight - first.Height), new Point(second.Width, wingHeight - second.Height));
+
+        return outline with
+        {
+            Smallest = new Size(
+                Math.Max(middle.Width, first.Width + 1 + SmallestGap + second.Width) + 1, middle.Height + wingHeight + 1)
+        };
+    }
+
+    /// <summary>The middle part at the bottom, and a wing at each end of it.</summary>
+    /// <param name="y">Where the wings meet the middle part.</param>
+    /// <param name="first">The width of the left wing, and where its top is.</param>
+    /// <param name="second">The same for the right wing.</param>
+    private static FloorOutline MakeU(int right, int bottom, int y, Point first, Point second) => new(
+        [Between(0, y, right, bottom), Between(0, first.Y, first.X, y), Between(right - second.X, second.Y, right, y)],
+        [Between(0, y, right, bottom), Between(0, first.Y, first.X, bottom), Between(right - second.X, second.Y, right, bottom)]);
 
     /// <summary>The spaces for the other floors, the largest one first.</summary>
     public List<Rectangle> GetFloorSpacesBySize() =>
@@ -118,21 +127,6 @@ internal sealed record FloorOutline(List<Rectangle> Parts, List<Rectangle> Floor
         FloorShape.None or FloorShape.Rectangle => 1,
         FloorShape.UShape => 3,
         _ => 2
-    };
-
-    /// <summary>One for each rectangle the shape is made of. A single rectangle works without one.</summary>
-    [Obsolete(OldWorkflow.Message)]
-    public static int GetOpenRoomsNeeded(FloorShape shape) =>
-        shape == FloorShape.Rectangle ? 0 : GetRoomsNeeded(shape);
-
-    /// <summary>How much of the map a floor shape covers. This is part of what the shapes mean.</summary>
-    [Obsolete(OldWorkflow.Message)]
-    public static int GetCoveredPercent(FloorShape shape) => shape switch
-    {
-        FloorShape.LShape => 75,
-        FloorShape.TShape => 70,
-        FloorShape.UShape => 75,
-        _ => 100
     };
 
     /// <summary>Swaps the horizontal and vertical direction.</summary>
