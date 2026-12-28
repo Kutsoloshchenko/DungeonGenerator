@@ -387,6 +387,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `HallwayDoors` | The same for doors of hallways. If left out or empty, `Doors` is used |
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
 | `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` of a room, for each hallway |
+| `HallwayObjects`, `HallwayFullness` | The same as `Objects` and `Fullness` of a room, for each hallway. If left out, hallways stay empty |
 | `Rooms` | List of room purposes, below |
 
 Each entry in `Rooms`:
@@ -546,10 +547,10 @@ Windows by room, with the weights of each size:
 | Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 30–50 | 0–1 |
 | Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 25–45 | 0–1 |
 | Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–1 |
-| Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration | 10–25 | 1–3 |
+| Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | standing_surface, single_sitting_spot, double_sitting_spot, hearth, storage, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 1–3 |
 | SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 15–35 | 0–1 |
 
-How many of each object a room has, as `Min`–`Max`. Decorations have no limit.
+How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–20% and the decorations of a Hall.
 
 | Purpose | Objects |
 |---|---|
@@ -560,7 +561,8 @@ How many of each object a room has, as `Min`–`Max`. Decorations have no limit.
 | Storage | storage 1–6 |
 | Cellar | storage 1–6, table 0–1 |
 | Attic | storage 0–4, bed 0–1 |
-| Hall | bench 0–3, storage 0–2, table 0–1 |
+| Hall | table 0–2, chair 0–4, bench 0–3, hearth 0–1, storage 0–3 |
+| Hallways | bench 0–2, chair 0–2, storage 0–2 |
 | SecretRoom | storage 1–2, table 0–1 |
 
 Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`. LivingRoom and Hall have `AllowStairs`.
@@ -723,7 +725,7 @@ The extra decoys and rooms come on top of the numbers that were set or rolled, a
 
 **Hallways and halls:**
 
-- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, has no purpose, furniture or lights, and gets no file of its own, just like a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
+- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, has no purpose or lights, and gets no file of its own, just like a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
 - A **hall** is a large room with no special use. It counts as a room, and the type file defines it like any other, with `IsHall`.
 
 An `Adjacent` floor needs one of them in either of these cases:
@@ -900,7 +902,7 @@ For a single room, the purpose, size and shape come from the settings or are rol
 
 ### Placing furniture
 
-**Not built yet.** Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways, corridors and paddings get no furniture.
+**Not built yet.** Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways are filled in the same way as rooms, with `HallwayObjects` and `HallwayFullness`. Corridors and paddings get no furniture.
 
 **Marks:** every floor square has one of three marks. A mark can only get stricter.
 
@@ -910,7 +912,7 @@ For a single room, the purpose, size and shape come from the settings or are rol
 | Walkable | only things that do not block movement | in front of a secret door, and the open front of an object |
 | Free | everything | the rest, also in front of windows |
 
-**Steps for each room:**
+**Steps for each room or hallway:**
 
 1. Mark the squares.
 2. Place the `Min` of every entry in `Objects`, in the order of the file. So a table comes before its chairs.
