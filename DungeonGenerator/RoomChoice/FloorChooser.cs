@@ -178,13 +178,16 @@ internal sealed class FloorChooser(
     }
 
     /// <summary>
-    /// The floors the map cannot do without: floor 0, what the caller set, and one for every required and scaling room.
+    /// The floors the map cannot do without: the smallest range of the type, what the caller set, and one for every
+    /// required and scaling room.
     /// </summary>
     /// <param name="secrets">The secret rooms that need a floor too.</param>
     private FloorRange GetNeededFloors(Settled settled, int numberOfRooms, List<RoomRules> secrets)
     {
+        int largest = settled.Largest ?? 0;
         FloorRange range = new(
-            settled.Bottom ?? Math.Min(0, settled.Largest ?? 0), settled.Top ?? Math.Max(0, settled.Largest ?? 0));
+            settled.Bottom ?? Math.Min(largest, rules.BottomFloor.Max ?? 0),
+            settled.Top ?? Math.Max(largest, rules.TopFloor.Min ?? 0));
         List<RoomRules> list = [.. purposes.PickRequired(numberOfRooms, _ => int.MaxValue), .. secrets];
 
         // A new top floor can take the only floor of a room that has to be on the top floor, so this starts over.
