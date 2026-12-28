@@ -124,6 +124,9 @@ internal sealed class PlannedCorridor
     /// <summary>Width of the floor, without the walls.</summary>
     public int Width { get; set; }
 
+    /// <summary>Whether this is a landing: a small hallway for stairs or a ladder at the edge of a floor.</summary>
+    public bool IsLanding { get; init; }
+
     /// <summary>Whether a corridor runs from left to right. Not used by hallways.</summary>
     // Not in the spec's table. A short, wide corridor does not show which way it can be shortened.
     public bool IsHorizontal { get; set; }

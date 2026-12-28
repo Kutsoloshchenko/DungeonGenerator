@@ -27,6 +27,10 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
         room.Squares = Squares;
     }
 
+    /// <summary>The same room in another place.</summary>
+    /// <param name="move">Where a rectangle of the floor goes.</param>
+    public RoomPlace Move(Func<Rectangle, Rectangle> move) => new(Shape, move(Bounds), FloorLayout.MoveSquares(Squares, move));
+
     /// <summary>A rectangle, or two that together make an L-shape.</summary>
     public static RoomPlace FromPieces(List<Rectangle> pieces) => new(
         pieces.Count > 1 ? RoomShape.LShape : RoomShape.Rectangle,

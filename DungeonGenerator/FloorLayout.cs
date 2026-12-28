@@ -18,9 +18,15 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     // Found once, because every place for stairs and ladders is checked against them.
     private List<Area>? _areas;
     private List<DoorPlace>? _doorPlaces;
+    private HashSet<Point>? _used;
     private HashSet<Point>? _outside;
 
-    public PlannedCorridor? Hallway { get; init; }
+    // Used by "with". What was found is not copied, because it can be different for the new floor.
+    private FloorLayout(FloorLayout other) =>
+        (Rooms, Hallways, Corridors, Paddings) = (other.Rooms, other.Hallways, other.Corridors, other.Paddings);
+
+    /// <summary>The hallway if the floor has one, and the landings.</summary>
+    public List<PlannedCorridor> Hallways { get; init; } = [];
 
     /// <summary>The corridors in the order they were cut, so each one ends at an earlier one.</summary>
     public List<PlannedCorridor> Corridors { get; init; } = [];
@@ -28,16 +34,77 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <summary>The paddings made of the extra space of rooms. The others are still rooms here.</summary>
     public List<Rectangle> Paddings { get; init; } = [];
 
-    /// <summary>The squares of the hallway and all corridors, without their walls.</summary>
-    private IEnumerable<Point> Passages =>
-        Corridors.SelectMany(corridor => corridor.Squares).Concat(Hallway?.Squares ?? []);
+    /// <summary>Every square of the floor, walls included.</summary>
+    public HashSet<Point> Used => _used ??= GetUsed(Rooms.Values.SelectMany(place => place.Squares), Paddings,
+        Hallways.Concat(Corridors).SelectMany(passage => passage.Squares));
 
     /// <summary>The same floor with less space for a room, and a padding in the rest of it.</summary>
     public FloorLayout Replace(PlannedRoom room, RoomPlace place, Rectangle padding) =>
-        new(new Dictionary<PlannedRoom, RoomPlace>(Rooms) { [room] = place })
+        this with { Rooms = new(Rooms) { [room] = place }, Paddings = [.. Paddings, padding] };
+
+    /// <summary>
+    /// The same floor with a landing at its edge. A landing that is already there becomes larger if the new one
+    /// continues it.
+    /// </summary>
+    /// <param name="landing">With its walls.</param>
+    /// <returns>Null if something else is there.</returns>
+    public FloorLayout? AddLanding(Rectangle landing)
+    {
+        PlannedCorridor? old = Hallways.Find(hallway => hallway.IsLanding && Continues(landing, GetWithWalls(hallway)));
+        FloorLayout rest = old is null ? this : this with { Hallways = Hallways.Where(hallway => hallway != old).ToList() };
+        Rectangle inside = Rectangle.Inflate(old is null ? landing : Rectangle.Union(landing, GetWithWalls(old)), -1, -1);
+        HashSet<Point> squares = GetSquares([inside]);
+
+        return squares.Overlaps(rest.Used) ? null : rest with
         {
-            Hallway = Hallway, Corridors = Corridors, Paddings = [.. Paddings, padding]
+            Hallways =
+            [
+                .. rest.Hallways,
+                new PlannedCorridor { IsLanding = true, Width = Math.Min(inside.Width, inside.Height), Squares = squares }
+            ]
         };
+
+        static Rectangle GetWithWalls(PlannedCorridor hallway) => Rectangle.Inflate(GetBounds(hallway.Squares), 1, 1);
+
+        // Together they are a rectangle, and there is no wall between them.
+        static bool Continues(Rectangle first, Rectangle second) =>
+            Rectangle.Intersect(first, second) is { Width: > 1, Height: > 1 }
+            && ((first.Top == second.Top && first.Bottom == second.Bottom)
+                || (first.Left == second.Left && first.Right == second.Right));
+    }
+
+    public FloorLayout Move(Size by) => Move(part => part with { Location = part.Location + by });
+
+    /// <summary>The same floor mirrored inside the space it takes up.</summary>
+    public FloorLayout Mirror(bool isMirrored, bool isUpsideDown)
+    {
+        Rectangle all = GetBounds(Used);
+        return Move(part => part with
+        {
+            X = isMirrored ? all.Left + all.Right - part.Right : part.X,
+            Y = isUpsideDown ? all.Top + all.Bottom - part.Bottom : part.Y
+        });
+    }
+
+    /// <param name="move">Where a rectangle of the floor goes.</param>
+    private FloorLayout Move(Func<Rectangle, Rectangle> move)
+    {
+        return new FloorLayout(Rooms.ToDictionary(pair => pair.Key, pair => pair.Value.Move(move)))
+        {
+            Hallways = Hallways.Select(MovePassage).ToList(),
+            Corridors = Corridors.Select(MovePassage).ToList(),
+            Paddings = Paddings.Select(move).ToList()
+        };
+
+        PlannedCorridor MovePassage(PlannedCorridor passage) => new()
+        {
+            IsLanding = passage.IsLanding, IsHorizontal = passage.IsHorizontal, Width = passage.Width,
+            Squares = MoveSquares(passage.Squares, move)
+        };
+    }
+
+    public static HashSet<Point> MoveSquares(HashSet<Point> squares, Func<Rectangle, Rectangle> move) =>
+        [.. squares.Select(square => move(new Rectangle(square, new Size(1, 1))).Location)];
 
     /// <summary>
     /// Whether every room can be reached without crossing a dead end. Two rooms are neighbors if a door fits in their
@@ -80,7 +147,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <param name="blocked">Squares that the door cannot lead to.</param>
     public bool HasPlaceForEntrance(TypeRules rules, HashSet<Point>? blocked = null)
     {
-        _outside ??= GetOutside(Rooms.Values.SelectMany(place => place.Squares), Paddings, Passages);
+        _outside ??= GetOutside(Used);
         bool hasEntrance = Rooms.Keys.Any(room => rules.GetRoom(room.Purpose).HasEntrance);
 
         return Rooms
@@ -90,8 +157,8 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     }
 
     /// <summary>
-    /// Whether these stairs and ladders can be on the floor together. No door leads onto them, and nobody has to
-    /// cross them to get anywhere.
+    /// Whether these stairs and ladders can be on the floor together. No door leads onto them, nobody has to cross them
+    /// to get anywhere, and there is as much space to stand on as the stairs take.
     /// </summary>
     /// <param name="needsEntrance">Whether the way into the map is on this floor.</param>
     public bool CanHold(TypeRules rules, List<Rectangle> links, bool needsEntrance)
@@ -102,7 +169,10 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         {
             HashSet<Point> free = [.. floor.Except(blocked)];
 
-            if (!IsInOnePiece(free) || links.Exists(link => floor.Contains(link.Location)
+            int stairs = links.Where(link => link.Width * link.Height > 1 && floor.Contains(link.Location))
+                .Sum(link => link.Width * link.Height);
+
+            if (free.Count < stairs || !IsInOnePiece(free) || links.Exists(link => floor.Contains(link.Location)
                 && !GetSquares([link]).Any(square => Directions.Any(step => free.Contains(square + step)))))
             {
                 return false;
@@ -112,11 +182,11 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         return CanReachAllRooms(rules, blocked) && (!needsEntrance || HasPlaceForEntrance(rules, blocked));
     }
 
-    /// <summary>The empty squares around a floor with these rooms, paddings and passages.</summary>
+    /// <summary>Every square of a floor with these rooms, paddings and passages, walls included.</summary>
     /// <param name="rooms">The squares of all rooms, walls included.</param>
     /// <param name="passages">The squares of all hallways and corridors, without their walls.</param>
-    public static HashSet<Point> GetOutside(IEnumerable<Point> rooms, List<Rectangle> paddings, IEnumerable<Point> passages) =>
-        GetOutside([.. rooms, .. GetSquares(paddings), .. passages.SelectMany(GetSquaresAround)]);
+    public static HashSet<Point> GetUsed(IEnumerable<Point> rooms, List<Rectangle> paddings, IEnumerable<Point> passages) =>
+        [.. rooms, .. GetSquares(paddings), .. passages.SelectMany(GetSquaresAround)];
 
     /// <summary>
     /// The empty squares around a floor. Closed gaps between rooms and corridors do not count, because a way
@@ -141,23 +211,6 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         }
 
         return outside;
-    }
-
-    /// <summary>The squares where stairs can go: open rooms, the hallway and corridors, or any room if there are none.</summary>
-    /// <param name="inAnyRoom">Whether dead ends count too.</param>
-    public HashSet<Point> GetPlacesForStairs(TypeRules rules, bool inAnyRoom)
-    {
-        // Secret rooms never have stairs, unless there is nothing else on the floor.
-        List<KeyValuePair<PlannedRoom, RoomPlace>> rooms = Rooms.Where(pair => !pair.Key.IsSecret).ToList();
-        rooms = rooms.Count > 0 ? rooms : [.. Rooms];
-
-        HashSet<Point> open =
-        [
-            .. rooms.Where(pair => inAnyRoom || rules.GetRoom(pair.Key.Purpose).PassThrough)
-                .SelectMany(pair => pair.Value.Floor),
-            .. Passages
-        ];
-        return open.Count > 0 ? open : [.. rooms.SelectMany(pair => pair.Value.Floor)];
     }
 
     /// <summary>How many squares the sides of all rooms are longer than their ranges allow.</summary>
@@ -226,11 +279,11 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         }
     }
 
-    /// <summary>The rooms, and the hallway or landing.</summary>
-    private List<Area> GetAreas(TypeRules rules) => _areas ??=
+    /// <summary>The rooms, hallways and corridors.</summary>
+    public List<Area> GetAreas(TypeRules rules) => _areas ??=
     [
-        .. Rooms.Select(pair => new Area(pair.Key, rules.IsOpen(pair.Key, Rooms.Keys, Hallway is not null), pair.Value.Floor)),
-        .. Hallway is null ? [] : new[] { new Area(null, true, Hallway.Squares) }
+        .. Rooms.Select(pair => new Area(pair.Key, rules.IsOpen(pair.Key, Rooms.Keys), pair.Value.Floor)),
+        .. Hallways.Concat(Corridors).Select(passage => new Area(null, true, passage.Squares))
     ];
 
     /// <summary>Every place for a door between two areas, listed once.</summary>

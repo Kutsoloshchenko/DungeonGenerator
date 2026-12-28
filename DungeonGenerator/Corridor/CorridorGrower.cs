@@ -7,8 +7,8 @@ namespace DungeonGenerator;
 /// Planning step 11.
 /// </summary>
 /// <param name="layOut">Lays the floor out at a size. Null if that does not work.</param>
-internal sealed class CorridorGrower<T>(long seed, MapDraft map, FloorDraft draft, int floor, Func<Size, T?> layOut)
-    where T : class
+internal sealed class CorridorGrower(
+    long seed, MapDraft map, FloorDraft draft, int floor, Func<Size, FloorLayout?> layOut)
 {
     private readonly int? _coverage = floor == map.LargestFloor ? map.Coverage : null;
 
@@ -17,11 +17,11 @@ internal sealed class CorridorGrower<T>(long seed, MapDraft map, FloorDraft draf
     /// did is used.
     /// </summary>
     /// <returns>The last size that works, and what the floor looks like there. Null if there is none.</returns>
-    public (T Result, Size Size)? Grow(Size start)
+    public (FloorLayout Layout, Size Size)? Grow(Size start)
     {
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Growth, floor);
         Size space = start;
-        (T, Size)? best = TrySize(start);
+        (FloorLayout, Size)? best = TrySize(start);
 
         // Rooms that already cover enough of the floor do not need a smaller one.
         while (!IsCovered(space))
@@ -29,7 +29,7 @@ internal sealed class CorridorGrower<T>(long seed, MapDraft map, FloorDraft draf
             Size next = map.HalveSpare(draft, floor, space);
             bool isLast = next == space;
             List<Size> before = draft.GetSizes();
-            (T, Size)? found = null;
+            (FloorLayout, Size)? found = null;
 
             for (int i = 0; i < FloorGrower.GrowTries && found is null; i++)
             {
@@ -56,7 +56,7 @@ internal sealed class CorridorGrower<T>(long seed, MapDraft map, FloorDraft draf
         return best;
     }
 
-    private (T, Size)? TrySize(Size size) => layOut(size) is { } result ? (result, size) : null;
+    private (FloorLayout, Size)? TrySize(Size size) => layOut(size) is { } result ? (result, size) : null;
 
     /// <summary>Halving can go too far, so this goes back as long as the rooms still cover enough.</summary>
     private Size EnlargeWhileCovered(Size size, Size largest)

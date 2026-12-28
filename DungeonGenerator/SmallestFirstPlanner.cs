@@ -49,19 +49,41 @@ internal sealed class SmallestFirstPlanner(long seed, GenerationSettings setting
     /// <summary>Finds the final size of every floor, and the place of every room and of the stairs between them.</summary>
     private MapDraft PlaceRooms(MapPlan plan, FloorWorkflows workflows, MapRooms rooms)
     {
-        MapDraft map = PlanningStep.Run("Choose between stairs and ladders", () => new MapDraft(seed, rules, workflows, rooms));
+        MapDraft map = new(seed, rules, workflows, rooms);
         DraftMaker maker = new(seed, rules, map);
         map.StartSize = PlanningStep.Run("Choose the start size",
             new StartSizeChooser(seed, settings, rules, map, maker).Choose);
         PlanningStep.Run("Place the rooms at their smallest",
             new SmallestPlacer(settings.Type, rules, new ShapeChooser(seed, rules, workflows), map, maker, Warnings).Place);
 
-        FloorStack.Placed placed = PlanningStep.Run("Grow the rooms and shrink the floors",
-            () => new FloorGrower(map, new CorridorStacker(seed, rules, map, maker)).GrowAndShrink(plan));
+        FloorStack stack = PlanningStep.Run("Grow the rooms and shrink the floors", new FloorGrower(map).GrowAndShrink);
+        PlanningStep.Run("Link the floors with stairs and ladders",
+            () => LinkFloors(plan, map, stack, new CorridorStacker(seed, rules, map, maker)));
+
+        // Virtual rooms go here, once the stairs have taken what they need.
         PlanningStep.Run("Divide rooms that are too large",
-            () => map.Floors.ForEach(floor => workflows.Get(floor).DivideLargeRooms(map, placed, floor)));
-        PlanningStep.Run("Put the rooms and stairs in the plan", () => map.AddTo(plan, placed));
+            () => map.Floors.ForEach(floor => workflows.Get(floor).DivideLargeRooms(map, stack, floor)));
+        PlanningStep.Run("Put the rooms and stairs in the plan", () => stack.AddTo(plan));
         return map;
+    }
+
+    /// <summary>
+    /// Puts every floor over the one next to it: first the floors above the largest one going up, then the floors below
+    /// it going down. A pair that is linked is not changed again.
+    /// </summary>
+    private void LinkFloors(MapPlan plan, MapDraft map, FloorStack stack, CorridorStacker corridors)
+    {
+        foreach (int floor in map.Floors.Skip(1).OrderBy(floor => floor < map.LargestFloor))
+        {
+            if (map.GetLinker(floor) is { } linker)
+            {
+                linker.Link(map, stack, floor, Warnings);
+            }
+            else
+            {
+                stack.Layouts[floor] = corridors.FinishFloor(plan, stack, floor);
+            }
+        }
     }
 
     /// <summary>Adds the doors, the stairs that are still missing and the way in.</summary>

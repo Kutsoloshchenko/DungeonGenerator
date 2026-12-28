@@ -31,6 +31,9 @@ internal sealed class MapRooms(TypeRules rules, FloorWorkflows workflows, Chosen
 
     public List<PlannedRoom> GetRooms(int floor) => All.Where(room => room.Floor == floor).ToList();
 
+    /// <summary>Whether a floor with these rooms is hidden: it has nothing but secret ones.</summary>
+    public static bool IsHidden(List<PlannedRoom> onFloor) => onFloor.Count > 0 && onFloor.TrueForAll(room => room.IsSecret);
+
     public RoomRules GetRule(PlannedRoom room) => rules.GetRoom(room.Purpose);
 
     /// <summary>The floors a room can be on. Hidden floors are not one of them.</summary>

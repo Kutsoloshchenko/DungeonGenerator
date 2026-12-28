@@ -117,13 +117,12 @@ public sealed class TypeRules
     }
 
     /// <summary>
-    /// Whether a route can lead through a room. The only normal room on a floor is open too, because the secret ones
-    /// are reached from it. If there is a hallway or landing, they are reached from there.
+    /// Whether a route can lead through a room. The only normal room on a floor is open too, because everything else
+    /// there is reached from it.
     /// </summary>
     /// <param name="onFloor">All rooms on its floor.</param>
-    /// <param name="hasHallway">Whether the floor has a hallway or landing.</param>
-    internal bool IsOpen(PlannedRoom room, IEnumerable<PlannedRoom> onFloor, bool hasHallway) => !room.IsSecret
-        && (GetRoom(room.Purpose).PassThrough || (!hasHallway && onFloor.All(other => other == room || other.IsSecret)));
+    internal bool IsOpen(PlannedRoom room, IEnumerable<PlannedRoom> onFloor) => !room.IsSecret
+        && (GetRoom(room.Purpose).PassThrough || onFloor.All(other => other == room || other.IsSecret));
 
     internal RoomRules GetRoom(string purpose) => Rooms.First(room => room.Purpose == purpose);
 

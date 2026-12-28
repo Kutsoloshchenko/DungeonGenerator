@@ -24,15 +24,18 @@ public class AdjacentMapTests
 
         public List<PlannedRoom> GetNormalRooms(int floor) => GetRooms(floor).Where(room => !room.IsSecret).ToList();
 
-        public PlannedCorridor? GetHallway(int floor) => Plan.Hallways.SingleOrDefault(hallway => hallway.Floor == floor);
+        public List<PlannedCorridor> GetHallways(int floor) => Plan.Hallways.Where(hallway => hallway.Floor == floor).ToList();
 
         public List<Point> GetStairs(int floor) =>
             Plan.Stairs.Where(stairs => stairs.Floor == floor).SelectMany(stairs => stairs.Squares).ToList();
 
         /// <summary>Whether a route can lead through a room. It can also begin in the only normal room of a floor.</summary>
         public bool IsOpen(PlannedRoom room) => !room.IsSecret
-            && (Rules.GetRoom(room.Purpose).PassThrough
-                || (GetNormalRooms(room.Floor).Count == 1 && GetHallway(room.Floor) is null));
+            && (Rules.GetRoom(room.Purpose).PassThrough || GetNormalRooms(room.Floor).Count == 1);
+
+        /// <summary>The stairs and ladders in a room.</summary>
+        public List<PlannedStairs> GetStairs(PlannedRoom room) => Plan.Stairs
+            .Where(stairs => stairs.Floor == room.Floor && stairs.Squares.All(FloorLayout.GetFloor(room.Squares).Contains)).ToList();
 
         public override string ToString() => $"seed {Seed}, {Settings.Type}, {Settings.NumberOfRooms} rooms, {Settings.FloorShape}";
     }
@@ -144,37 +147,40 @@ public class AdjacentMapTests
     public void Neighboring_floors_have_one_link_on_the_same_squares() => CheckAll(CheckLinks);
 
     [Fact]
-    public void Stairs_stand_in_a_landing()
+    public void Stairs_stand_in_a_wide_hallway_a_landing_or_a_room_that_allows_them()
     {
-        CheckAll(CheckLandings);
-        Assert.Contains(Maps.Value, map => map.Plan.Stairs.Exists(stairs => stairs.Item == "stairs_up"));
+        CheckAll(CheckStairs);
+        Assert.Contains(Maps.Value, map => map.Plan.Rooms.Exists(room => map.GetStairs(room).Exists(stairs => stairs.Squares.Count == 2)));
 
-        // A floor in the middle can have both in one landing.
-        Assert.Contains(Maps.Value, map => map.Floors.Any(floor => map.GetStairs(floor).Count == 4));
+        // One landing can have both the stairs up and the stairs down.
+        Assert.Contains(Maps.Value, map => map.Plan.Hallways.Exists(hallway =>
+            hallway.IsLanding && hallway.Squares.Intersect(map.GetStairs(hallway.Floor)).Count() == 4));
 
         // Types without hallways have landings too.
         Assert.Contains(Maps.Value, map => map.Rules.HallwayWidth.Max is null && map.Plan.Hallways.Count > 0);
     }
 
     [Fact]
-    public void Ladders_are_in_a_room_that_routes_can_use() => CheckAll(map => Assert.All(
+    public void Ladders_are_only_in_a_dead_end_with_a_warning() => CheckAll(map => Assert.All(
         map.Plan.Stairs.Where(stairs => stairs.Squares.Count == 1), ladder =>
         {
             Point square = Assert.Single(ladder.Squares);
             PlannedRoom? room = map.GetRooms(ladder.Floor).SingleOrDefault(room => FloorLayout.GetFloor(room.Squares).Contains(square));
             bool isOnHiddenFloor = map.GetNormalRooms(ladder.Floor).Count == 0;
+            string pair = $"floors {Math.Min(ladder.Floor, ladder.LeadsToFloor)} and {Math.Max(ladder.Floor, ladder.LeadsToFloor)} ";
 
             // The end of a secret ladder can be in any normal room.
             Assert.True(room is null
-                ? map.GetHallway(ladder.Floor)!.Squares.Contains(square)
-                : isOnHiddenFloor || map.IsOpen(room) || (!room.IsSecret && ladder.Item.StartsWith("secret_ladder")));
+                ? map.GetHallways(ladder.Floor).Exists(hallway => hallway.Squares.Contains(square))
+                : isOnHiddenFloor || map.IsOpen(room) || (!room.IsSecret && (ladder.Item.StartsWith("secret_ladder")
+                    || map.Warnings.Exists(warning => warning.Contains(pair) && warning.Contains("dead end")))));
         }));
 
     [Fact]
     public void No_door_opens_onto_stairs_or_a_ladder() => CheckAll(CheckDoors);
 
     [Fact]
-    public void All_stairs_become_ladders_if_they_do_not_fit()
+    public void Stairs_become_a_ladder_where_they_do_not_fit()
     {
         // Only stairs are rolled here, so a ladder means that they did not fit.
         List<Map> large = PlanAll(300, seed => MakeStairsOnly(seed, null));
@@ -184,18 +190,13 @@ public class AdjacentMapTests
         Assert.Contains(small, map => !HasStairs(map) && map.Plan.Stairs.Exists(stairs => stairs.Item == "ladder_up"));
         Check([.. large, .. small], map =>
         {
-            Assert.Single(map.Plan.Stairs.Where(stairs => !stairs.Item.StartsWith("secret") && !IsLinkToHidden(map, stairs))
-                .Select(stairs => stairs.Squares.Count).DefaultIfEmpty(1).Distinct());
             CheckRoutes(map);
             CheckLinks(map);
-            CheckLandings(map);
+            CheckStairs(map);
             CheckDoors(map);
         });
 
         static bool HasStairs(Map map) => map.Plan.Stairs.Exists(stairs => stairs.Item == "stairs_up");
-
-        static bool IsLinkToHidden(Map map, PlannedStairs stairs) =>
-            map.GetNormalRooms(stairs.Floor).Count == 0 || map.GetNormalRooms(stairs.LeadsToFloor).Count == 0;
     }
 
     [Fact]
@@ -218,7 +219,7 @@ public class AdjacentMapTests
                 bool isBelow = room.Floor == map.Plan.BottomFloor;
                 Assert.Empty(room.Connections);
                 Assert.Single(map.GetRooms(room.Floor));
-                Assert.Null(map.GetHallway(room.Floor));
+                Assert.Empty(map.GetHallways(room.Floor));
                 Assert.DoesNotContain(map.Plan.Paddings, padding => padding.Floor == room.Floor);
                 Assert.Equal(isBelow ? "ladder_up" : "ladder_down",
                     Assert.Single(map.Plan.Stairs, stairs => stairs.Floor == room.Floor).Item);
@@ -394,19 +395,19 @@ public class AdjacentMapTests
         Assert.Equal(0, start.Floor);
         Assert.True(map.Rules.GetRoom(start.Purpose).HasEntrance);
 
-        // A hallway is named by its floor, and a room by its ID.
-        HashSet<(string Kind, int Number)> reached = [("room", start.Id)];
-        Queue<(string Kind, int Number)> next = new(reached);
+        // Rooms and hallways.
+        HashSet<object> reached = [start];
+        Queue<object> next = new(reached);
 
-        while (next.TryDequeue(out (string Kind, int Number) current))
+        while (next.TryDequeue(out object? current))
         {
-            PlannedRoom? room = current.Kind == "room" ? map.Plan.Rooms.Single(room => room.Id == current.Number) : null;
+            PlannedRoom? room = current as PlannedRoom;
 
-            foreach ((string Kind, int Number) other in GetNeighbors(current, room))
+            foreach (object other in GetNeighbors(current))
             {
-                // Only a secret room or a hidden floor can be behind a dead end.
+                // Only a secret room or a hidden floor can be behind a dead end, unless it has a ladder.
                 bool canPass = room is null || map.IsOpen(room)
-                    || (!room.IsSecret && other.Kind == "room" && map.Plan.Rooms.Single(next => next.Id == other.Number).IsSecret);
+                    || (!room.IsSecret && (other is PlannedRoom { IsSecret: true } || map.GetStairs(room).Count > 0));
 
                 if (canPass && reached.Add(other))
                 {
@@ -421,21 +422,24 @@ public class AdjacentMapTests
         Assert.All(map.Plan.Rooms.Where(room => !room.IsSecret && !map.IsOpen(room)), room => Assert.Single(room.Connections,
             door => door.LeadsTo != ConnectionTarget.Outside && door.Door != "secret_door"));
 
-        IEnumerable<(string, int)> GetNeighbors((string Kind, int Number) area, PlannedRoom? room)
+        // Everything with the same door, and what is at the other end of the stairs.
+        IEnumerable<object> GetNeighbors(object area)
         {
-            int floor = room?.Floor ?? area.Number;
-            IEnumerable<(string, int)> doors = room is null
-                ? map.GetRooms(floor).Where(other => other.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Hallway))
-                    .Select(other => ("room", other.Id))
-                : room.Connections.Where(door => door.LeadsTo != ConnectionTarget.Outside)
-                    .Select(door => door.RoomId is { } id ? ("room", id) : ("hallway", floor));
-            HashSet<Point> squares = room is null ? map.GetHallway(floor)!.Squares : FloorLayout.GetFloor(room.Squares);
-            IEnumerable<(string, int)> links = map.Plan.Stairs
+            (int floor, List<PlannedConnection> doors, HashSet<Point> squares) = area is PlannedRoom room
+                ? (room.Floor, room.Connections, FloorLayout.GetFloor(room.Squares))
+                : (((PlannedCorridor)area).Floor, ((PlannedCorridor)area).Connections, ((PlannedCorridor)area).Squares);
+            IEnumerable<Point> doorSquares = doors.SelectMany(door => door.Squares);
+
+            IEnumerable<object> behindDoors = map.GetRooms(floor)
+                .Where(other => other.Connections.SelectMany(door => door.Squares).Intersect(doorSquares).Any()).Cast<object>()
+                .Concat(map.GetHallways(floor)
+                    .Where(other => other.Connections.SelectMany(door => door.Squares).Intersect(doorSquares).Any()));
+            IEnumerable<object> behindStairs = map.Plan.Stairs
                 .Where(stairs => stairs.Floor == floor && stairs.Squares.All(squares.Contains))
-                .Select(stairs => map.GetRooms(stairs.LeadsToFloor)
-                    .Where(other => stairs.Squares.All(FloorLayout.GetFloor(other.Squares).Contains))
-                    .Select(other => ("room", other.Id)).DefaultIfEmpty(("hallway", stairs.LeadsToFloor)).Single());
-            return doors.Concat(links);
+                .Select(stairs => (object?)map.GetRooms(stairs.LeadsToFloor)
+                    .SingleOrDefault(other => stairs.Squares.All(FloorLayout.GetFloor(other.Squares).Contains))
+                    ?? map.GetHallways(stairs.LeadsToFloor).Single(other => stairs.Squares.All(other.Squares.Contains)));
+            return behindDoors.Concat(behindStairs);
         }
     }
 
@@ -461,20 +465,25 @@ public class AdjacentMapTests
         });
     }
 
-    private static void CheckLandings(Map map) => Assert.All(
+    private static void CheckStairs(Map map) => Assert.All(
         map.Plan.Stairs.Where(stairs => stairs.Item.StartsWith("stairs")), stairs =>
         {
             Assert.Equal(2, stairs.Squares.Count);
+            PlannedRoom? room = map.GetRooms(stairs.Floor).SingleOrDefault(room => map.GetStairs(room).Contains(stairs));
 
-            // There is only one hallway or landing on a floor.
-            PlannedCorridor landing = Assert.Single(map.Plan.Hallways, hallway => hallway.Floor == stairs.Floor);
-            Assert.All(stairs.Squares, square => Assert.Contains(square, landing.Squares));
+            if (room is not null)
+            {
+                Assert.True(map.Rules.GetRoom(room.Purpose) is { PassThrough: true, AllowStairs: true });
+                return;
+            }
 
             // At least as many free squares to stand on as the stairs take, and never narrower than 2.
-            Rectangle bounds = FloorLayout.GetBounds(landing.Squares);
+            PlannedCorridor hallway = Assert.Single(map.GetHallways(stairs.Floor), hallway => stairs.Squares.All(hallway.Squares.Contains));
+            Rectangle bounds = FloorLayout.GetBounds(hallway.Squares);
             Assert.True(Math.Min(bounds.Width, bounds.Height) >= 2);
-            int taken = map.Plan.Stairs.Where(other => other.Floor == stairs.Floor && other.Squares.Count == 2).Sum(other => 2);
-            Assert.True(landing.Squares.Except(map.GetStairs(stairs.Floor)).Count() >= taken);
+            int taken = map.Plan.Stairs.Where(other => other.Floor == stairs.Floor && other.Squares.Count == 2)
+                .SelectMany(other => other.Squares).Count(hallway.Squares.Contains);
+            Assert.True(hallway.Squares.Except(map.GetStairs(stairs.Floor)).Count() >= taken);
         });
 
     private static void CheckDoors(Map map) => Assert.All(map.Plan.Rooms, room =>
@@ -569,22 +578,25 @@ public class AdjacentMapTests
         }
     }
 
-    /// <summary>Recognizes the shape of a floor by which squares it leaves empty.</summary>
+    /// <summary>Recognizes the shape of a floor by which squares it leaves empty. A landing stands outside the shape.</summary>
     private static FloorShape ReadShape(Map map, int floor)
     {
         HashSet<Point> used =
         [
             .. map.GetRooms(floor).SelectMany(room => room.Squares),
             .. FloorLayout.GetSquares(map.Plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList()),
-            .. map.Plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Squares)
+            .. map.GetHallways(floor).Where(hallway => !hallway.IsLanding).SelectMany(hallway => hallway.Squares)
                 .SelectMany(FloorLayout.GetSquaresAround)
         ];
+
+        // A landing outside the shape makes the map larger than the shape.
+        Rectangle area = FloorLayout.GetBounds(used);
 
         // Each row and column in short, such as "#.#" for one that has a gap between two filled parts.
         List<string> lines =
         [
-            .. Enumerable.Range(0, map.Plan.Height).Select(y => Shorten(Enumerable.Range(0, map.Plan.Width).Select(x => new Point(x, y)))),
-            .. Enumerable.Range(0, map.Plan.Width).Select(x => Shorten(Enumerable.Range(0, map.Plan.Height).Select(y => new Point(x, y))))
+            .. Enumerable.Range(area.Y, area.Height).Select(y => Shorten(Enumerable.Range(area.X, area.Width).Select(x => new Point(x, y)))),
+            .. Enumerable.Range(area.X, area.Width).Select(x => Shorten(Enumerable.Range(area.Y, area.Height).Select(y => new Point(x, y))))
         ];
         return lines.Contains("#.#") ? FloorShape.UShape
             : lines.Contains(".#.") ? FloorShape.TShape

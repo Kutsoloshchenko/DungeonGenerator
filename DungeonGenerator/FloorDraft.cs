@@ -107,21 +107,8 @@ internal sealed class FloorDraft(
 
     /// <summary>Lays the floor out. All spare space is shared between the pieces.</summary>
     /// <returns>Null if a room cannot be reached.</returns>
-    public FloorLayout? LayOut(
-        SeededRandom random, FloorSplitter splitter, Rectangle space, bool isMirrored, bool isUpsideDown)
-    {
-        return splitter.MakeLayout(random, space, PlacePieces(space.Size).Select(Move).ToList());
-
-        PlacedPiece Move(PlacedPiece piece) => piece with
-        {
-            Spaces = piece.Spaces.Select(part => part with
-            {
-                X = space.X + (isMirrored ? space.Width - part.Right : part.X),
-                Y = space.Y + (isUpsideDown ? space.Height - part.Bottom : part.Y)
-            }).ToList(),
-            ToCut = new Size(isMirrored ? -piece.ToCut.Width : piece.ToCut.Width, isUpsideDown ? -piece.ToCut.Height : piece.ToCut.Height)
-        };
-    }
+    public FloorLayout? LayOut(SeededRandom random, FloorSplitter splitter, Size size) =>
+        splitter.MakeLayout(random, size, PlacePieces(size));
 
     /// <summary>
     /// How many squares the space for the rooms is over their ranges at a size of the floor. A secret room or padding

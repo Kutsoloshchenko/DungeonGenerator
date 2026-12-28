@@ -29,8 +29,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
             List<string> doors = rule.Doors.Count > 0 ? rule.Doors : rules.Doors;
-            bool isOpen = rules.IsOpen(room, plan.Rooms.Where(other => other.Floor == floor),
-                plan.Hallways.Exists(hallway => hallway.Floor == floor));
+            bool isOpen = rules.IsOpen(room, plan.Rooms.Where(other => other.Floor == floor));
             return new DoorArea(ConnectionTarget.Room, room, isOpen, doors,
                 GetFree(plan, floor, FloorLayout.GetFloor(room.Squares), keepsStairsFree), room.Connections);
         }),
@@ -120,10 +119,10 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     }
 
     /// <summary>The empty squares around everything on the floor.</summary>
-    private HashSet<Point> GetOutside() => FloorLayout.GetOutside(
+    private HashSet<Point> GetOutside() => FloorLayout.GetOutside(FloorLayout.GetUsed(
         plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Squares),
         plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList(),
-        plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor).SelectMany(passage => passage.Squares));
+        plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor).SelectMany(passage => passage.Squares)));
 
     /// <summary>Rolls the kind of a door and its place. A kind that is too long for the wall is not used.</summary>
     private (string Door, List<Point> Squares) PlaceDoor(

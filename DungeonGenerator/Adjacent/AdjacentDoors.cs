@@ -1,6 +1,6 @@
 namespace DungeonGenerator;
 
-/// <summary>Links the rooms and the hallway of one floor with doors in their shared walls. Planning step 13.</summary>
+/// <summary>Links the rooms and the hallways of one floor with doors in their shared walls. Planning step 14.</summary>
 internal sealed class AdjacentDoors(TypeRules rules, DoorPlanner doors)
 {
     // Neighbors without a door between them. Doors of different pairs are never next to each other, because

@@ -5,58 +5,31 @@ namespace DungeonGenerator;
 /// <summary>
 /// Makes the rooms larger and the floors smaller until they match, the largest floor first. Planning step 11.
 /// </summary>
-internal sealed class FloorGrower(MapDraft map, CorridorStacker corridors)
+internal sealed class FloorGrower(MapDraft map)
 {
     // The spec does not set this number. The first try nearly always works.
     public const int GrowTries = 5;
 
-    /// <returns>Where every floor and its rooms are on the map.</returns>
-    public FloorStack.Placed GrowAndShrink(MapPlan plan)
+    /// <returns>
+    /// Every floor at its final size, not yet over each other. Without those that <see cref="CorridorStacker"/> finishes.
+    /// </returns>
+    public FloorStack GrowAndShrink()
     {
-        (plan.BottomFloor, plan.TopFloor) = (map.Floors.Min(), map.Floors.Max());
-        FloorStack.Placed done = new([], []);
-        Rectangle space = FinishLargestFloor(plan, done);
+        (FloorLayout largest, Size size) = Grow(map.LargestFloor, map.StartSize);
+        FloorStack stack = new(map, size) { Layouts = { [map.LargestFloor] = largest } };
 
-        foreach (int floor in map.Floors.Skip(1))
+        foreach (int floor in map.Floors.Skip(1).Where(floor => map.GetLinker(floor) is not null))
         {
-            if (map.Stack.Links(floor, map.GetNeighbor(floor)))
-            {
-                FinishLinkedFloor(done, floor, space);
-            }
-            else
-            {
-                done.Layouts[floor] = corridors.FinishFloor(plan, done, floor, space);
-            }
+            stack.Layouts[floor] = Grow(floor, stack.Space.Size).Layout;
         }
 
-        return done;
+        return stack;
     }
 
-    /// <returns>The space inside the largest floor that all others go in.</returns>
-    private Rectangle FinishLargestFloor(MapPlan plan, FloorStack.Placed done)
+    private (FloorLayout Layout, Size Size) Grow(int floor, Size start)
     {
-        FloorDraft draft = map.Largest;
-        (FloorStack.Placed placed, Size size) = map.GetWorkflow(map.LargestFloor).Grow(map, draft, map.LargestFloor, map.StartSize,
-            size => map.StackAll(map.Drafts, size, draft.SpaceIndex))!.Value;
-
-        (plan.Width, plan.Height) = (size.Width, size.Height);
-        done.Layouts[map.LargestFloor] = placed.Layouts[map.LargestFloor];
-        return draft.GetOutline(size).FloorSpaces[draft.SpaceIndex];
-    }
-
-    /// <summary>Finishes a floor inside the largest one, with its stairs or ladder over those of the floor next to it.</summary>
-    private void FinishLinkedFloor(FloorStack.Placed done, int floor, Rectangle space)
-    {
-        int neighbor = map.GetNeighbor(floor);
-        int lower = Math.Min(floor, neighbor);
-
-        // This always works, because the floors before this one were only finished in a way where its smallest size does.
-        FloorStack.Placed placed = map.GetWorkflow(floor).Grow(map, map.Drafts[floor], floor, space.Size,
-            size => map.StackRest(map.Drafts, done, space, floor, size))?.Result
-            ?? throw new InvalidOperationException(
-                $"There is no place for stairs or a ladder between floors {floor} and {neighbor}.");
-
-        done.Layouts[floor] = placed.Layouts[floor];
-        done.Links[lower] = placed.Links[lower];
+        FloorDraft draft = map.Drafts[floor];
+        return map.GetWorkflow(floor).Grow(map, draft, floor, start, size => map.LayOut(draft, floor, size))
+            ?? throw new InvalidOperationException($"Floor {floor} has no size where all of its rooms can be reached.");
     }
 }

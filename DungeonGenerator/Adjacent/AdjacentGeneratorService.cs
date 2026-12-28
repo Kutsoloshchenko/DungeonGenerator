@@ -11,11 +11,12 @@ namespace DungeonGenerator;
 /// <item>Cut the floor into rooms at their smallest: <see cref="Splitter"/>.</item>
 /// <item>Give secret rooms space to be divided: <see cref="StretchSecretRooms"/>.</item>
 /// <item>Let the rooms grow while the floor shrinks: <see cref="Grow"/>.</item>
+/// <item>Put the finished floor over the one next to it, with stairs or a ladder: <see cref="Link"/>.</item>
 /// <item>Turn space that rooms do not need into paddings: <see cref="DivideLargeRooms"/>.</item>
 /// <item>Add the doors: <see cref="AddDoors"/>.</item>
 /// </list>
 /// Between these steps, <see cref="SmallestFirstPlanner"/> does what concerns all floors of a map, also those with
-/// corridors: putting rooms on floors, and stacking the floors so that stairs and ladders line up.
+/// corridors: putting rooms on floors, and going through the floors from the largest one outward.
 /// </summary>
 internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : FloorWorkflow
 {
@@ -98,12 +99,19 @@ internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : Flo
             draft.PlaceRooms(map.GetSmallestSize(draft, floor)).Where(place => place.Piece.Room.IsSecret).ToList();
     }
 
-    public override (T Result, Size Size)? Grow<T>(
-        MapDraft map, FloorDraft draft, int floor, Size start, Func<Size, T?> layOut) where T : class =>
-        new AdjacentGrower<T>(seed, map, draft, floor, layOut).Grow(start);
+    public override (FloorLayout Layout, Size Size)? Grow(
+        MapDraft map, FloorDraft draft, int floor, Size start, Func<Size, FloorLayout?> layOut) =>
+        new AdjacentGrower(seed, map, draft, floor, layOut).Grow(start);
 
-    public override void DivideLargeRooms(MapDraft map, FloorStack.Placed placed, int floor) =>
-        new ExtraPaddings(rules, map, placed, floor).Add();
+    /// <summary>
+    /// Puts a floor over the one next to it that is done, with stairs or a ladder between them. One of the two can have
+    /// corridors.
+    /// </summary>
+    public void Link(MapDraft map, FloorStack stack, int floor, List<string> warnings) =>
+        new FloorLinker(seed, rules, map, stack, floor).Link(warnings);
+
+    public override void DivideLargeRooms(MapDraft map, FloorStack stack, int floor) =>
+        new ExtraPaddings(rules, map, stack, floor).Add();
 
     public override void AddDoors(DoorPlanner doors) => new AdjacentDoors(rules, doors).Add();
 }

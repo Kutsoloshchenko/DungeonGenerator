@@ -92,7 +92,7 @@ internal sealed class ConnectionPlanner(
         }
     }
 
-    private bool IsHidden(int floor) => FloorStack.IsHidden(plan.Rooms.Where(room => room.Floor == floor).ToList());
+    private bool IsHidden(int floor) => MapRooms.IsHidden(plan.Rooms.Where(room => room.Floor == floor).ToList());
 
     private FloorPair GetFloorPair(int lower)
     {
@@ -103,15 +103,9 @@ internal sealed class ConnectionPlanner(
         // Stairs to a floor where rooms share walls are already there.
         IEnumerable<Point> taken = plan.Stairs.Where(stairs => stairs.Floor == lower || stairs.Floor == lower + 1)
             .SelectMany(stairs => stairs.Squares);
-        return new FloorPair(lower, needsLadder, [.. GetSquaresForStairs(lower).Intersect(GetSquaresForStairs(lower + 1)).Except(taken)]);
+        return new FloorPair(lower, needsLadder, [.. GetSquares(lower).Intersect(GetSquares(lower + 1)).Except(taken)]);
 
-        // Open rooms, hallways and corridors, or any room if there are none.
-        IEnumerable<Point> GetSquaresForStairs(int floor)
-        {
-            // Secret rooms never have stairs, unless there is nothing else on the floor.
-            List<DoorArea> areas = _floors[floor].Areas.Where(area => !area.IsSecret || IsHidden(floor)).ToList();
-            bool inAnyRoom = needsLadder || !areas.Any(area => area.IsOpen);
-            return areas.Where(area => inAnyRoom || area.IsOpen).SelectMany(area => area.Floor);
-        }
+        IEnumerable<Point> GetSquares(int floor) =>
+            Area.FindForStairs(_floors[floor].Areas, needsLadder).SelectMany(area => area.Floor);
     }
 }

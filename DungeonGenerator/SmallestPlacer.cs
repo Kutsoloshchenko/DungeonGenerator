@@ -12,27 +12,10 @@ internal sealed class SmallestPlacer(
     private const int NotReachable = 1_000_000;
 
     /// <summary>
-    /// Places all floors. If one does not fit, all stairs become ladders. Rooms that still do not fit are tried on every
-    /// other floor.
+    /// Places all floors. Rooms that do not fit are tried on every other floor. Stairs and ladders play no part yet.
     /// </summary>
     public void Place()
     {
-        if (TryPlaceAll())
-        {
-            return;
-        }
-
-        if (map.Stack.HasStairs)
-        {
-            map.Stack.UseLadders();
-
-            if (TryPlaceAll())
-            {
-                return;
-            }
-        }
-
-        map.Drafts.Clear();
         List<PlannedRoom> leftOver = map.Floors.SelectMany(PlaceFloor).ToList();
 
         foreach (PlannedRoom room in leftOver.OrderBy(map.Rooms.All.IndexOf))
@@ -50,12 +33,6 @@ internal sealed class SmallestPlacer(
             map.Rooms.All.Remove(room);
             warnings.Add("A secret padding did not fit on any floor and was left out.");
         }
-    }
-
-    private bool TryPlaceAll()
-    {
-        map.Drafts.Clear();
-        return map.Floors.TrueForAll(floor => TryPlace(floor, map.Rooms.GetRooms(floor)));
     }
 
     /// <summary>Places a floor with all rooms if they fit, and otherwise with as many as possible.</summary>
@@ -189,7 +166,7 @@ internal sealed class SmallestPlacer(
             List<Size> sizes = largest.GetSizes();
             map.GetWorkflow(map.LargestFloor).StretchSecretRooms(map, largest, map.LargestFloor, map.StartSize);
 
-            if (!map.CanStack(largest, map.LargestFloor, map.StartSize, spaceIndex))
+            if (map.LayOut(largest, map.LargestFloor, map.StartSize) is null)
             {
                 largest.Restore(sizes);
             }
@@ -206,7 +183,7 @@ internal sealed class SmallestPlacer(
     /// <param name="spaceIndex">
     /// Which space inside the largest floor this one goes in, which can make that one larger. Null for the largest floor.
     /// </param>
-    /// <returns>Null if the floors do not work together with any of the cuts.</returns>
+    /// <returns>Null if there are no cuts.</returns>
     // The spec lets these rooms be larger than their ranges, but does not say which cut to use then.
     private FloorDraft? PickBest(IEnumerable<FloorDraft> drafts, int floor, int? spaceIndex)
     {
@@ -214,16 +191,17 @@ internal sealed class SmallestPlacer(
         FloorDraft? best = null;
         int lowest = int.MaxValue;
 
-        foreach (FloorDraft draft in drafts.Where(draft => CanStack(draft, map.StartSize)))
+        foreach (FloorDraft draft in drafts)
         {
             FloorDraft largest = spaceIndex is null ? draft : map.Largest;
             SpaceNeed[] needs = spaceIndex is null ? [] : [SpaceNeed.ForFloor(spaceIndex.Value, draft.GetNeededSize())];
             int excess = map.GetExcess(draft, floor)
                 + (spaceIndex is null ? 0 : map.GetExcess(largest, map.LargestFloor, needs));
 
-            // A size where a room cannot be reached, or the stairs do not line up, is worse than any other.
+            // A size where a room cannot be reached is worse than any other.
             Size smallest = map.GetSmallestSize(largest, map.LargestFloor, needs);
-            excess += excess < lowest && !CanStack(draft, smallest) ? NotReachable : 0;
+            excess += excess < lowest && !(CanReach(largest, map.LargestFloor, smallest)
+                && (spaceIndex is null || CanReach(draft, floor, draft.GetNeededSize()))) ? NotReachable : 0;
 
             if (best is null || excess < lowest)
             {
@@ -239,6 +217,6 @@ internal sealed class SmallestPlacer(
 
         return best;
 
-        bool CanStack(FloorDraft draft, Size size) => map.CanStack(draft, floor, size, spaceIndex ?? draft.SpaceIndex);
+        bool CanReach(FloorDraft draft, int on, Size size) => map.LayOut(draft, on, size) is not null;
     }
 }

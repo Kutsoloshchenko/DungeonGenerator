@@ -20,9 +20,9 @@ internal sealed class CorridorWorkflow(long seed, GenerationSettings settings, T
         return lowest is null ? null : random.NextInt(lowest.Value, highest ?? 100);
     }
 
-    public override (T Result, Size Size)? Grow<T>(
-        MapDraft map, FloorDraft draft, int floor, Size start, Func<Size, T?> layOut) where T : class =>
-        new CorridorGrower<T>(seed, map, draft, floor, layOut).Grow(start);
+    public override (FloorLayout Layout, Size Size)? Grow(
+        MapDraft map, FloorDraft draft, int floor, Size start, Func<Size, FloorLayout?> layOut) =>
+        new CorridorGrower(seed, map, draft, floor, layOut).Grow(start);
 
     /// <summary>Gives every room a door to a corridor, and open rooms sometimes one to each other corridor too.</summary>
     public override void AddDoors(DoorPlanner doors)

@@ -15,4 +15,18 @@ internal record Area(PlannedRoom? Room, bool IsOpen, HashSet<Point> Floor)
     /// secret door does not count as the door of a dead end.
     /// </summary>
     public bool LeadsTo(Area neighbor) => IsOpen || (!IsSecret && neighbor.IsSecret);
+
+    /// <summary>
+    /// Where stairs and ladders can be on a floor: open rooms, the hallway and corridors, or any room if there are none.
+    /// </summary>
+    /// <param name="inAnyRoom">Whether dead ends count too.</param>
+    public static List<T> FindForStairs<T>(List<T> areas, bool inAnyRoom) where T : Area
+    {
+        // Secret rooms never have stairs, unless there is nothing else on the floor.
+        List<T> normal = areas.Where(area => !area.IsSecret).ToList();
+        normal = normal.Count > 0 ? normal : areas;
+
+        List<T> open = normal.Where(area => inAnyRoom || area.IsOpen).ToList();
+        return open.Count > 0 ? open : normal;
+    }
 }

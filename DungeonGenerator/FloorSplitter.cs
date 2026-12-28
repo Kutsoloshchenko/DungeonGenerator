@@ -9,18 +9,17 @@ internal abstract class FloorSplitter(TypeRules rules)
 
     /// <summary>Decides the order of the cuts. The same seed always gives the same order, whatever the room sizes are.</summary>
     /// <param name="outline">The parts of the floor shape. Their sizes only matter compared to each other.</param>
-    /// <param name="stairs">How many stairs the landing of the floor has. 0 if it has no landing.</param>
     /// <param name="isLargest">Whether all rooms and passages have their largest size, instead of their smallest.</param>
     /// <returns>
     /// For each part of the floor shape, the ways to lay out its rooms that need the least space. Null if a room could
     /// not be reached.
     /// </returns>
     public abstract List<List<FloorPiece>>? Split(
-        SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, int stairs, bool isLargest);
+        SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, bool isLargest);
 
     /// <summary>Turns the placed pieces into rooms and passages. Null if a room cannot be reached.</summary>
-    /// <param name="space">The whole floor.</param>
-    public abstract FloorLayout? MakeLayout(SeededRandom random, Rectangle space, List<PlacedPiece> placed);
+    /// <param name="size">The size of the whole floor.</param>
+    public abstract FloorLayout? MakeLayout(SeededRandom random, Size size, List<PlacedPiece> placed);
 
     /// <summary>Whether a room gets a part of the spare space. If not, the pieces next to it get it first.</summary>
     protected virtual bool TakesSpare(PlannedRoom room) => true;

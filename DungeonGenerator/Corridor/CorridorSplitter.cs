@@ -7,7 +7,7 @@ namespace DungeonGenerator;
 internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) widths) : FloorSplitter(rules)
 {
     public override List<List<FloorPiece>> Split(
-        SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, int stairs, bool isLargest)
+        SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, bool isLargest)
     {
         List<PlannedRoom> shuffled = Shuffle(random, rooms);
 
@@ -40,12 +40,12 @@ internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) width
         }
     }
 
-    public override FloorLayout MakeLayout(SeededRandom random, Rectangle space, List<PlacedPiece> placed)
+    public override FloorLayout MakeLayout(SeededRandom random, Size size, List<PlacedPiece> placed)
     {
         FloorLayout layout = new([]);
 
         // A corridor needs a wall where it reaches the edge of the floor.
-        Rectangle inside = Rectangle.Inflate(space, -1, -1);
+        Rectangle inside = Rectangle.Inflate(new Rectangle(Point.Empty, size), -1, -1);
 
         foreach (PlacedPiece piece in placed)
         {

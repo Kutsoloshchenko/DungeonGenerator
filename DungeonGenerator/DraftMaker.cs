@@ -20,7 +20,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
         FloorOutline outline = FloorOutline.Make(
             new SeededRandom(GetOutlineSeed(index)), floor == map.LargestFloor ? map.Shape : FloorShape.Rectangle, new Size(200, 200));
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.SmallestLayout, floor * CutTries + index);
-        return map.GetWorkflow(floor).Splitter.Split(random, rooms, outline, map.Stack.CountStairs(floor), isLargest);
+        return map.GetWorkflow(floor).Splitter.Split(random, rooms, outline, isLargest);
     }
 
     /// <summary>The ways to cut the largest floor that fit in the start size.</summary>
@@ -64,7 +64,11 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             {
                 FloorDraft made = MakeDraft(chosen);
                 map.GetWorkflow(map.LargestFloor).StretchSecretRooms(map, made, map.LargestFloor, map.StartSize);
-                yield return made;
+
+                if (map.LayOut(made, map.LargestFloor, map.StartSize) is not null)
+                {
+                    yield return made;
+                }
             }
 
             // A floor shape can still miss its last parts here.
@@ -103,7 +107,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             FloorDraft draft = MakeDraft(chosen);
             map.GetWorkflow(floor).StretchSecretRooms(map, draft, floor, space);
 
-            if (map.LayOut(draft, floor, new Rectangle(Point.Empty, space)) is not null)
+            if (map.LayOut(draft, floor, space) is not null)
             {
                 yield return draft;
             }

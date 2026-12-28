@@ -5,9 +5,9 @@ namespace DungeonGenerator;
 /// <summary>
 /// Turns the extra space of rooms that are larger than their range into secret paddings, on one floor where rooms share
 /// walls. Secret rooms and other paddings give up space in the same way, because a large one would stand out.
-/// Planning step 12.
+/// Planning step 13, until there are virtual rooms.
 /// </summary>
-internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack.Placed placed, int floor)
+internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack stack, int floor)
 {
     /// <summary>The rules that give a padding its size. Without any, nothing is added.</summary>
     private readonly List<RoomRules> _secretRules = rules.Rooms.Where(rule => rule.IsSecret).ToList();
@@ -17,7 +17,7 @@ internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack.Pl
         // Filling a UShape matters more than the size of its rooms.
         bool onlySecret = floor == map.LargestFloor && map.Shape == FloorShape.UShape;
 
-        foreach (PlannedRoom room in placed.Layouts[floor].Rooms.Keys.Where(room => room.IsSecret || !onlySecret).ToList())
+        foreach (PlannedRoom room in stack.Layouts[floor].Rooms.Keys.Where(room => room.IsSecret || !onlySecret).ToList())
         {
             // A room that is too wide and too long needs more than one.
             while (TryCut(room))
@@ -29,7 +29,7 @@ internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack.Pl
     /// <summary>Cuts one strip off a room, if that brings it closer to its range and everything can still be reached.</summary>
     private bool TryCut(PlannedRoom room)
     {
-        FloorLayout layout = placed.Layouts[floor];
+        FloorLayout layout = stack.Layouts[floor];
         RoomPlace place = layout.Rooms[room];
         RoomRules rule = rules.GetRoom(room.Purpose);
 
@@ -43,13 +43,12 @@ internal sealed class ExtraPaddings(TypeRules rules, MapDraft map, FloorStack.Pl
             .OrderBy(cut => room.IsSecret && !RoomPiece.CanDivide(rule, cut.Room.Bounds.Size))
             .ThenBy(cut => GetExcess(cut.Room)).ThenBy(cut => RoomPiece.GetArea(cut.Strip.Size)))
         {
-            FloorStack.Placed next = placed.Copy();
-            next.Layouts[floor] = layout.Replace(room, rest, strip);
+            FloorLayout next = layout.Replace(room, rest, strip);
 
             // The doors are added later, so it is enough that there is a place for them.
-            if (!map.Stack.HasLinkIn(placed, floor, strip) && map.Stack.HasPlaceForLinks(next, floor))
+            if (!stack.GetLinks(floor).Exists(strip.IntersectsWith) && stack.CanHold(floor, next))
             {
-                placed.Layouts[floor] = next.Layouts[floor];
+                stack.Layouts[floor] = next;
                 return true;
             }
         }

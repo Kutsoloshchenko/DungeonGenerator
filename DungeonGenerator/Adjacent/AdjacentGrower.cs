@@ -4,8 +4,8 @@ namespace DungeonGenerator;
 
 /// <summary>Lets the rooms of one floor grow while the floor shrinks, until no spare space is left. Planning step 11.</summary>
 /// <param name="layOut">Lays the floor out at a size. Null if that does not work.</param>
-internal sealed class AdjacentGrower<T>(long seed, MapDraft map, FloorDraft draft, int floor, Func<Size, T?> layOut)
-    where T : class
+internal sealed class AdjacentGrower(
+    long seed, MapDraft map, FloorDraft draft, int floor, Func<Size, FloorLayout?> layOut)
 {
     private readonly SeededRandom _random = SeededRandom.ForRoom(seed, GenerationStage.Growth, floor);
 
@@ -14,11 +14,11 @@ internal sealed class AdjacentGrower<T>(long seed, MapDraft map, FloorDraft draf
     /// the start does, so a size in between that does not work is skipped.
     /// </summary>
     /// <returns>The last size that works, and what the floor looks like there. Null if there is none.</returns>
-    public (T Result, Size Size)? Grow(Size start)
+    public (FloorLayout Layout, Size Size)? Grow(Size start)
     {
         List<Size> smallest = draft.GetSizes();
         List<Size> bestSizes = smallest;
-        (T, Size)? best = TrySize(start);
+        (FloorLayout, Size)? best = TrySize(start);
         Size space = start;
 
         while (map.HalveSpare(draft, floor, space) is var next && next != space)
@@ -48,7 +48,7 @@ internal sealed class AdjacentGrower<T>(long seed, MapDraft map, FloorDraft draf
     }
 
     /// <summary>Lets rooms grow inside a size of the floor. If no try works, they go back to the sizes before.</summary>
-    private (T, Size)? GrowInto(Size size, bool isUntilFull)
+    private (FloorLayout, Size)? GrowInto(Size size, bool isUntilFull)
     {
         List<Size> before = draft.GetSizes();
 
@@ -67,5 +67,5 @@ internal sealed class AdjacentGrower<T>(long seed, MapDraft map, FloorDraft draf
         return null;
     }
 
-    private (T, Size)? TrySize(Size size) => layOut(size) is { } result ? (result, size) : null;
+    private (FloorLayout, Size)? TrySize(Size size) => layOut(size) is { } result ? (result, size) : null;
 }
