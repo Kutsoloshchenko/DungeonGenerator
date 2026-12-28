@@ -78,14 +78,14 @@ internal sealed class PlannedRoom
     // Not in the spec's table. Position, size and shape do not say which corner an LShape is missing.
     public HashSet<Point> Squares { get; set; } = [];
 
-    /// <summary>One per door. A door between two rooms is listed by both.</summary>
+    /// <summary>One per door. What is on the other side lists it too.</summary>
     public List<PlannedConnection> Connections { get; set; } = [];
 
     /// <summary>Wall squares that windows can go in. Empty means the room has no outside wall.</summary>
     public List<Point> OutsideWalls { get; set; } = [];
 }
 
-/// <summary>A door of any kind, seen from one room.</summary>
+/// <summary>A door of any kind, seen from one side.</summary>
 internal sealed class PlannedConnection
 {
     /// <summary>Door ID, such as "door" or "secret_door".</summary>
@@ -127,6 +127,10 @@ internal sealed class PlannedCorridor
     /// <summary>Whether a corridor runs from left to right. Not used by hallways.</summary>
     // Not in the spec's table. A short, wide corridor does not show which way it can be shortened.
     public bool IsHorizontal { get; set; }
+
+    /// <summary>One per door, listed like the ones of a room.</summary>
+    // Not in the spec's table, but the way into the map can be in a hallway, and then no room lists it.
+    public List<PlannedConnection> Connections { get; set; } = [];
 }
 
 /// <summary>One end of a staircase or ladder. The other end is on <see cref="LeadsToFloor"/>, on the same squares.</summary>

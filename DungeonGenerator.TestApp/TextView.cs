@@ -69,7 +69,8 @@ internal static class TextView
             }
         }
 
-        foreach (PlannedConnection connection in rooms.SelectMany(room => room.Connections))
+        foreach (PlannedConnection connection in rooms.SelectMany(room => room.Connections)
+            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Connections)))
         {
             connection.Squares.ForEach(square =>
                 squares[square.Y][square.X] = connection.Door switch
