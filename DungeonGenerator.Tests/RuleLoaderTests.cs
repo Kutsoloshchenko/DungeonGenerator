@@ -1,0 +1,117 @@
+namespace DungeonGenerator.Tests;
+
+public sealed class RuleLoaderTests : IDisposable
+{
+    private readonly RulesFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    [Fact]
+    public void Village_is_read_from_the_folder_next_to_the_DLL()
+    {
+        (string name, TypeRules rules) = RuleLoader.Load(1, "Village", RulesFolder.Shipped);
+
+        Assert.Equal("Village", name);
+        Assert.Equal([70, 25, 5], rules.NumberOfRooms.Select(group => group.Weight));
+        Assert.Equal([FloorLink.Stairs, FloorLink.Ladder], rules.FloorLinks);
+        Assert.Equal(9, rules.Rooms.Count);
+
+        Assert.True(rules.PreferHallways);
+        Assert.Equal(["door"], rules.Doors);
+        Assert.Equal(["open_doorway"], rules.HallwayDoors);
+        Assert.Equal(["door"], rules.GetRoom("Bedroom").Doors);
+        Assert.Equal(["door", "open_doorway"], rules.GetRoom("Kitchen").Doors);
+        Assert.Equal((1, 3), (rules.CorridorWidth.Min, rules.CorridorWidth.Max));
+        Assert.Equal((2, 1), (rules.GetRoom("LivingRoom").MinArmWidth, rules.GetRoom("Kitchen").MinArmWidth));
+        Assert.Equal((1, 2), (rules.HallwayWidth.Min, rules.HallwayWidth.Max));
+        Assert.Equal("Hall", Assert.Single(rules.Rooms, room => room.IsHall).Purpose);
+
+        RoomRules bedroom = rules.Rooms.Single(room => room.Purpose == "Bedroom");
+        Assert.Equal(4, bedroom.ScalesEvery);
+        Assert.Equal((0, null), (bedroom.OnFloors.Min, bedroom.OnFloors.Max));
+    }
+
+    [Fact]
+    public void Default_is_read_from_the_folder_next_to_the_DLL()
+    {
+        (string name, TypeRules rules) = RuleLoader.Load(1, "Default", RulesFolder.Shipped);
+
+        Assert.Equal("Default", name);
+        Assert.Equal("Room", Assert.Single(rules.Rooms).Purpose);
+    }
+
+    [Fact]
+    public void A_name_finds_its_file_for_every_seed_and_ignores_case()
+    {
+        AddTypes("Burrow", "Cave", "Mine");
+
+        for (long seed = 0; seed < 50; seed++)
+        {
+            Assert.Equal("Cave", RuleLoader.Load(seed, "cAVE", _folder.FullPath).Name);
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("None")]
+    [InlineData("Forest")]
+    public void Without_a_matching_file_one_is_rolled(string? type)
+    {
+        AddTypes("Burrow", "Cave", "Mine");
+
+        Dictionary<string, int> rolls = Enumerable.Range(0, 3000)
+            .Select(seed => RuleLoader.Load(seed, type, _folder.FullPath).Name)
+            .CountBy(name => name)
+            .ToDictionary();
+
+        Assert.Equal(["Burrow", "Cave", "Mine"], rolls.Keys.Order());
+        Assert.All(rolls.Values, count => Assert.InRange(count, 850, 1150));
+    }
+
+    [Fact]
+    public void The_same_seed_rolls_the_same_file()
+    {
+        AddTypes("Burrow", "Cave", "Mine");
+
+        for (long seed = 0; seed < 50; seed++)
+        {
+            Assert.Equal(
+                RuleLoader.Load(seed, null, _folder.FullPath).Name,
+                RuleLoader.Load(seed, null, _folder.FullPath).Name);
+        }
+    }
+
+    [Fact]
+    public void A_null_in_the_file_keeps_the_default()
+    {
+        _folder.Add("Burrow", """{ "Rooms": null, "Windows": null }""");
+
+        TypeRules rules = RuleLoader.Load(1, "Burrow", _folder.FullPath).Rules;
+
+        Assert.Empty(rules.Rooms);
+        Assert.Empty(rules.Windows);
+    }
+
+    [Fact]
+    public void A_folder_without_type_files_is_an_error()
+    {
+        Directory.CreateDirectory(Path.Combine(_folder.FullPath, "Types"));
+
+        Assert.Throws<FileNotFoundException>(() => RuleLoader.Load(1, "Village", _folder.FullPath));
+    }
+
+    [Fact]
+    public void A_missing_folder_is_an_error()
+    {
+        Assert.Throws<DirectoryNotFoundException>(() => RuleLoader.Load(1, "Village", _folder.FullPath));
+    }
+
+    private void AddTypes(params string[] types)
+    {
+        foreach (string type in types)
+        {
+            _folder.Add(type, RulesFolder.SmallType());
+        }
+    }
+}

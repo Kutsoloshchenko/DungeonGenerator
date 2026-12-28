@@ -1,0 +1,574 @@
+# Dungeon Generator: overview for the game team
+
+> **Work in progress.** The library plans maps, but it does not create image files yet. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
+
+A .NET 10 class library that turns a seed and a small JSON file into maps of houses, dungeons and single rooms. It has no Godot dependency, and its only package is Newtonsoft.Json.
+
+The short version:
+
+- **You send** a seed, and JSON settings that say what you want.
+- **You add** your own place types as JSON files, without rebuilding the library.
+- **You get back** plain, color-coded pictures. They say what each square is for, and your game decides what it looks like.
+
+## What you send
+
+**1. A seed:** a 64-bit integer (`long`). The library never makes up its own. The same seed, settings, type files and library version always give the same map.
+
+**2. Settings:** JSON, or a `GenerationSettings` object. Anything you leave out is rolled from the seed, within the limits of the type file. Anything you set wins over the type file.
+
+The smallest useful example, one village house:
+
+```json
+{ "Scope": "Map", "Type": "Village" }
+```
+
+A larger L-shaped house with a cellar and an upper floor:
+
+```json
+{
+  "Scope": "Map",
+  "Type": "Village",
+  "NumberOfRooms": 8,
+  "BottomFloor": -1,
+  "TopFloor": 1,
+  "FloorShape": "LShape"
+}
+```
+
+A map with rooms joined by corridors, at most 2 squares wide:
+
+```json
+{
+  "Scope": "Map",
+  "Type": "Village",
+  "ConnectionType": "Corridor",
+  "MaxCorridorWidth": 2
+}
+```
+
+A single room (planned, does not work yet):
+
+```json
+{
+  "Scope": "Room",
+  "Type": "Village",
+  "RoomPurpose": "LivingRoom",
+  "HorizontalSize": 7,
+  "VerticalSize": 9
+}
+```
+
+All settings, with their "not set" values:
+
+```json
+{
+  "Scope": "Map",
+  "Type": "Village",
+  "RoomPurpose": null,
+  "Shape": "None",
+  "HorizontalSize": null,
+  "VerticalSize": null,
+  "NumberOfRooms": null,
+  "NumberOfSecretRooms": null,
+  "NumberOfSecretPaddings": null,
+  "MapHorizontalSize": null,
+  "MapVerticalSize": null,
+  "ConnectionType": "None",
+  "MaxCorridorWidth": null,
+  "FloorShape": "None",
+  "BottomFloor": null,
+  "TopFloor": null,
+  "LargestFloorLevel": null,
+  "PixelSize": 70
+}
+```
+
+- One square is 5×5 ft, and all sizes are in squares with walls included. Corridor and hallway widths are the exception: they do not include walls.
+- `NumberOfRooms` is for all floors together. Floor 0 is the ground floor, and negative floors are underground.
+- If no type file has the name in `Type`, one of the existing types is rolled instead. There is no warning, so check the spelling.
+- `PixelSize` does not change the maps. It is only passed on to your game.
+
+The [spec](SPEC.md) explains every setting in section 3.
+
+## Add your own types
+
+A type describes one kind of place, such as a village house, a crypt or a tavern. We ship `Village.json` and `Default.json`, and **we expect you to add your own**. The code never checks for a type or room name, so a new type is only a new file:
+
+```
+Rules/
+  Types/
+    Default.json
+    Village.json
+    Tavern.json     <- yours
+```
+
+1. Put a file in `Rules/Types`. Its name, without `.json`, is what you use as `Type`.
+2. List the rooms it can have. You choose the purpose names.
+3. Run it. Files are read again on every run.
+
+A small type that works with today's version:
+
+```json
+{
+  "Generator": "Rooms",
+  "Scopes": ["Map", "Room"],
+  "NumberOfRooms": [{ "Weight": 1, "Min": 4, "Max": 7 }],
+  "HallwayWidth": { "Min": 1, "Max": 2 },
+  "PreferHallways": true,
+  "BottomFloor": { "Min": 0, "Max": 0 },
+  "TopFloor": { "Min": 0, "Max": 1 },
+  "LengthToWidth": { "Max": 2 },
+  "ConnectionTypes": ["Adjacent"],
+  "FloorLinks": ["stairs"],
+  "Doors": ["double_door", "door"],
+  "Windows": ["window"],
+  "Rooms": [
+    {
+      "Purpose": "Taproom",
+      "Count": { "Min": 1, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 0 },
+      "HasEntrance": true,
+      "PassThrough": true,
+      "ShortSide": { "Min": 8, "Max": 10 },
+      "LongSide": { "Min": 9, "Max": 14 },
+      "Shapes": ["Rectangle"],
+      "Required": [
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 2, "Max": 4 }, "Size": { "Min": 2, "Max": 4 } },
+        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 4, "Max": 8 } }
+      ],
+      "Optional": [
+        { "Id": "hearth", "Weight": 2 },
+        { "Id": "food_clutter", "Weight": 3 }
+      ],
+      "OptionalCount": { "Min": 1, "Max": 4 },
+      "Lights": { "AnyOf": ["wall_light", "ceiling_light"], "Min": 1, "Max": 4 }
+    },
+    {
+      "Purpose": "GuestRoom",
+      "Weight": 1,
+      "PassThrough": false,
+      "ShortSide": { "Min": 5, "Max": 6 },
+      "LongSide": { "Min": 5, "Max": 7 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "Required": [
+        { "AnyOf": ["single_sleeping_spot"], "Count": { "Min": 1, "Max": 2 } }
+      ],
+      "Optional": [{ "Id": "storage", "Weight": 1 }],
+      "OptionalCount": { "Min": 0, "Max": 2 },
+      "Lights": { "AnyOf": ["surface_light"], "Min": 1, "Max": 1 }
+    }
+  ]
+}
+```
+
+**What the main fields do**
+
+| Field | Meaning |
+|---|---|
+| `NumberOfRooms` | Groups of room counts. A group is picked by weight, then a number inside it |
+| `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
+| `Count` | How many of this room a map has. No `Max` means no limit |
+| `Weight` | How often this room is picked when there are places left over |
+| `OnFloors` | The floors it can be on |
+| `HasEntrance` | The way into the map can be here |
+| `PassThrough` | `false` makes the room a dead end, such as a bedroom. No route leads through it |
+| `ShortSide`, `LongSide` | The size range, walls included |
+| `Required`, `Optional` | Furniture and clutter that must or may be in the room |
+
+**Easy to miss**
+
+- Type files are not checked, and missing fields are not filled in. Always give `ShortSide` and `LongSide` a `Min` and a `Max`.
+- Give at least one room `HasEntrance`, with a `Count.Min` of 1 and floor 0 in its `OnFloors`. If no such room is on floor 0, another room gets the way in, with a warning.
+- Every room needs at least 4 free squares inside its walls, so 4×4 or 3×6 is the smallest. If a type allows less, the room is made larger, with a warning.
+- Give at least one room a `Weight` and no `Count.Max`. Otherwise larger maps run out of rooms to pick, which is an error.
+- Adding a file can change which type a seed rolls if `Type` is not set.
+
+All fields are in section 9 of the [spec](SPEC.md). The complete `Village.json` is [at the end](#full-example-villagejson).
+
+## What you get back
+
+Only the two settings files are returned so far. The pictures and the manifest are designed but not built yet.
+
+Everything is returned in memory, and your game decides whether to save it:
+
+| File | Content |
+|---|---|
+| `floor_0_full.ora` | A whole floor with everything in it |
+| `floor_0_architecture.ora` | The same floor with only walls, floors, doors, windows and stairs |
+| `floor_0_room_01.ora`, ... | One file for each room |
+| `manifest.json` | What pixels cannot show: room purposes, positions, what doors and stairs lead to |
+| `GenerationSettings.input.json` | Your settings, exactly as you passed them in |
+| `GenerationSettings.resolved.json` | Your settings with every rolled value filled in. With the same seed, they give the same map again |
+
+`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has four layers: `architecture`, `furniture`, `clutter` and `lighting`. One pixel is one square.
+
+### The pictures are ambiguous on purpose
+
+A pixel says what something is **for**, not what it **is**. There are no styles, materials, shading or directions. Your game fills those in, so the same map can become a cozy house or a ruin.
+
+| Color | ID | In a house | In a crypt |
+|---|---|---|---|
+| `#2ECC40` | `single_sleeping_spot` | bed | sleeping bag |
+| `#FFC107` | `storage` | wardrobe | old chest |
+| `#E040FB` | `centerpiece` | statue | altar |
+| `#FF69B4` | `single_sitting_spot` | chair | stone stool |
+| `#A8A8A8` | `solid_floor` | planks | stone tiles |
+| `#FF8C00` | `door` | wooden door | iron door |
+
+To prepare, your game needs:
+
+- **An asset for each ID,** for each kind of place you support. The full list of about 45 IDs and colors is in section 5 of the [spec](SPEC.md).
+- **A reader for the layers.** Colors are flat and unique, so match the exact RGB value.
+- **Tolerance for unknown layers.** `traps`, `enemies` and `loot` are planned for later.
+
+Artists can also draw maps by hand with the same colors, and your game can read them the same way.
+
+## How a map is made
+
+The library goes from the big decisions to the small ones:
+
+1. **Rooms:** decide how many there are, and list the rooms the map must have, secret rooms included.
+2. **Floors:** add the floors those rooms need, then maybe more. Fill up with optional rooms, and put each room on a floor its rules allow.
+3. **Layout:** place every room at its smallest size, with the stairs. The map starts at the size you set, or one worked out from the rooms.
+4. **Size:** let the rooms grow and the floors shrink until they match. So a map can come out smaller than the size you set, but never larger.
+5. **Connections:** add doors and the way in.
+6. **Filling:** place furniture, clutter and lights (not built yet).
+
+There are two kinds of layout. One map can use both, such as a house with caves under it:
+
+| | `Adjacent` | `Corridor` |
+|---|---|---|
+| Good for | places that were built, such as houses, cellars and crypts | caves and other wild places |
+| Rooms | share walls and fill the floor | stand apart, joined by corridors |
+| Dead ends | sit along the edge, so they never block the way | each has its own door to a corridor |
+| Room shapes | rectangles and L-shapes | also round rooms and caves |
+
+`Corridor` will be replaced by a new layout for wild places, with a new name. Please do not build on its details yet.
+
+If the rooms do not fit, stairs become ladders, L-shaped rooms become rectangles, and then rooms move to another floor. If that is not enough, you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. Leave the size out if you do not need a certain one.
+
+On `Adjacent` floors, a room can come out a little larger than its type allows, because neighbors share walls.
+
+### Example floor
+
+Proof of concept: real output of the current version, drawn as text by our test app. This is the ground floor of a village house with seed 9. The same seed may give a different map in later versions.
+
+```
+Floor 0, 16 x 12
+= Hallway, 2 wide
+A LivingRoom, 9 x 8, LShape
+B Kitchen, 6 x 5, Rectangle
+C DiningRoom, 6 x 5, Rectangle
+E Storage, 5 x 5, Rectangle
+% Secret padding, 5 x 4
+stairs_up to floor 1
+######..........
+#CCCC#..........
+#CCCC#..........
+#CCCC#..........
+####O###########
+#U=OAAAAAAADEEE#
+#U=#AAAAAAA#EEE#
+#==#AA##O###EEE#
+#==#AA#BBBB#####
+#==#AA#BBBB#%%%#
+#==#AA#BBBB#%%%#
+#####D##########
+```
+
+`#` wall, `D` door, `O` open doorway, `U` stairs up, `=` hallway, `%` secret padding. The other letters are the rooms listed above the map.
+
+The living room (A) is L-shaped around the kitchen, with the way in at the bottom. The stairs stand in a small hallway on the left. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
+
+## What works today
+
+| Part | State |
+|---|---|
+| Settings and type files | Works |
+| Choosing rooms, floors and sizes | Works |
+| `Adjacent` layout | Works, in-depth review comes next |
+| `Corridor` layout | Works for now, will be replaced |
+| Doors, stairs and the way in | Works |
+| Round rooms and caves | Works |
+| Secret rooms and decoys | Works |
+| Furniture, clutter and lights | Not started |
+| Image files and the manifest | Not started |
+| Single rooms | Not started |
+| More types, such as a crypt | Later |
+
+The library has two entry points, one for JSON and one for an object:
+
+```csharp
+RoomGenerator.Generate(long seed, string settingsJson, string rulesPath);
+RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath);
+```
+
+- **`rulesPath`** is the `Rules` folder with your type files, and you always have to pass it. If it does not exist, you get an error and nothing is generated.
+- **The result** is a `GenerationResult` with `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
+- **Your settings object** is never changed, so you can use it again for the next seed.
+- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. A single room gives a `NotSupportedException`, because it is not built yet.
+
+**You can start now with** your own type files, and assets for the IDs in the spec. Please wait with code that depends on the pictures or the manifest format.
+
+## Full example: Village.json
+
+A copy from the current version. The file in `DungeonGenerator/Rules/Types` is always the latest.
+
+<details>
+<summary>Show the whole file</summary>
+
+```json
+{
+  "Generator": "Rooms",
+  "Scopes": ["Map", "Room"],
+  "NumberOfRooms": [
+    { "Weight": 70, "Min": 3, "Max": 5 },
+    { "Weight": 25, "Min": 6, "Max": 9 },
+    { "Weight": 5, "Min": 10, "Max": 15 }
+  ],
+  "NumberOfSecretRooms": [
+    { "Weight": 70, "Min": 0, "Max": 0 },
+    { "Weight": 25, "Min": 1, "Max": 1 },
+    { "Weight": 5, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfSecretPaddings": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "CorridorWidth": { "Min": 1, "Max": 3 },
+  "HallwayWidth": { "Min": 1, "Max": 2 },
+  "PreferHallways": true,
+  "MinRoomsForHallway": 5,
+  "BottomFloor": { "Min": -1, "Max": 0 },
+  "TopFloor": { "Min": 0, "Max": 2 },
+  "LargestFloorLevel": 0,
+  "LengthToWidth": { "Max": 2 },
+  "RoomCoverage": { "Min": 40, "Max": 70 },
+  "FloorShapes": ["Rectangle", "LShape"],
+  "ConnectionTypes": ["Adjacent"],
+  "UndergroundConnectionTypes": ["Adjacent"],
+  "FloorLinks": ["stairs", "ladder"],
+  "Doors": ["door"],
+  "HallwayDoors": ["open_doorway"],
+  "Windows": ["window"],
+  "Rooms": [
+    {
+      "Purpose": "LivingRoom",
+      "Count": { "Min": 1, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 0 },
+      "HasEntrance": true,
+      "PassThrough": true,
+      "ShortSide": { "Min": 6, "Max": 8 },
+      "LongSide": { "Min": 6, "Max": 10 },
+      "Shapes": ["Rectangle", "LShape"],
+      "MinArmWidth": 2,
+      "Doors": ["open_doorway"],
+      "Required": [
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 } },
+        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 1, "Max": 4 } }
+      ],
+      "Optional": [
+        { "Id": "hearth", "Weight": 3 },
+        { "Id": "double_sitting_spot", "Weight": 2 },
+        { "Id": "storage", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "standing_surface", "Weight": 1 },
+        { "Id": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Id": "general_clutter", "Weight": 1 },
+        { "Id": "scientific_clutter", "Weight": 1 },
+        { "Id": "food_clutter", "Weight": 1 }
+      ],
+      "OptionalCount": { "Min": 2, "Max": 5 },
+      "Lights": { "AnyOf": ["surface_light", "wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+    },
+    {
+      "Purpose": "Kitchen",
+      "Count": { "Min": 1, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 0 },
+      "PassThrough": true,
+      "ShortSide": { "Min": 5, "Max": 7 },
+      "LongSide": { "Min": 5, "Max": 8 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door", "open_doorway"],
+      "Required": [
+        { "AnyOf": ["work_spot"], "Count": { "Min": 1, "Max": 1 } },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 3 } }
+      ],
+      "Optional": [
+        { "Id": "single_sitting_spot", "Weight": 3 },
+        { "Id": "storage", "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
+        { "Id": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "food_clutter", "Weight": 3 },
+        { "Id": "general_clutter", "Weight": 1 }
+      ],
+      "OptionalCount": { "Min": 2, "Max": 5 },
+      "Lights": { "AnyOf": ["surface_light", "wall_light"], "Min": 1, "Max": 2 }
+    },
+    {
+      "Purpose": "Bedroom",
+      "Count": { "Min": 1, "Max": 4 },
+      "ScalesEvery": 4,
+      "OnFloors": { "Min": 0 },
+      "PassThrough": false,
+      "ShortSide": { "Min": 5, "Max": 7 },
+      "LongSide": { "Min": 5, "Max": 8 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "Required": [
+        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 } }
+      ],
+      "Optional": [
+        { "Id": "standing_surface", "Weight": 3 },
+        { "Id": "storage", "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "Id": "scientific_clutter", "Weight": 1 }
+      ],
+      "OptionalCount": { "Min": 1, "Max": 3 },
+      "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
+    },
+    {
+      "Purpose": "DiningRoom",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 0 },
+      "Weight": 3,
+      "PassThrough": true,
+      "ShortSide": { "Min": 5, "Max": 7 },
+      "LongSide": { "Min": 6, "Max": 9 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door", "open_doorway"],
+      "Required": [
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 } },
+        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 6 } }
+      ],
+      "Optional": [
+        { "Id": "hearth", "Weight": 2 },
+        { "Id": "storage", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "Id": "food_clutter", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "general_clutter", "Weight": 1 }
+      ],
+      "OptionalCount": { "Min": 1, "Max": 4 },
+      "Lights": { "AnyOf": ["surface_light", "wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+    },
+    {
+      "Purpose": "Cellar",
+      "Count": { "Min": 0, "Max": 4 },
+      "OnFloors": { "Max": -1 },
+      "Weight": 2,
+      "PassThrough": false,
+      "ShortSide": { "Min": 4, "Max": 7 },
+      "LongSide": { "Min": 4, "Max": 8 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "Required": [
+        { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 2 }, "Size": { "Min": 1, "Max": 3 } }
+      ],
+      "Optional": [
+        { "Id": "storage", "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
+        { "Id": "standing_surface", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "food_clutter", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "general_clutter", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "OptionalCount": { "Min": 2, "Max": 6 },
+      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 1 }
+    },
+    {
+      "Purpose": "Attic",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 1 },
+      "TopFloorOnly": true,
+      "Weight": 2,
+      "PassThrough": false,
+      "ShortSide": { "Min": 5, "Max": 8 },
+      "LongSide": { "Min": 5, "Max": 10 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "Required": [],
+      "Optional": [
+        { "Id": "storage", "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
+        { "Id": "single_sleeping_spot", "Weight": 1 },
+        { "Id": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Id": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "general_clutter", "Weight": 3, "Size": { "Min": 1, "Max": 3 } }
+      ],
+      "OptionalCount": { "Min": 2, "Max": 6 },
+      "Lights": { "AnyOf": ["standing_light", "ceiling_light"], "Min": 0, "Max": 1 }
+    },
+    {
+      "Purpose": "Storage",
+      "Count": { "Min": 0 },
+      "OnFloors": { "Min": 0 },
+      "Weight": 2,
+      "PassThrough": false,
+      "ShortSide": { "Min": 4, "Max": 6 },
+      "LongSide": { "Min": 4, "Max": 7 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "Required": [
+        { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 2 }, "Size": { "Min": 1, "Max": 3 } }
+      ],
+      "Optional": [
+        { "Id": "storage", "Weight": 6, "Size": { "Min": 1, "Max": 3 } },
+        { "Id": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "general_clutter", "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "OptionalCount": { "Min": 2, "Max": 6 },
+      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 1 }
+    },
+    {
+      "Purpose": "Hall",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0 },
+      "Weight": 1,
+      "IsHall": true,
+      "PassThrough": true,
+      "ShortSide": { "Min": 6, "Max": 8 },
+      "LongSide": { "Min": 6, "Max": 10 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["open_doorway"],
+      "Required": [],
+      "Optional": [
+        { "Id": "double_sitting_spot", "Weight": 2 },
+        { "Id": "storage", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "standing_surface", "Weight": 1 },
+        { "Id": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } }
+      ],
+      "OptionalCount": { "Min": 1, "Max": 4 },
+      "Lights": { "AnyOf": ["wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+    },
+    {
+      "Purpose": "SecretRoom",
+      "Count": { "Min": 0 },
+      "OnFloors": {},
+      "IsSecret": true,
+      "PassThrough": false,
+      "ShortSide": { "Min": 4, "Max": 5 },
+      "LongSide": { "Min": 4, "Max": 5 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["secret_door"],
+      "Required": [
+        { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 1 } }
+      ],
+      "Optional": [
+        { "Id": "standing_surface", "Weight": 1 },
+        { "Id": "general_clutter", "Weight": 2 },
+        { "Id": "scientific_clutter", "Weight": 1 },
+        { "Id": "weapon_clutter", "Weight": 1 },
+        { "Id": "evil_clutter", "Weight": 1 }
+      ],
+      "OptionalCount": { "Min": 0, "Max": 2 },
+      "Lights": { "AnyOf": ["wall_light", "surface_light"], "Min": 0, "Max": 1 }
+    }
+  ]
+}
+
+```
+
+</details>

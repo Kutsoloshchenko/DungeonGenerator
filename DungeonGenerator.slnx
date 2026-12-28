@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="DungeonGenerator.TestApp/DungeonGenerator.TestApp.csproj" />
+  <Project Path="DungeonGenerator.Tests/DungeonGenerator.Tests.csproj" />
+  <Project Path="DungeonGenerator/DungeonGenerator.csproj" />
+</Solution>

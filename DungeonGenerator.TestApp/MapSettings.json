@@ -1,0 +1,16 @@
+{
+  "Scope": "Map",
+  "Type": "Village",
+  "NumberOfRooms": null,
+  "NumberOfSecretRooms": null,
+  "NumberOfSecretPaddings": null,
+  "MapHorizontalSize": null,
+  "MapVerticalSize": null,
+  "ConnectionType": "None",
+  "MaxCorridorWidth": null,
+  "FloorShape": "None",
+  "BottomFloor": null,
+  "TopFloor": null,
+  "LargestFloorLevel": null,
+  "PixelSize": 70
+}

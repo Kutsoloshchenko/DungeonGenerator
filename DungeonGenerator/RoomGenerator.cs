@@ -1,0 +1,68 @@
+using System.Text;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
+
+namespace DungeonGenerator;
+
+/// <summary>Public entry points of the library.</summary>
+public static class RoomGenerator
+{
+    // A null in the JSON means "not set", so it must keep the property's default value.
+    internal static readonly JsonSerializerSettings SerializerSettings = new()
+    {
+        NullValueHandling = NullValueHandling.Ignore,
+        Converters = { new StringEnumConverter() }
+    };
+
+    /// <summary>Reads the settings from JSON and generates from them.</summary>
+    /// <param name="seed">Drives all randomness. The library never creates its own seed.</param>
+    /// <param name="settingsJson">A <see cref="GenerationSettings"/> object as JSON.</param>
+    /// <param name="rulesPath">The rules folder. If it does not exist, nothing is generated.</param>
+    public static GenerationResult Generate(long seed, string settingsJson, string rulesPath)
+    {
+        ArgumentNullException.ThrowIfNull(settingsJson);
+
+        GenerationSettings settings =
+            JsonConvert.DeserializeObject<GenerationSettings>(settingsJson, SerializerSettings)
+            ?? throw new ArgumentException("The settings JSON is empty.", nameof(settingsJson));
+
+        return Generate(seed, settings, settingsJson, rulesPath);
+    }
+
+    /// <summary>Generates from a settings object.</summary>
+    /// <param name="seed">Drives all randomness. The library never creates its own seed.</param>
+    /// <param name="settings">What to generate. It is not changed.</param>
+    /// <param name="rulesPath">The rules folder. If it does not exist, nothing is generated.</param>
+    public static GenerationResult Generate(long seed, GenerationSettings settings, string rulesPath)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        return Generate(seed, settings, ToJson(settings), rulesPath);
+    }
+
+    /// <param name="input">The settings as the caller passed them in, which is returned as a file.</param>
+    private static GenerationResult Generate(long seed, GenerationSettings settings, string input, string rulesPath)
+    {
+        GenerationSettings resolved = settings.Copy();
+        TypeRules rules = SettingsResolver.Resolve(seed, resolved, rulesPath);
+
+        if (resolved.Scope != GenerationScope.Map)
+        {
+            throw new NotSupportedException($"The scope {resolved.Scope} is not built yet. Only {GenerationScope.Map} works.");
+        }
+
+        SmallestFirstPlanner planner = new(seed, resolved, rules);
+        planner.Plan();
+
+        return new GenerationResult(
+            new Dictionary<string, byte[]>
+            {
+                ["GenerationSettings.input.json"] = Encoding.UTF8.GetBytes(input),
+                ["GenerationSettings.resolved.json"] = Encoding.UTF8.GetBytes(ToJson(resolved))
+            },
+            planner.Warnings);
+    }
+
+    private static string ToJson(GenerationSettings settings) =>
+        JsonConvert.SerializeObject(settings, Formatting.Indented, SerializerSettings);
+}

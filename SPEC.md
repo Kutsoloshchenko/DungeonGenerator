@@ -1,0 +1,861 @@
+# Room Generator: Phase 0 Spec
+
+A .NET 10 class library that turns a seed and JSON settings into OpenRaster (`.ora`) maps of rooms, dungeons and houses for a DnD-style game. A console app is used for testing.
+
+Items marked **(proposed)** have not been discussed yet and are open to change.
+
+## 1. Core rules
+
+- One pixel is one 5×5 ft grid square.
+- All dimensions include walls. A 7×9 room is a 7×9 image with 5×7 squares inside the walls.
+- Walls, doors and windows are each one full pixel thick.
+- One item has one flat color. There is no shading, blending or facing information.
+- The image must be readable on its own, because artists may draw the same files by hand. The manifest (section 7) is an optional extra.
+- The same seed, settings, rule files and library version always give identical pixels.
+- The code never checks for a type or room name such as `Village` or `Bedroom`. Anything that differs between types is a setting in the type file.
+- The library has no Godot dependency. Its only package is Newtonsoft.Json.
+
+## 2. Entry points
+
+| Entry point | Takes | Does |
+|---|---|---|
+| 1 | Seed, JSON string | Deserializes the JSON into `GenerationSettings` and calls entry point 2 |
+| 2 | Seed, `GenerationSettings` object | Generates and returns the result |
+
+Both also need the path to the rules folder (section 9). If the folder is not there, that is an error and nothing is generated. The library never looks for the folder itself.
+
+The library works on a copy of the settings. It never changes the caller's object, so the same object can be used for the next seed.
+
+The seed is a 64-bit integer (`long`). The library never creates one; the caller supplies it. The console app generates a random one for testing.
+
+The result is held in memory. The console app writes it to disk. It contains:
+
+- the `.ora` files, each with a name and its bytes
+- the manifest
+- the settings as they were passed in
+- the resolved settings, with every rolled value filled in
+- warnings, such as optional objects that did not fit
+
+## 3. GenerationSettings
+
+The main JSON, which says what to generate. How each type looks and what it contains is defined in the type files (section 9).
+
+If a value is present, it is used. If it is not set, it takes the fixed default below, or is rolled from the seed if there is no fixed default.
+
+"Not set" means:
+
+- **Enums:** missing, `null` or `None`. Every enum has a `None` value.
+- **`Type` and `RoomPurpose`:** missing, `null`, empty or `"None"`. These are strings, because their values come from the type files.
+- **Numbers:** missing, `null` or negative.
+- **`BottomFloor`, `TopFloor` and `LargestFloorLevel`:** missing or `null` only, because a negative floor number is a real value.
+
+| Field | Values | If not set | Used by |
+|---|---|---|---|
+| `Scope` | Map, Room | Room if `RoomPurpose` is set, otherwise Map | all |
+| `Type` | name of a type file, such as `"Village"` | rolled from all type files; the same happens if no file has that name | all |
+| `RoomPurpose` | a purpose defined in the type file | rolled | Room |
+| `Shape` | Rectangle, LShape, Round, Cave | rolled | Room |
+| `HorizontalSize` | 3 or more | rolled by purpose | Room |
+| `VerticalSize` | 3 or more | rolled by purpose | Room |
+| `NumberOfRooms` | 1 or more, for all floors together | rolled by type | Map |
+| `NumberOfSecretRooms` | 0 or more, on top of `NumberOfRooms` | rolled by type | Map |
+| `NumberOfSecretPaddings` | 0 or more. The map can get extra ones (section 10) | rolled by type | Map |
+| `MapHorizontalSize` | the most the map may be wide; it can come out smaller | worked out from the rooms (section 10) | Map |
+| `MapVerticalSize` | the most the map may be high; it can come out smaller | worked out the same way | Map |
+| `ConnectionType` | Corridor, Adjacent | rolled from the types the type file lists | Map |
+| `MaxCorridorWidth` | 1 or more; takes the place of the `Max` of `CorridorWidth`, and lowers its `Min` if needed | taken from the type file | Map, on floors with Corridor |
+| `FloorShape` | Rectangle, LShape, TShape, UShape | rolled | Map, on floors with Adjacent |
+| `BottomFloor` | 0 or negative | rolled by type | Map |
+| `TopFloor` | 0 or positive | rolled by type | Map |
+| `LargestFloorLevel` | any floor number | taken from the type file | Map |
+| `PixelSize` | 1 or more | 70 | passed to the manifest only |
+
+Fields that the scope does not use are ignored.
+
+`Scope` is looked at first. There is no separate scope for houses and dungeons, because `ConnectionType` decides how a map is built.
+
+**Floors:** floor 0 is the ground floor, negative floors are underground, and the total is `|BottomFloor| + TopFloor + 1`.
+
+| BottomFloor | TopFloor | Floors | Total |
+|---|---|---|---|
+| 0 | 0 | 0 | 1 |
+| 0 | 2 | 0, 1, 2 | 3 |
+| -2 | 0 | -2, -1, 0 | 3 |
+| -1 | 1 | -1, 0, 1 | 3 |
+
+Values set here always win over the type file. For example, Village only rolls `Adjacent`, but it uses `Corridor` if the settings ask for it. Example:
+
+```json
+{
+  "Scope": "Room",
+  "Type": "Village",
+  "RoomPurpose": "LivingRoom",
+  "HorizontalSize": 7,
+  "VerticalSize": 9
+}
+```
+
+**Errors and warnings**
+
+Settings that can be checked right away give an `ArgumentException`. If a map cannot be planned, the error is a `MapPlanningException`. It names the step that failed, and holds the original error.
+
+- Error: a rules folder that does not exist.
+- Error: a type that does not support the scope.
+- Error: a size of zero, or one too small for the required furniture or the requested shape.
+- Error: a map size that can never fit the rooms (section 10, "Checking the settings").
+- Error: a floor range set by the caller that leaves out a floor a required room needs. The error names the room and the floor. This includes secret rooms, if the caller set their number.
+- Error: fewer rooms than floors.
+- Error: rooms that do not fit on any floor, even at their smallest.
+- Error: a `NumberOfRooms` lower than the rooms the type file requires.
+- Error: a positive `BottomFloor` or a negative `TopFloor`.
+- Error: a `LargestFloorLevel` outside the `BottomFloor` and `TopFloor` set by the caller.
+- Warning: a secret padding that did not fit is left out.
+- Warning: a rolled secret room is left out, because the caller set floors where it cannot go.
+- Warning: a room in the type file can be smaller than the smallest room (section 10, "Smallest room"). The warning names the room and the size used instead.
+- Warning: no room on floor 0 has `HasEntrance`, so another room got the way in.
+- Warning: an optional object that did not fit is skipped.
+- Warning: a `RoomPurpose` that the type does not define is rolled instead.
+- If the size is given but the purpose is not, only purposes that fit that size are rolled.
+
+## 4. Layers
+
+Bottom to top. All four exist in every file, even when empty.
+
+| Layer | Contains |
+|---|---|
+| `architecture` | Floors, walls, doors, windows, stairs and terrain. Each square is exactly one of these |
+| `furniture` | Everything placed in a room, including decorations |
+| `clutter` | Small items on a surface or on the floor |
+| `lighting` | Light sources |
+
+`traps`, `enemies` and `loot` are reserved names for later. Readers should ignore layers they do not know.
+
+A pixel that is transparent on every layer is empty space outside the map.
+
+There is no floor pixel under a door or staircase, because the architecture layer holds one thing per square.
+
+## 5. Items and colors
+
+A pixel says what a thing is for, not what it is. The consumer picks an asset that suits the type of place, so a sleeping spot can be a bed in a house, straw in a barn or a sleeping bag in a crypt. Materials such as wood and stone are also left to the consumer.
+
+Colors are unique across all layers. Readers must match exact RGB values. The examples are suggestions, not rules.
+
+| Layer | ID | Color | Examples |
+|---|---|---|---|
+| architecture | wall | `#3C3C3C` | |
+| architecture | solid_floor | `#A8A8A8` | planks, stone tiles |
+| architecture | difficult_floor | `#8B6B4A` | mud, broken tiles; slows movement |
+| architecture | window | `#5AC8FA` | |
+| architecture | broken_window | `#2F7FA8` | |
+| architecture | battlement | `#A39BD0` | opening in a wall for shooting through |
+| architecture | door | `#FF8C00` | |
+| architecture | double_door | `#C65D00` | |
+| architecture | gate | `#7A3300` | |
+| architecture | open_doorway | `#FFCBA4` | archway, missing door |
+| architecture | secret_door | `#FF0090` | looks like a wall until found |
+| architecture | bridge | `#D2A45A` | floor over water or a chasm |
+| architecture | stairs_up | `#0050FF` | |
+| architecture | stairs_down | `#001E8C` | |
+| architecture | ladder_up | `#00C8B4` | |
+| architecture | ladder_down | `#006E64` | |
+| architecture | secret_ladder_up | `#00FF6A` | looks like a ceiling until found |
+| architecture | secret_ladder_down | `#5C4A00` | trapdoor; looks like a floor until found |
+| architecture | pillar | `#64748B` | |
+| architecture | water | `#3A86FF` | |
+| architecture | chasm | `#120A1F` | |
+| furniture | single_sleeping_spot | `#2ECC40` | bed, straw, sleeping bag |
+| furniture | double_sleeping_spot | `#1E9E30` | double bed |
+| furniture | giant_sleeping_spot | `#0F6B1E` | king's bed |
+| furniture | single_sitting_spot | `#FF69B4` | chair, stool, log |
+| furniture | double_sitting_spot | `#C2337F` | bench, couch, pew |
+| furniture | standing_surface | `#B5482A` | nightstand, table, shop counter |
+| furniture | storage | `#FFC107` | chest, wardrobe, barrels |
+| furniture | work_spot | `#78303C` | stove, anvil, loom |
+| furniture | hearth | `#FF3B1F` | fireplace |
+| furniture | centerpiece | `#E040FB` | altar, throne, statue |
+| furniture | burial_spot | `#6A1B9A` | coffin, sarcophagus |
+| furniture | passable_decoration | `#00FFFF` | rug, buckets |
+| furniture | blocking_decoration | `#008B8B` | spinning wheel, broken column |
+| furniture | wall_decoration | `#7FFFD4` | painting, banner, animal hide |
+| clutter | general_clutter | `#B8C480` | plates, tools, vases |
+| clutter | weapon_clutter | `#8FA3B8` | knives, swords |
+| clutter | scientific_clutter | `#1976D2` | scrolls, books |
+| clutter | food_clutter | `#F4A6A0` | bread, leftovers |
+| clutter | evil_clutter | `#8E0038` | bones, pentagrams |
+| clutter | rubble_clutter | `#6B7B3A` | broken glass, stones |
+| lighting | standing_light | `#FFFF00` | floor lamp, campfire, brazier |
+| lighting | surface_light | `#FFF59D` | table lamp, candle |
+| lighting | wall_light | `#C6FF00` | torch |
+| lighting | ceiling_light | `#FFFFFF` | chandelier |
+
+A passable decoration is usually a larger object that was put there on purpose. Clutter is smaller, loose or messy.
+
+The type name is in the manifest. For hand-made images without a manifest, the consumer has to know the type some other way.
+
+The cheat sheet will be generated from `Objects.json` (section 9), which the library also uses, so the two cannot drift apart.
+
+## 6. File format
+
+Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`, `mergedimage.png` and `Thumbnails/thumbnail.png`.
+
+- Layers are 8-bit RGBA. Alpha is always 0 or 255.
+- We write every layer at full canvas size with offset 0,0. Art programs may crop layers when saving, so readers should respect the `x` and `y` offsets in `stack.xml`.
+- Readers should use the separate layers, not `mergedimage.png`, where upper layers hide lower ones.
+
+### Files per scope
+
+| Scope | Files |
+|---|---|
+| Room | `room.ora` |
+| Map | For every floor: `floor_0_full.ora`, `floor_0_architecture.ora`, and `floor_0_room_01.ora`, `floor_0_room_02.ora`, ... |
+
+The number after `floor_` is the floor number, so the first underground floor is `floor_-1_full.ora`. The names are the same when there is only one floor.
+
+Every run also returns `manifest.json` and two settings files: `GenerationSettings.input.json`, exactly as passed in by the caller, and `GenerationSettings.resolved.json`, with every field filled in.
+
+- **Full map:** all layers filled in.
+- **Architecture map:** the same map with only the `architecture` layer filled in. The other layers exist but are empty.
+
+Both are always generated, and the consumer decides which to use.
+
+Each room file is an exact cut-out of its floor's full map. Pixels belonging to a neighboring room are left transparent. Corridors, hallways and secret padding appear only on the two floor maps. Secret rooms get their own file like any other room.
+
+## 7. Manifest
+
+Holds only what pixels cannot show:
+
+- library version, seed and `PixelSize`
+- the type name that was used, and a checksum of its type file and of `Objects.json`
+- each floor: number and the names of its two map files
+- each room: ID, file name, purpose, whether it is secret, floor number, and its position and size on the full map
+- each secret padding: floor number, position and size
+- each door, double door, gate, open doorway or secret door: floor number, position, and the rooms, corridor, hallway or outside it connects
+- each staircase or ladder: floor number, position and the floor it leads to
+
+## 8. Shapes and placement
+
+### Shapes
+
+- **Fixed:** the item always has the listed size and may be rotated by 90°.
+- **Continuous:** all pixels of one color that touch side by side are one object, in any shape. One pixel of `standing_surface` is a nightstand, two are always a table, and an L-shape can be a shop counter. Diagonal contact does not count. The type file sets how many pixels an object may have.
+
+### Architecture
+
+| ID | Shape | Can be walked on |
+|---|---|---|
+| solid_floor, difficult_floor | any area | yes |
+| wall, water, chasm | any area | no |
+| bridge | any area; does not have to touch walls or other floors | yes |
+| window, broken_window, battlement | 1×1, in a wall | no |
+| door, open_doorway, secret_door | 1×1, in a wall | yes |
+| double_door | 1×2, in line with the wall | yes |
+| gate | 1×4, in line with the wall | yes |
+| stairs_up, stairs_down | 1×2 | yes |
+| ladder_up, ladder_down, secret_ladder_up, secret_ladder_down | 1×1 | yes |
+| pillar | 1×1 | no |
+
+### Furniture
+
+| ID | Shape | Position | Prefers to be near | Blocks movement |
+|---|---|---|---|---|
+| single_sleeping_spot | 1×2 | wall | | yes |
+| double_sleeping_spot | 2×2 | wall | | yes |
+| giant_sleeping_spot | 3×3 | wall | | yes |
+| single_sitting_spot | 1×1 | anywhere | standing_surface, hearth | yes |
+| double_sitting_spot | 1×2 | anywhere | standing_surface, hearth, centerpiece | yes |
+| standing_surface | continuous | anywhere | sleeping or sitting spots | yes |
+| storage | continuous | wall | storage | yes |
+| work_spot | 1×1 | wall | standing_surface | yes |
+| hearth | 1×1 | wall | | yes |
+| centerpiece | continuous | anywhere | | yes |
+| burial_spot | 1×2 | anywhere | | yes |
+| passable_decoration | continuous | anywhere | | no |
+| blocking_decoration | continuous | anywhere | | yes |
+| wall_decoration | continuous | along a wall, never in a corner | | no |
+
+### Clutter
+
+All clutter is continuous and never blocks movement. On a `standing_surface` it is on top of it; anywhere else it is on the floor. The generator places each piece either fully on one standing surface or fully on empty floor.
+
+### Lights
+
+| ID | Shape | Placed on | Blocks movement |
+|---|---|---|---|
+| standing_light | 1×1 | empty floor | yes |
+| surface_light | 1×1 | standing_surface | no |
+| wall_light | 1×1 | empty floor pixel next to a wall, never in a corner | no |
+| ceiling_light | 1×1 | above anything inside the room | no |
+
+Wall lights and wall decorations are drawn on the floor pixel beside their wall, so it is clear which room they belong to.
+
+### Rules
+
+1. Every floor pixel directly in front of a door, double door, gate or open doorway stays empty. In front of a secret door, passable decorations, wall decorations and clutter are allowed, so they can hide it.
+2. Every door, staircase and ladder, secret ones included, can be reached from every other one on the same floor without crossing anything that blocks movement. Movement is in four directions.
+3. Every piece of furniture has at least one reachable pixel beside it.
+4. Two separate objects of the same ID never touch side by side, except fixed 1×1 items such as single sitting spots. This keeps the image readable without shading.
+5. Clutter and a surface light never share a pixel.
+6. Furniture, clutter and lights are only placed on `solid_floor` or `difficult_floor`.
+7. The number of lights depends on the room's purpose (section 9) and can be zero where the minimum is 0. A hearth counts as a light. If a light is required and the chosen kind does not fit, another kind the room allows is used.
+8. Doors and windows are never in corners, and doors of any kind are never directly next to each other.
+9. A single room has at least one door. Windows appear only in types that allow them, and never underground.
+10. A door on a full map that borders empty space or the edge of the image leads outside. There is no separate entrance color.
+11. A closed area of floor with no door, stairs or ladder of any kind is secret padding.
+
+The tables in this section are stored in `Objects.json`. The numbered rules are part of the library.
+
+## 9. TypeRules
+
+Each type is one JSON file, loaded into a `TypeRules` class. Adding a type, such as a fortress, means adding `Fortress.json`. The library does not need rebuilding.
+
+### Files
+
+```
+Rules/
+  Objects.json
+  Types/
+    Default.json
+    Village.json
+    Crypt.json
+```
+
+- **`Types/*.json`:** one file per type. The file name without `.json` is the type name used in `GenerationSettings`.
+- **`Objects.json`:** shared by all types. It holds the color and layer of every ID in section 5, and its shape and placement from section 8. Keeping it in one place gives each color a single meaning in every type.
+
+New furniture, clutter and lights can be added without a rebuild: add the item to `Objects.json`, then use its ID in the type file. The consumer has to learn the new color. Before adding one, check whether an existing ID already covers its purpose. New architecture needs a rebuild.
+
+### Which file is loaded
+
+| `Type` in GenerationSettings | Result |
+|---|---|
+| Matches a file in `Rules/Types` | That file |
+| Not set, or matches no file | One file is rolled from all files in the folder, `Default.json` included |
+| No files in the folder | Exception |
+
+- Names ignore upper and lower case.
+- Rolling a file gives no warning. The manifest and the resolved settings say which type was used.
+- Files are read again on every run, so edits apply without a restart.
+- A file is used as it is. Missing fields are not filled in or checked, and keep the default value of their property. JSON that cannot be read gives the error from Newtonsoft.Json.
+- The roll does not look at `Scopes`. If the rolled type does not support the scope, that is an error (section 3).
+- A missing `Objects.json` is an exception. The library has no built-in copies of any rule file.
+### What needs a rebuild
+
+Type files change content, sizes and counts. A new way of building the map does not fit in a file. `Generator` names the algorithm to use: `Rooms` for everything in this spec, and later `Terrain` for Forest.
+
+### Fields
+
+| Field | Meaning |
+|---|---|
+| `Generator` | `Rooms` |
+| `Scopes` | Scopes this type supports |
+| `NumberOfRooms` | Groups of room counts, each with a `Weight`, `Min` and `Max`. A group is picked by weight, then a count inside it |
+| `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. Empty means none |
+| `CorridorWidth` | Range for how wide corridors are, walls not included. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
+| `HallwayWidth` | Range for how wide hallways are, walls not included. Empty means no hallways |
+| `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
+| `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall; left out means room count alone never adds one. Dead ends can still require one (section 10) |
+| `BottomFloor`, `TopFloor` | Ranges for the floor numbers |
+| `LargestFloorLevel` | The number of the largest floor (section 10). 0 if left out |
+| `LengthToWidth` | How many times longer than wide a rolled map is, whichever side is longer. A missing end means no limit |
+| `RoomCoverage` | How much of the largest floor its rooms cover, in percent, if it uses `Corridor`. The floor stops shrinking once it is reached. Low means far apart; empty means as close together as the rooms and corridors allow. A `Min` of 0 is the same as leaving it out. To get sparse maps, set a `Min` above 0: with only a `Max`, that coverage is used |
+| `FloorShapes`, `ConnectionTypes` | Values that can be rolled. One value means it is always used; empty means any |
+| `UndergroundConnectionTypes` | The same for floors below 0; empty means they match the other floors |
+| `FloorLinks` | `stairs`, `ladder` or both. A ladder is also used where stairs do not fit, even if it is not listed |
+| `Doors` | Door IDs that can be used: `door`, `double_door`, `gate`, `open_doorway`. Used for rooms without their own list, and for the way into the map (section 10) |
+| `HallwayDoors` | The same for doors of hallways. If left out or empty, `Doors` is used |
+| `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
+| `Rooms` | List of room purposes, below |
+
+Each entry in `Rooms`:
+
+| Field | Meaning |
+|---|---|
+| `Purpose` | Name, used by `RoomPurpose` |
+| `Count` | How many per map; no `Max` means no limit |
+| `ScalesEvery` | Makes this a scaling room: one for every this many rooms (section 10) |
+| `MaxPerFloor` | Limit per floor, optional |
+| `OnFloors` | Floor numbers it can appear on; a missing `Min` or `Max` means no limit |
+| `TopFloorOnly` | Whether it can only be on the top floor |
+| `Weight` | How often it is chosen for rooms left over after the minimum counts and scaling rooms. Not used by scaling rooms |
+| `IsHall` | Whether this is a hall: a large room with no special use. It counts as a room and is picked like any other, and an optional room can be turned into one when a floor needs a way through |
+| `IsSecret` | Whether this is a secret room. It is never picked as a normal room, and its size range is also used for padding. Its `Doors` should be `secret_door` |
+| `PassThrough` | Whether a route to another room can lead through it; `false` makes it a dead end |
+| `HasEntrance` | Whether the map entrance is placed here |
+| `ShortSide`, `LongSide` | Size ranges, walls included |
+| `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
+| `MinArmWidth` | How wide each arm of an LShape room is at least, walls not included. 1 if left out |
+| `Doors` | Door IDs this room allows, for a secret room `secret_door`. If left out or empty, the `Doors` of the type is used |
+| `Required` | Items that must appear; each entry lists one or more alternatives, a `Count`, and a `Size` for continuous items |
+| `Optional` | Items that may appear, each with a `Weight`, and a `Size` for continuous items |
+| `OptionalCount` | How many optional objects to try to place; this sets how full the room is |
+| `Lights` | Allowed lights and how many |
+
+`Size` is the number of pixels in one continuous object, and is 1 if left out. `Required` and `Optional` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`.
+
+`water`, `chasm` and `bridge` can be drawn by artists, but the generator does not place them yet.
+
+Every range has a `Min` and a `Max`. Unknown fields are ignored. An item ID that is not in `Objects.json` is an error.
+
+### Example
+
+A shortened `Village.json` with one room:
+
+```json
+{
+  "Generator": "Rooms",
+  "Scopes": ["Map", "Room"],
+  "NumberOfRooms": [
+    { "Weight": 70, "Min": 3, "Max": 5 },
+    { "Weight": 25, "Min": 6, "Max": 9 },
+    { "Weight": 5, "Min": 10, "Max": 15 }
+  ],
+  "NumberOfSecretRooms": [
+    { "Weight": 70, "Min": 0, "Max": 0 },
+    { "Weight": 25, "Min": 1, "Max": 1 },
+    { "Weight": 5, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfSecretPaddings": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "CorridorWidth": { "Min": 1, "Max": 3 },
+  "HallwayWidth": { "Min": 1, "Max": 2 },
+  "PreferHallways": true,
+  "MinRoomsForHallway": 5,
+  "BottomFloor": { "Min": -1, "Max": 0 },
+  "TopFloor": { "Min": 0, "Max": 2 },
+  "LargestFloorLevel": 0,
+  "LengthToWidth": { "Max": 2 },
+  "RoomCoverage": { "Min": 40, "Max": 70 },
+  "FloorShapes": ["Rectangle", "LShape"],
+  "ConnectionTypes": ["Adjacent"],
+  "UndergroundConnectionTypes": ["Adjacent"],
+  "FloorLinks": ["stairs", "ladder"],
+  "Doors": ["door"],
+  "HallwayDoors": ["open_doorway"],
+  "Windows": ["window"],
+  "Rooms": [
+    {
+      "Purpose": "Bedroom",
+      "Count": { "Min": 1, "Max": 4 },
+      "ScalesEvery": 4,
+      "OnFloors": { "Min": 0 },
+      "PassThrough": false,
+      "ShortSide": { "Min": 5, "Max": 7 },
+      "LongSide": { "Min": 5, "Max": 8 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "Required": [
+        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 } }
+      ],
+      "Optional": [
+        { "Id": "standing_surface", "Weight": 3 },
+        { "Id": "storage", "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
+        { "Id": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "Id": "scientific_clutter", "Weight": 1 }
+      ],
+      "OptionalCount": { "Min": 1, "Max": 3 },
+      "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
+    }
+  ]
+}
+```
+
+### Starter content (proposed)
+
+Sizes are short side × long side. "Extras" is `OptionalCount`.
+
+#### Village
+
+Always `Adjacent` unless the settings ask for `Corridor`; cellars are always `Adjacent`, because they are built too. `BottomFloor` -1 to 0, `TopFloor` 0 to 2. Uses `door` and `window`. Prefers hallways, 1–2 wide, from 5 rooms on a floor, or fewer if dead ends would block it. Floor 0 is the largest. Maps are up to 2 times longer than wide, and rooms cover 40–70% of a corridor map. Corridors are 1–3 wide. The arms of an LShape LivingRoom are at least 2 wide.
+
+Doors by room:
+
+| Rooms | Doors |
+|---|---|
+| Bedroom, Storage, Attic, Cellar | `door` |
+| LivingRoom, Hall, hallways | `open_doorway` |
+| Kitchen, DiningRoom | `door`, `open_doorway` |
+| Way into the map | `door` |
+
+SecretRoom lists `secret_door`. On a hidden floor its way in is a secret ladder instead.
+
+| Rooms | Weight |
+|---|---|
+| 3–5 | 70 |
+| 6–9 | 25 |
+| 10–15 | 5 |
+
+| Purpose | Per map | On floors | Size | Required | Optional | Extras | Lights |
+|---|---|---|---|---|---|---|---|
+| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface, single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, general_clutter, scientific_clutter, food_clutter | 2–5 | 1–3 |
+| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface | single_sitting_spot, storage, passable_decoration, food_clutter, general_clutter | 2–5 | 1–2 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 1–3 | 1–2 |
+| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface, single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 1–4 | 1–3 |
+| Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 2–6 | 0–1 |
+| Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 2–6 | 0–1 |
+| Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 2–6 | 0–1 |
+| Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration | 1–4 | 1–3 |
+| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 0–2 | 0–1 |
+
+Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`.
+
+| Per map | 0 | 1 | 2 |
+|---|---|---|---|
+| Secret rooms | 70 | 25 | 5 |
+| Secret paddings | 50 | 35 | 15 |
+
+Default has no secret rooms or padding.
+
+#### Crypt (later)
+
+A draft, to be finished once the whole workflow works for Village.
+
+`Adjacent`, because a crypt is built, with any floor shape. Most of its rooms are underground. `BottomFloor` -2 to 0, `TopFloor` 0. Uses `door`, `double_door` and `open_doorway`, and no windows. No hallways.
+
+| Rooms | Weight |
+|---|---|
+| 6–10 | 60 |
+| 11–16 | 30 |
+| 17–25 | 10 |
+
+| Purpose | Per map | On floors | Size | Required | Optional | Extras | Lights |
+|---|---|---|---|---|---|---|---|
+| Antechamber | 1, has entrance | 0 | 5–8 × 5–8 | none | centerpiece, pillar, double_sitting_spot, wall_decoration, rubble_clutter | 1–4 | 0–2 |
+| BurialChamber | 1 or more, one per 3 rooms | any | 7–12 × 7–12 | burial_spot | burial_spot, centerpiece, pillar, blocking_decoration, evil_clutter, rubble_clutter, difficult_floor | 3–8 | 0–2 |
+| Chapel | any, 1 per floor at most | any | 8–12 × 8–14 | centerpiece | double_sitting_spot, pillar, wall_decoration, evil_clutter, general_clutter | 3–8 | 0–4 |
+| Ossuary | any | any | 5–9 × 5–9 | evil_clutter | burial_spot, storage, blocking_decoration, rubble_clutter, difficult_floor | 2–5 | 0–1 |
+
+All crypt rooms have `PassThrough`. LShape rooms need at least 7×7. Round and Cave are not used, because they are only for `Corridor` floors.
+
+#### Default
+
+An ordinary type for more generic dungeons and for testing. It can be rolled like any other. `Corridor` or `Adjacent`, any floor shape, floor 0 only. Uses `door`, and no windows. No hallways. Room groups are the same as Village. Maps are up to 3 times longer than wide, and rooms cover 25–60% of a corridor map. Corridors are 1–3 wide.
+
+| Purpose | Per map | On floors | Size | Required | Optional | Extras | Lights |
+|---|---|---|---|---|---|---|---|
+| Room | 1 or more, first has entrance | any | 5–9 × 5–9 | none | standing_surface, single_sitting_spot, storage, passable_decoration, blocking_decoration, general_clutter | 1–5 | 0–2 |
+
+The room has `PassThrough`. Its shapes are Rectangle, Round and Cave, so the last two can be seen on corridor maps.
+
+All floors of one map have the same image size, so positions match between floors. A smaller floor leaves the rest of its image empty.
+
+## 10. Generation
+
+Generation goes from the most general decision to the most specific one. A full map is planned first, then each room is filled in. A single room is a plan with one room, so both use the same steps from then on.
+
+### Planning a full map (`GenerateOverallMap`)
+
+This section describes the "smallest first" workflow. The code still has the earlier workflow (`MapPlanner`), but it is marked as obsolete and no longer used or changed.
+
+1. **Check the settings:** see "Checking the settings" below. This happens before anything is rolled.
+2. **Connection types:** decide one for floor 0 and up, and one for underground floors. A map can have both, but the type of a floor never changes afterwards.
+3. **Room count:** use `NumberOfRooms` from the settings, or roll a group from the type file by weight and then a number inside that group. The count covers all floors. It includes halls, but not hallways, secret rooms or paddings. Use or roll `NumberOfSecretRooms` and `NumberOfSecretPaddings` in the same way.
+4. **List of rooms:** add the minimum count of every purpose, then the scaling rooms, then the secret rooms and paddings. From here on, one check handles the whole list, and secret rooms are not treated differently until their own rules apply (see "Secret rooms and padding"). If the largest floor is `Adjacent`, its floor shape is chosen here too (see "Floor shapes").
+5. **Floors:** the floors the list needs come first, then additional ones (see "Choosing the floors").
+6. **Optional rooms:** fill the rest of the room count by weight, without passing any maximum. Only purposes that can go on the chosen floors are picked, so an optional room never adds a floor.
+7. **Rooms on floors:** put every room on a floor its rules allow (see "Order of the rooms").
+8. **Shapes:** choose the shape of each room.
+9. **Start size:** the size the floors start with, before they shrink (see "Start size"). Stairs or a ladder are also rolled here for each pair of neighboring floors (see "Stairs between floors").
+10. **Place every floor** with all rooms at their smallest size, starting with the largest floor (see "Placing the rooms").
+11. **Grow and shrink:** make rooms larger and floors smaller, until they match (see "Growing and shrinking").
+12. **Extra paddings:** divide rooms that came out too large (see "Room sizes").
+13. **Connections:** choose which rooms are linked and the exact position of each door, and shorten the corridors.
+14. **Outside walls:** add the way in (see "The way in"), and mark which wall squares of each room face the outside.
+
+**Checking the settings:** these are certain to fail, so they give an error right away:
+
+- The caller set the floor range, and a required room needs a floor outside it.
+- The rooms that must be on the largest floor do not fit in the map size at their smallest.
+- All required rooms together need more space at their smallest than all floors have.
+- A required room is longer than the map at its smallest.
+- There are fewer rooms than required rooms, or fewer rooms than floors.
+- The caller set a `FloorShape`, and the largest floor cannot get the rooms it needs (see "Floor shapes").
+
+The check only looks at area and length. Rooms can pass it and still not fit side by side, which shows when they are placed.
+
+**Choosing the floors:**
+
+1. Floor 0 is always there.
+2. For each room on the list that cannot go on a floor that is already there, add the floor closest to 0 that it can go on. The list has the required rooms and the secret rooms. Paddings are on it too, but never add a floor. Add `LargestFloorLevel` if the caller set it, and every floor in between.
+3. Roll the bottom and top floor from the ranges of the type file, but never leave out a floor from the steps above. Floors set by the caller are used as they are.
+
+An additional floor is only added if a room can go there, and if there are enough rooms for every floor. That room can be an optional one, or a required one that can also go on other floors, such as the bedroom of a small house. If the caller set only one end of the range, the other one is chosen in this way. If the rolled `NumberOfRooms` is too low for the floors a map must have, it is raised. If it is too high for the chosen floors, more floors are added within the ranges of the type file.
+
+**Floors for secret rooms:** a floor that was added for a secret room gets a normal room if one can go there. If not, it becomes a hidden floor. If the caller set the floors and none of them can have the secret room, a rolled secret room is left out with a warning, and the resolved settings hold the lower number. One that the caller asked for is an error.
+
+**Smallest room:** every room has at least 4 free squares inside its walls, so it is at least 4×4 or 3×6. This is a rule of the code, not a setting. It is also true for secret rooms and paddings. If the range of a room allows less, that is a mistake in the type file. There is a warning, and the room starts at 3×6 if its range allows that, or at 4×4 if not, even if that is over its largest size.
+
+**Order of the rooms:** rooms are put on floors in this order, and in the same order when a floor cannot hold all of its rooms:
+
+| Order | Rooms |
+|---|---|
+| 1 | Required rooms with only one possible floor. If no such room has `HasEntrance`, one other room with it is kept for floor 0 |
+| 2 | Required rooms with a choice of floors. Scaling rooms count as required |
+| 3 | Optional rooms |
+| 4 | Secret rooms |
+| 5 | Secret paddings |
+
+The largest floor gets the rooms its floor shape needs right after group 1, before any other floor gets a room from group 2 or 3. They are taken in the order above, and one of them must have `PassThrough`. If there are not enough rooms for this and for every floor, additional floors are left out, and then a rolled `NumberOfRooms` is raised.
+
+Then each floor that is still empty gets a room from group 2, or from group 3 if none can go there. Secret rooms and paddings do not fill a floor. The largest floor gets the most rooms; other floors only get more if there is no other place.
+
+**Two workflows:** `Adjacent` and `Corridor` floors are built by separate workflows. The workflow is chosen once for each floor, and the steps inside it do not check the connection type again. Whatever both need is shared code.
+
+| | Adjacent | Corridor |
+|---|---|---|
+| Space a floor needs | shared walls, the hallway and the floor shape | corridors |
+| Way through | hallway or hall, open zone and strips | not needed, corridors lead to every room |
+| Room shapes | Rectangle, LShape | Rectangle, LShape, Round, Cave |
+| Shrinks until | the rooms fill the floor | the rooms fill it, or `RoomCoverage` is reached |
+| Doors | between rooms, with extra ones for loops | to corridors, which are then shortened |
+| Shared | order of the rooms, start size, moving rooms, growing and shrinking, choosing and placing doors, stairs, the way in, outside walls | the same |
+
+**Room shapes:** when a room gets its floor, its shapes are taken from its `Shapes` list, and one is chosen. On an `Adjacent` floor, Round and Cave are left out. A room with no shape left cannot go on that floor, and a purpose with no possible floor is not picked at all. A room that later moves to another floor gets its shape again in the same way. So a type file should list Rectangle for any room that every map needs.
+
+**Start size:** the size set by the caller, or a size worked out by the generator. It is a maximum, and the map can come out smaller. The generator uses the space the neediest floor would need with all its rooms at their largest, secret rooms and paddings included, and with the widest hallway or corridors. The proportions are rolled from `LengthToWidth`. If the caller set only one side, the other is worked out to match. If the largest floor uses `Corridor` and has a `RoomCoverage`, the start size leaves enough space for it.
+
+**Placing the rooms:** every floor is placed before any floor shrinks. The largest floor has the start size. Every other floor may use all of the space inside the largest one, so not the missing corner of an L-shape. Rooms have their smallest size, and hallways and corridors their narrowest width. These steps are tried in order:
+
+1. Place all rooms of the floor, with their shapes and the landings of its stairs. Several sub-seeds are tried.
+2. If a floor does not fit and the map has stairs, all stairs of the map become ladders, and every floor is placed once more from step 1. This happens at most once.
+3. Make all rooms of the floor rectangles, and try again.
+4. Place the rooms one by one in the order above, and keep those that fit. The others are left over.
+
+Each room that is left over is then tried on every other floor its rules allow, floors that are already placed included. Every floor keeps at least one room. A padding that fits nowhere is left out with a warning. Any other room that fits nowhere is an error. Rooms are never dropped quietly, so a map always has the number of rooms that was set or rolled.
+
+**Growing and shrinking:** the largest floor goes first, then the others, going outward from it. Each floor repeats these steps:
+
+1. Some random rooms grow by one row or column. A room stops at its largest size. A hallway grows in the same way, up to the `Max` of `HallwayWidth`.
+2. The spare space is halved, in width and in height. `LengthToWidth` is kept where possible.
+
+It ends when there is no spare space left. If no room can grow any more, the floor shrinks to what its rooms use. For example:
+
+| Round | Space | Rooms use |
+|---|---|---|
+| Start | 20×16 | 12×10 |
+| 1 | 16×13 | 13×11 |
+| 2 | 14×12 | 14×12, done |
+
+- A floor never gets smaller than what its rooms use.
+- The largest floor never gets smaller than what any other floor needs with its rooms at their smallest. If the rooms of the largest floor do not fill that space, they are made larger on `Adjacent` floors.
+- Other floors stay inside the largest one. They are moved or mirrored so that their landings line up, or so that there is a place for the ladder on both floors. They are always a single rectangle.
+- Rooms grow by moving the cuts between them (see "Layouts"), not one by one. So rooms never run into each other, and growing cannot fail.
+- On a `Corridor` floor that is the largest, a coverage is rolled from `RoomCoverage`. The floor stops shrinking once its rooms cover that much.
+
+**Room sizes:** a room is never smaller than its range. On `Corridor` floors it is never larger either. On `Adjacent` floors it can come out larger, because rooms next to each other can share one depth. There is no warning for this. What happens then depends on the floor:
+
+- **UShape floor:** the rooms may be larger than their range, because filling the shape matters more. Secret rooms still keep to their range.
+- **Every other floor:** the extra space becomes an extra secret padding. The room gives up a strip along one of its sides, and can shrink below its largest size to make space for it, but never below its smallest.
+  - The padding has the size range of a secret room, and never covers a door, stairs or a ladder.
+  - Every room keeps its way in, and the outside of the floor does not change.
+  - If there is no such strip, the room stays larger.
+  - These paddings come on top of `NumberOfSecretPaddings`, also if that is 0. They are not written into the resolved settings, so a rerun gives the same map.
+
+**Same result again:** the resolved settings hold the start size, not the final size. The final size is in the manifest. Whether a size was set by the caller or worked out makes no difference after step 9, so running the resolved settings gives the same map.
+
+**Hallways and halls:**
+
+- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, has no purpose, furniture or lights, and gets no file of its own, just like a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
+- A **hall** is a large room with no special use. It counts as a room, and the type file defines it like any other, with `IsHall`.
+
+An `Adjacent` floor needs one of them in either of these cases:
+
+- It has at least `MinRoomsForHallway` rooms and no hall yet.
+- It has two or more dead ends and no room with `PassThrough`, even if it has fewer rooms than that. An upper floor with only two bedrooms is an example.
+
+`PreferHallways` decides which one it gets:
+
+- **`true`:** a hallway. If `HallwayWidth` is empty, a hall.
+- **`false`:** a hall, which takes the place of an optional room on this floor or another one, so the room count stays the same. If there is no room to replace or no hall allowed on this floor, a hallway.
+
+If neither is possible, the dead ends that cannot be reached are treated as rooms that do not fit. Floors that use `Corridor` need neither, because corridors already link their rooms.
+
+**Scaling rooms:** the count is the number of rooms divided by `ScalesEvery`, rounded to the nearest whole number (halves round up), then kept within `Count`. With `ScalesEvery` 4, a house with 5 rooms has 1 bedroom, 12 rooms have 3, and 15 rooms have 4.
+
+### Layouts
+
+Both layouts use binary space partitioning guided by the rooms:
+
+1. Split the rooms into two groups.
+2. Cut the space in two, so that both groups fit at their smallest size.
+3. Repeat on both sides until every piece holds one room.
+
+The order of the cuts is decided once, with all rooms at their smallest. Growing and shrinking only move the cuts, and share the spare space between both sides. A cut leaves a shared wall on `Adjacent` floors, and a gap for a corridor on `Corridor` floors. There are never pieces left over, and the space never runs out. Neither arm of an L-shaped room is narrower than `MinArmWidth`.
+
+**Corridor:** rooms stand apart, and corridors run between them.
+
+- **Corridors:** every cut leaves a gap for one corridor between the two halves. The direction of the cut switches each time, so each corridor ends at an earlier one and all of them are connected. Corridors are always straight and meet at T-junctions. Each one rolls one width from `CorridorWidth` and keeps it along its length. If the floor does not fit, all corridors get the narrowest width. Corridors have their own walls and meet rooms at a door.
+- **Length:** corridors are shortened to what doors, stairs and other corridors need. If a corridor could also reach another one at its far end, it does so half of the time, which makes a loop.
+- **Rooms:** each room is placed against the corridor next to it, and has a size within its range. The missing corner of an L-shaped room stays empty.
+- **Round:** the largest oval that fits the rectangle of the room.
+- **Cave:** grows from the side at the corridor to random neighboring squares until about 65% of the floor in the rectangle is filled. Holes, and gaps with only space for walls, are filled afterwards, so it usually ends up about 72–75% full. It is always in one piece.
+- **Round and Cave** stay inside the rectangle the room was given, with walls around the shape, and always have a place for a door to the corridor. Both need a rectangle of at least 7×7, so that is their smallest size. If the range of the room does not allow it, another shape of the room is rolled, or a Rectangle if there is none. These numbers are part of what the shapes mean, not type settings.
+- **Doors:** each room has one door to a corridor. An open room next to another corridor gets a door there too, half of the time.
+
+**Adjacent:** rooms fill their pieces, so there are no gaps. An L-shaped room gets one extra piece, which is joined to it. L-shaped rooms are placed first, so each can choose a room that fits its missing corner before other rooms take it. If no room fits there, the L-shaped room becomes a rectangle. Neighbors share one wall, and a door in it appears in both rooms' files. The floor is first divided into two zones, so that dead ends never block the way:
+
+```
++------+------+------+
+| Dead | Dead | Dead |   strip, one room deep
+| end  | end  | end  |
++--  --+--  --+--  --+
+| Open       | Open  |   open zone
+|                    |
++--------------------+
+```
+
+- **Open zone:** all rooms with `PassThrough`, halls included, and the hallway if there is one. Every cut leaves an open room on both sides, so they always connect.
+- **Strips:** all dead ends, secret rooms and paddings included, along one side of the open zone or two opposite sides, and always one room deep. Two strips never meet in a corner, because a dead end there would not touch an open room. They are only cut crosswise, so each dead end has a full side against the open zone. If a door would land on the wall between two open rooms, the floor is cut again.
+- **Hallway:** runs straight along the whole floor, with a strip of dead ends on one side. On the other side are the open rooms, a second strip, or the outer wall. It is as long as the floor needs.
+- **Secret rooms and paddings** do not count when deciding whether a floor needs a hallway or hall. If the only normal room on a floor is a dead end, they are placed against that room.
+- The sides that get strips, and how deep the strips are, are rolled so floors look different.
+- The room with the entrance keeps an outside wall, so strips never surround it.
+- More dead ends than the strips can hold are treated as rooms that do not fit.
+- A floor with a single room has no zones.
+
+**Floor shapes:** LShape and TShape are made of 2 rectangles and UShape of 3. One of them is the middle part, and the others are wings that are reached from it. Each rectangle is cut on its own.
+
+- **Middle part:** needs at least one open room. A wing can hold a single dead end and nothing else, because no other room lies behind it. A wing with more rooms follows the same rules as any other floor space.
+- **Number of rooms:** the largest floor needs at least 3 rooms for UShape, and 2 for LShape and TShape. Secret rooms, paddings and hallways do not count. A village with 3 rooms and a UShape therefore has one floor.
+- **Strips** do not go where the rectangles meet, unless a wing holds a single dead end.
+- **Choosing a shape:** the shape is set by the caller or rolled before the rooms are chosen, and the rooms then suit it (see "Order of the rooms"). From there on it makes no difference whether it was set or rolled, so a rerun gives the same map. A shape is only rolled if the room count and the floors the map must have leave enough rooms for it. Rectangle is always possible.
+- **Wings of a UShape:** the smallest size of a wing is what its rooms need at their smallest. It grows and shrinks with its rooms. The two wings can have different widths and lengths. At least 1 empty square is left between their walls.
+
+Most floor shapes always cover the same share of the area they are drawn in: Rectangle 100%, LShape 75% and TShape 70%. A UShape has no fixed share, because its wings follow their rooms. This is part of what the shapes mean, not a type setting.
+
+`ConnectionType` applies to floor 0 and up. Underground floors use `UndergroundConnectionTypes` if the type file sets it, and otherwise the same type as the other floors. This lets a built place have caves below it.
+
+**Largest floor:** `LargestFloorLevel` says which floor is the largest. That floor sets the size of the map, and never gets smaller than any other floor needs. Every other floor stays inside its area. Other floors only get more rooms than the largest floor if there is no other place for them.
+
+| Example | Level | Result |
+|---|---|---|
+| Village house | 0 | The ground floor is the largest |
+| Crypt | -1 | A small entrance above a large underground |
+| City in the treetops | 5 | A small way in on the ground, with the city at the top of the climb |
+
+- The way into the map stays on floor 0, whichever floor is the largest.
+- If the caller sets the level, the map always has that floor.
+- If the level comes from the type file and the map does not have that floor, the closest floor it does have is used.
+
+There is no support for a floor that reaches outside the largest one, or for two unrelated places in one map. A cavern under a village house is made as two maps, one for the house and one for the cavern. This is on purpose, to keep the generator small.
+
+### Secret rooms and padding
+
+A gap in the middle of a map would give a secret room away. Secret padding is a sealed decoy, so a gap may or may not hide something.
+
+- **Rooms like any other:** secret rooms and paddings are rolled at the start, are on the same list, and go through the same steps as all other rooms. They do not count towards `NumberOfRooms`, scaling rooms or hallways, and never have windows, stairs or the way in.
+- **Same look:** both use the size range of the secret room and are placed by the same rules, so a padding cannot be told from a secret room.
+- **Padding:** walls around an empty floor, with no door and no items. It can appear on maps with no secret rooms. It is only used on `Adjacent` floors, because corridor floors already have gaps between rooms.
+- **Way in:** a secret room is a dead end, so it has exactly one. It is a secret door, from its own `Doors` list. It can lead to any normal room, a hallway or a corridor.
+- **Hidden floors:** a hidden floor has one secret room and nothing else, such as a secret cellar under a house. When a secret room gets its floor, it can also roll the floor just below or above the others. The type file must allow that floor, and the caller must not have set that end of the floor range. A hidden floor gets its own files, and does not count as the top floor for attics. In the resolved settings, that end of the floor range is left out, so a rerun rolls it again.
+- **Secret ladders:** only used to reach a hidden floor. They can be in any room, hallway or corridor of the floor next to it. The end there is `secret_ladder_up` or `secret_ladder_down`. The end inside the secret room is a normal ladder, because it is only secret from outside.
+
+### Connections
+
+- Every room on a floor can be reached.
+- A room without `PassThrough` is a dead end: no route to another room may lead through it.
+- Stairs and ladders are placed as described in "Stairs between floors". If the only normal room on a floor is a dead end, a ladder goes in that room, and routes may begin there.
+- **The way in:** when the map is done, floor 0 is checked for a door that leads outside. If there is none, one is added in an outside wall. This is one function that works for every connection type. It tries these rooms in order: rooms with `HasEntrance`, other open rooms, dead ends. It never uses a secret room, and the door never opens onto stairs or a ladder. If the way in is in a dead end, routes begin there.
+- Outside means empty space connected to the edge of the map. A closed gap between rooms is not outside, so walls facing it are not outside walls.
+- A dead end has exactly one door. The way into the map and secret doors do not count towards this. A dead end that is alone on its floor needs no door, because it is reached by its ladder. If the floor has a landing, the room has a door to it.
+- On an `Adjacent` floor, two open rooms that share a wall and have no door between them yet get an extra one half of the time, so there can be loops.
+
+**Kind of door:** each door is rolled from the door lists in the type file. A room or hallway without its own list uses the `Doors` of the type.
+
+| Door between | Kinds to roll from |
+|---|---|
+| A dead end and an open room or hallway | The list of the dead end |
+| Two open rooms, or an open room and a hallway | The kinds both lists allow. If they have none in common, the `Doors` of the type |
+| Two dead ends, when the floor starts in one of them | The same as for two open rooms |
+| A secret room and anything else | The list of the secret room |
+| A room and a corridor | The list of the room |
+| A room and the outside | The `Doors` of the type, not the list of the room |
+
+If the rolled kind is too long for the wall, the other kinds it was rolled from are tried. If none fits, a normal `door` is used, even if it is not listed. A secret door always fits, because it takes one square.
+
+### The map plan
+
+Planning returns a `MapPlan`:
+
+| Part | Holds |
+|---|---|
+| Map | Width, height and floor range |
+| Rooms | List of rooms, below |
+| Paddings | Floor number, position and size |
+| Corridors and hallways | Floor number, squares and width |
+| Stairs | Position, floor, and the floor they lead to |
+
+| Room field | Meaning |
+|---|---|
+| ID, purpose, floor, secret or not | Which room it is |
+| Position, size, shape | Where it is on the map, walls included |
+| Connections | One per door: position, door kind, and whether it leads to a room, a corridor, a hallway or outside |
+| Outside wall squares | Where windows can go. Empty means the room has no outside wall |
+
+Two rooms can share a wall without being connected.
+
+### Filling a room
+
+1. Draw the floor, walls and doors from the plan, then add windows to outside walls on floor 0 and up.
+2. Take the item lists for this purpose from the type file, and drop anything too large for the room.
+3. Place required furniture, then optional furniture, then clutter and lights.
+4. Check the placement rules.
+5. Draw the layers and export.
+
+For a single room, the purpose, size and shape come from the settings or are rolled, and it gets at least one door. All its walls count as outside walls.
+
+### Stairs between floors
+
+- Every pair of neighboring floors is linked by at least one staircase or ladder. A hidden floor is linked only by its secret ladder.
+- An `up` on one floor has its matching `down` at the same position on the floor above. A secret ladder pairs with a normal one.
+- A middle floor has both an `up` and a `down`, at different positions.
+- Stairs only ever link floors. The way outside is always a door.
+- Stairs take 1×2 pixels and ladders 1×1.
+- **Stairs or a ladder:** rolled for each pair of floors before any floor is placed, from `FloorLinks`. If it lists both, they are equally likely. If the landings do not fit, all stairs become ladders together (see "Placing the rooms"). The links never change after that, so rooms only grow once they are settled.
+
+**On `Adjacent` floors:**
+
+- **Landing:** stairs always stand in a landing, on both floors. It is a small hallway, not a room, and does not count towards `NumberOfRooms`. At its smallest it has the stairs and the same space next to them to stand on. A floor with stairs both up and down has one landing that holds both.
+- **Part of the open zone:** a landing links rooms like a hallway, so a small floor with a landing needs no other hallway. If the floor needs a hallway, the landing becomes that hallway and gets longer. A floor never has both. A hall is chosen with the rooms, before the stairs, so it stays and the landing is next to it.
+- **Size:** a landing is at least 2 wide, whatever `HallwayWidth` says, and types without `HallwayWidth` get landings too. It does not grow by itself, but it can be longer than its smallest size, because it fills the space next to its neighbors.
+- **Free squares:** doors only open onto the free squares of a landing, never onto the stairs. The free squares are connected, so nobody has to cross the stairs to get past.
+- **Ladders:** go in a room with `PassThrough`, a hallway or a landing, and get no landing of their own. A ladder never splits the free squares around it, so in a hallway 1 wide it stands at an end.
+- **Doors and ladders:** no door opens onto a ladder, on either floor. This includes the secret ladders of hidden floors, secret doors and the way into the map. A floor that leaves no such place does not fit.
+
+On `Corridor` floors, stairs and ladders stand in an open room or a corridor, without a landing. If only one of two linked floors is `Adjacent`, only that one gets a landing.
+
+### Randomness
+
+- The library uses its own random number generator, not `System.Random`.
+- Each stage and each room gets its own sub-seed. Changing the furniture does not change the walls.
+- Running the resolved settings with the same seed and rule files reproduces the same map.
+- Type files are sorted by name before a random pick, so the result does not depend on the operating system.
+- Adding or removing a type file can change which type a seed picks when `Type` is not set or matches no file. Set `Type` to an existing file to avoid this.
+
+## 11. Forest (later)
+
+- Diffusion-limited aggregation creates passable and non-passable terrain.
+- Unreachable passable areas are found with a flood fill and turned into thick trees.
+- Non-passable terrain becomes thick trees. Passable terrain becomes clearings.
+- Clearings are filled with single trees, bushes and similar content.
+
+Forest will be a type file that uses a new `Terrain` generator. Until that is built, there is no `Forest.json`, so asking for Forest rolls one of the existing files.
+
+## 12. Work phases
+
+The whole workflow is built for Village first, from the top down. Other types are added afterwards as type files.
+
+| Phase | Done when |
+|---|---|
+| 1. Foundation | Settings, `Objects.json`, `Village.json` and `Default.json` load, settings are checked and resolved, and seeded randomness works |
+| 2. Export | A hand-made map plan is drawn and saved as `.ora` files that open correctly in Krita or GIMP |
+| 3. Adjacent maps | `GenerateOverallMap` plans village floors with rooms, hallways, doors, windows and aligned stairs, and exports the architecture maps |
+| 4. Corridor floors | Villages that ask for `Corridor` are planned with every room reachable |
+| 5. Secrets | Secret rooms and padding appear at the expected rates and look the same on the map |
+| 6. Filling rooms | Every room gets furniture, clutter and lights, and passes every placement rule across many seeds |
+| 7. Single rooms | The Room scope works through the same steps as a map |
+| 8. More types | Crypt works by adding `Crypt.json`, with no code changes. Then TownHouse, Manor and Dungeon, the Terrain generator for Forest, and traps, enemies and loot |
+
+Every phase includes tests that the same seed gives the same output. Tests also use a small made-up type file with different settings from Village, so Village-only assumptions are caught early.

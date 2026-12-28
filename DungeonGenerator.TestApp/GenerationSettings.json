@@ -1,0 +1,20 @@
+{
+  "Scope": "Room",
+  "Type": "Village",
+  "RoomPurpose": "LivingRoom",
+  "Shape": "None",
+  "HorizontalSize": 7,
+  "VerticalSize": 9,
+  "NumberOfRooms": null,
+  "NumberOfSecretRooms": null,
+  "NumberOfSecretPaddings": null,
+  "MapHorizontalSize": null,
+  "MapVerticalSize": null,
+  "ConnectionType": "None",
+  "MaxCorridorWidth": null,
+  "FloorShape": "None",
+  "BottomFloor": null,
+  "TopFloor": null,
+  "LargestFloorLevel": null,
+  "PixelSize": 70
+}

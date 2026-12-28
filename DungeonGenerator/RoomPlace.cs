@@ -1,0 +1,99 @@
+using System.Drawing;
+
+namespace DungeonGenerator;
+
+/// <summary>Where a layout puts a room, and the shape it has there.</summary>
+/// <param name="Bounds">The rectangle the room was given, walls included.</param>
+/// <param name="Squares">Every square of the room, walls included.</param>
+internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Point> Squares)
+{
+    /// <summary>The shortest side a round room or a cave can have. Part of what the shapes mean.</summary>
+    public const int SmallestCurvedSide = 7;
+
+    /// <summary>How much of the floor in its rectangle a cave grows to, in percent. Part of what the shape means.</summary>
+    private const int CavePercent = 65;
+
+    /// <summary>The squares inside the walls.</summary>
+    public HashSet<Point> Floor { get; } = FloorLayout.GetFloor(Squares);
+
+    /// <summary>Gives a room this place.</summary>
+    public void Fill(PlannedRoom room)
+    {
+        room.Bounds = Bounds;
+        room.Shape = Shape;
+        room.Squares = Squares;
+    }
+
+    /// <summary>A rectangle, or two that together make an L-shape.</summary>
+    public static RoomPlace FromPieces(List<Rectangle> pieces) => new(
+        pieces.Count > 1 ? RoomShape.LShape : RoomShape.Rectangle,
+        pieces.Aggregate(Rectangle.Union),
+        FloorLayout.GetSquares(pieces));
+
+    /// <summary>The largest oval that fits the rectangle.</summary>
+    public static RoomPlace MakeRound(Rectangle bounds)
+    {
+        Rectangle inside = Rectangle.Inflate(bounds, -1, -1);
+
+        // The middle squares always count, so the oval reaches every side even if it is very long.
+        return FromFloor(RoomShape.Round, bounds, FloorLayout.GetSquares([inside]).Where(square =>
+        {
+            // Measured in half squares from the center of the oval to the center of the square.
+            long x = 2 * (square.X - inside.X) + 1 - inside.Width;
+            long y = 2 * (square.Y - inside.Y) + 1 - inside.Height;
+            long width = inside.Width;
+            long height = inside.Height;
+            return Math.Abs(x) <= 1 || Math.Abs(y) <= 1
+                || x * x * height * height + y * y * width * width <= width * width * height * height;
+        }).ToHashSet());
+    }
+
+    /// <summary>Grows from one side of the rectangle to random neighboring squares.</summary>
+    /// <param name="start">The side to start from, as a step towards it. A random one if it is empty.</param>
+    public static RoomPlace MakeCave(SeededRandom random, Rectangle bounds, Size start)
+    {
+        Rectangle inside = Rectangle.Inflate(bounds, -1, -1);
+        Size side = start.IsEmpty ? random.Pick(FloorLayout.Directions) : start;
+        List<Point> neighbors = [random.Pick(FloorLayout.GetSquares([inside])
+            .Where(square => !inside.Contains(square + side))
+            .OrderBy(square => square.Y).ThenBy(square => square.X).ToList())];
+        HashSet<Point> floor = [];
+
+        while (floor.Count * 100 < inside.Width * inside.Height * CavePercent)
+        {
+            Point next = random.Pick(neighbors);
+            neighbors.Remove(next);
+            floor.Add(next);
+            neighbors.AddRange(FloorLayout.Directions.Select(step => next + step)
+                .Where(square => inside.Contains(square) && !floor.Contains(square) && !neighbors.Contains(square)));
+        }
+
+        return FromFloor(RoomShape.Cave, bounds, FillHoles(floor));
+    }
+
+    /// <summary>
+    /// Fills everything that the floor surrounds. Gaps with only space for walls are filled too, because walls
+    /// that touch on both sides would not show where the floor ends.
+    /// </summary>
+    private static HashSet<Point> FillHoles(HashSet<Point> floor)
+    {
+        // Filling a gap can close off a new hole, so this repeats until nothing changes.
+        while (true)
+        {
+            HashSet<Point> outside = FloorLayout.GetOutside(floor);
+            HashSet<Point> filled = FloorLayout.GetFloor([.. floor.SelectMany(FloorLayout.GetSquaresAround)]);
+            filled.UnionWith(FloorLayout.GetSquares([FloorLayout.GetBounds(floor)])
+                .Where(square => !outside.Contains(square)));
+
+            if (filled.Count == floor.Count)
+            {
+                return floor;
+            }
+
+            floor = filled;
+        }
+    }
+
+    private static RoomPlace FromFloor(RoomShape shape, Rectangle bounds, HashSet<Point> floor) =>
+        new(shape, bounds, [.. floor.SelectMany(FloorLayout.GetSquaresAround)]);
+}

@@ -1,0 +1,65 @@
+namespace DungeonGenerator;
+
+/// <summary>
+/// Says what to generate. Values that are not set are rolled from the seed or take a fixed default.
+/// All sizes are in grid squares (1 pixel = 5x5 ft) and include walls.
+/// </summary>
+public sealed class GenerationSettings
+{
+    internal const int DefaultPixelSize = 70;
+
+    public GenerationScope Scope { get; set; } = GenerationScope.None;
+
+    /// <summary>Name of a type file without its extension, such as "Village".</summary>
+    public string? Type { get; set; }
+
+    /// <summary>A room purpose defined in the type file. Room scope only.</summary>
+    public string? RoomPurpose { get; set; }
+
+    /// <summary>Room scope only.</summary>
+    public RoomShape Shape { get; set; } = RoomShape.None;
+
+    /// <summary>Room width. Room scope only.</summary>
+    public int? HorizontalSize { get; set; }
+
+    /// <summary>Room height. Room scope only.</summary>
+    public int? VerticalSize { get; set; }
+
+    /// <summary>Total rooms on all floors. Halls count, hallways do not. Map scope only.</summary>
+    public int? NumberOfRooms { get; set; }
+
+    /// <summary>Secret rooms, on top of <see cref="NumberOfRooms"/>. Null means roll, 0 means none. Map scope only.</summary>
+    public int? NumberOfSecretRooms { get; set; }
+
+    /// <summary>Sealed decoy spaces that look like secret rooms. Null means roll, 0 means none. Map scope only.</summary>
+    public int? NumberOfSecretPaddings { get; set; }
+
+    /// <summary>Whole map width. Map scope only.</summary>
+    public int? MapHorizontalSize { get; set; }
+
+    /// <summary>Whole map height. Map scope only.</summary>
+    public int? MapVerticalSize { get; set; }
+
+    /// <summary>How rooms are connected on floor 0 and up. Map scope only.</summary>
+    public ConnectionType ConnectionType { get; set; } = ConnectionType.None;
+
+    /// <summary>The widest a corridor can be, walls not included. Null means the type file decides. Map scope only.</summary>
+    public int? MaxCorridorWidth { get; set; }
+
+    /// <summary>Outline of the largest floor. Map scope with adjacent rooms only.</summary>
+    public FloorShape FloorShape { get; set; } = FloorShape.None;
+
+    /// <summary>Lowest floor number: 0, or negative for underground floors.</summary>
+    public int? BottomFloor { get; set; }
+
+    /// <summary>Highest floor number: 0 or positive.</summary>
+    public int? TopFloor { get; set; }
+
+    /// <summary>The number of the largest floor. Null means the type file decides. Map scope only.</summary>
+    public int? LargestFloorLevel { get; set; }
+
+    /// <summary>Display size of one grid square. Passed on to the consumer; does not affect the image.</summary>
+    public int PixelSize { get; set; } = DefaultPixelSize;
+
+    internal GenerationSettings Copy() => (GenerationSettings)MemberwiseClone();
+}

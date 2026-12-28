@@ -1,0 +1,48 @@
+{
+  // The starter table in the spec does not give the scopes, floor links, room shape, weights
+  // or light kinds. The ones here are a choice.
+  "Generator": "Rooms",
+  "Scopes": ["Map", "Room"],
+  "NumberOfRooms": [
+    { "Weight": 70, "Min": 3, "Max": 5 },
+    { "Weight": 25, "Min": 6, "Max": 9 },
+    { "Weight": 5, "Min": 10, "Max": 15 }
+  ],
+  "NumberOfSecretRooms": [],
+  "NumberOfSecretPaddings": [],
+  "CorridorWidth": { "Min": 1, "Max": 3 },
+  "BottomFloor": { "Min": 0, "Max": 0 },
+  "TopFloor": { "Min": 0, "Max": 0 },
+  "LargestFloorLevel": 0,
+  "LengthToWidth": { "Max": 3 },
+  "RoomCoverage": { "Min": 25, "Max": 60 },
+  "FloorShapes": [],
+  "ConnectionTypes": [],
+  "UndergroundConnectionTypes": [],
+  "FloorLinks": ["stairs", "ladder"],
+  "Doors": ["door"],
+  "Windows": [],
+  "Rooms": [
+    {
+      "Purpose": "Room",
+      "Count": { "Min": 1 },
+      "OnFloors": {},
+      "HasEntrance": true,
+      "PassThrough": true,
+      "ShortSide": { "Min": 5, "Max": 9 },
+      "LongSide": { "Min": 5, "Max": 9 },
+      "Shapes": ["Rectangle", "Round", "Cave"],
+      "Required": [],
+      "Optional": [
+        { "Id": "standing_surface", "Weight": 1 },
+        { "Id": "single_sitting_spot", "Weight": 1 },
+        { "Id": "storage", "Weight": 1 },
+        { "Id": "passable_decoration", "Weight": 1 },
+        { "Id": "blocking_decoration", "Weight": 1 },
+        { "Id": "general_clutter", "Weight": 1 }
+      ],
+      "OptionalCount": { "Min": 1, "Max": 5 },
+      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 2 }
+    }
+  ]
+}
