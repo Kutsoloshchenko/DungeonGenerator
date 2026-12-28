@@ -287,7 +287,7 @@ Holds only what pixels cannot show:
 | `window` | for each square in front of a window. A window is also part of its wall |
 | an object ID | for each square near such an object: all points directly beside it, half with one square in between, none further away |
 
-"Beside" means sharing a side, never diagonal, and always inside the same room. A door is not a wall.
+"Beside" means sharing a side, never diagonal, and always inside the same room. A door is not a wall, but a secret door counts as one. A square counts once for each kind of object, however many of that kind are near it.
 
 There is no separate "must": 100 is large enough to win whenever there is such a place. If there is none, the object stands somewhere else, which is rare and looks like a quirk of the people who live there. Only objects that hang on a wall have a fixed rule: without a place on a wall, they are left out.
 
@@ -902,7 +902,7 @@ For a single room, the purpose, size and shape come from the settings or are rol
 
 ### Placing furniture
 
-**Not built yet.** Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways are filled in the same way as rooms, with `HallwayObjects` and `HallwayFullness`. Corridors and paddings get no furniture.
+Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways are filled in the same way as rooms, with `HallwayObjects` and `HallwayFullness`. Corridors and paddings get no furniture.
 
 **Marks:** every floor square has one of three marks. A mark can only get stricter.
 
@@ -928,7 +928,9 @@ If the `Min` alone covers more than the fullness, it is still placed.
 3. Drop each place that breaks a mark or a rule of section 8. For an object that blocks movement, this includes that all open squares stay connected, and that everything placed so far still has an open square beside it. Nothing has to be removed later.
 4. Pick the place with the highest sum of likes and dislikes. Between equal places, chance decides.
 
-If a required object fits nowhere, smaller sizes are tried first, then the other IDs of its entry. If none fits, it is left out with a warning.
+If an object fits nowhere, smaller sizes are tried first, then the other IDs of its entry. If none fits, it is left out, with a warning if it was required.
+
+Stairs and ladders do not count as open squares, so nobody has to cross them to get past.
 
 ### Stairs between floors
 
