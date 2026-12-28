@@ -27,14 +27,14 @@ internal sealed class SmallestFirstPlanner(long seed, GenerationSettings setting
         MapPlan plan = new();
         MapDraft map = PlaceRooms(plan, workflows, rooms);
         Connect(plan, workflows, map.LargestFloor);
-        FillInSettings(workflows, map, plan);
+        FillInSettings(workflows, map);
         return plan;
     }
 
     /// <summary>Chooses the floors, the rooms, and the floor and shape of each room.</summary>
     private MapRooms ChooseRooms(FloorWorkflows workflows)
     {
-        PurposePicker purposes = new(seed, settings.Type, rules, workflows);
+        PurposePicker purposes = new(seed, settings, rules, workflows);
         ChosenFloors floors = PlanningStep.Run("Choose the floors and the floor shape",
             new FloorChooser(seed, settings, rules, workflows, purposes, Warnings).Choose);
         MapRooms rooms = PlanningStep.Run("Choose the rooms",
@@ -77,7 +77,7 @@ internal sealed class SmallestFirstPlanner(long seed, GenerationSettings setting
     }
 
     /// <summary>Fills in what was rolled, so that running the settings again gives the same map.</summary>
-    private void FillInSettings(FloorWorkflows workflows, MapDraft map, MapPlan plan)
+    private void FillInSettings(FloorWorkflows workflows, MapDraft map)
     {
         ChosenFloors floors = map.Rooms.Floors;
         settings.ConnectionType = workflows.ConnectionType;
@@ -86,11 +86,9 @@ internal sealed class SmallestFirstPlanner(long seed, GenerationSettings setting
         settings.NumberOfSecretRooms = floors.SecretRooms.Count;
         settings.NumberOfSecretPaddings = floors.NumberOfPaddings;
         settings.FloorShape = floors.Shape;
+        (settings.BottomFloor, settings.TopFloor) = (floors.Range.Bottom, floors.Range.Top);
+        settings.HiddenFloors = floors.Hidden;
         settings.LargestFloorLevel = floors.Largest;
         (settings.MapHorizontalSize, settings.MapVerticalSize) = (map.StartSize.Width, map.StartSize.Height);
-
-        // An end with a hidden floor is left out, so a rerun hides it again.
-        settings.BottomFloor = plan.BottomFloor < floors.Range.Bottom ? null : floors.Range.Bottom;
-        settings.TopFloor = plan.TopFloor > floors.Range.Top ? null : floors.Range.Top;
     }
 }

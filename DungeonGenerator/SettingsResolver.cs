@@ -6,7 +6,7 @@ internal static class SettingsResolver
     /// <summary>
     /// Decides the scope, loads the type and checks the settings against it.
     /// Changes the object it gets, which is a copy of the caller's: values that are not set become null, or their fixed
-    /// default if they have one, and Scope and Type are filled in.
+    /// default if they have one, and Scope and Type are filled in. So are the ends next to hidden floors.
     /// Nothing else is rolled here: each planning step rolls its own values.
     /// </summary>
     /// <returns>The rules of the type.</returns>
@@ -29,13 +29,14 @@ internal static class SettingsResolver
         // The Room scope gets its own checks when it is built.
         if (settings.Scope == GenerationScope.Map)
         {
+            FillInEnds(settings);
             CheckMapSettings(settings, rules);
         }
 
         return rules;
     }
 
-    // A negative floor is a real value, so BottomFloor, TopFloor and LargestFloorLevel are only "not set" when null.
+    // A negative floor is a real value, so the settings for floors are only "not set" when null.
     private static void ClearUnsetValues(GenerationSettings settings)
     {
         // The spec does not say whether "None" may be written in another case. It may, as with type names.
@@ -54,6 +55,17 @@ internal static class SettingsResolver
         settings.MapVerticalSize = NullIfNegative(settings.MapVerticalSize);
         settings.MaxCorridorWidth = NullIfNegative(settings.MaxCorridorWidth);
         settings.PixelSize = NullIfNegative(settings.PixelSize) ?? GenerationSettings.DefaultPixelSize;
+    }
+
+    /// <summary>A hidden floor is next to the others, so it also says where they end if the caller did not.</summary>
+    private static void FillInEnds(GenerationSettings settings)
+    {
+        if (settings.HiddenFloors is { } hidden)
+        {
+            settings.HiddenFloors = hidden.Distinct().Order().ToList();
+            settings.BottomFloor ??= hidden.Where(floor => floor < 0).Max(floor => (int?)floor) + 1;
+            settings.TopFloor ??= hidden.Where(floor => floor > 0).Min(floor => (int?)floor) - 1;
+        }
     }
 
     private static void CheckMapSettings(GenerationSettings settings, TypeRules rules)
@@ -75,6 +87,18 @@ internal static class SettingsResolver
             throw new ArgumentException(
                 $"LargestFloorLevel is {settings.LargestFloorLevel}, which is outside BottomFloor and TopFloor.");
         }
+
+        foreach (int floor in settings.HiddenFloors ?? [])
+        {
+            if (floor != settings.BottomFloor - 1 && floor != settings.TopFloor + 1)
+            {
+                throw new ArgumentException(
+                    $"HiddenFloors has floor {floor}, which is not directly below BottomFloor or above TopFloor.");
+            }
+        }
+
+        // Every hidden floor has a secret room.
+        RequireAtLeast(settings.HiddenFloors?.Count ?? 0, settings.NumberOfSecretRooms, nameof(settings.NumberOfSecretRooms));
 
         int requiredRooms = rules.GetRequiredRooms();
         RequireAtLeast(1, settings.NumberOfRooms, nameof(settings.NumberOfRooms));

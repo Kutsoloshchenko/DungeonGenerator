@@ -55,6 +55,12 @@ public sealed class GenerationSettings
     /// <summary>Highest floor number: 0 or positive.</summary>
     public int? TopFloor { get; set; }
 
+    /// <summary>
+    /// Floors with nothing but a secret room: the one just below <see cref="BottomFloor"/>, the one just above
+    /// <see cref="TopFloor"/>, or both. Null means roll, an empty list means none. Map scope only.
+    /// </summary>
+    public List<int>? HiddenFloors { get; set; }
+
     /// <summary>The number of the largest floor. Null means the type file decides. Map scope only.</summary>
     public int? LargestFloorLevel { get; set; }
 

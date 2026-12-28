@@ -77,7 +77,8 @@ internal enum GenerationStage
     Coverage = 21,
     FloorLinks = 22,
     LinkPlaces = 23,
-    PaddingPurposes = 24
+    PaddingPurposes = 24,
+    HiddenFloors = 25
 }
 
 /// <summary>What is on the other side of a door.</summary>

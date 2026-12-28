@@ -62,9 +62,28 @@ internal sealed class FloorWorkflows
         return floors == 0 ? 0 : floors * room.MaxPerFloor ?? int.MaxValue;
     }
 
-    /// <summary>A secret room that can be on a hidden floor, and that the other floors cannot have.</summary>
-    /// <param name="range">The floors that are not hidden.</param>
-    public RoomRules? FindForHiddenFloor(List<RoomRules> secrets, int hiddenFloor, FloorRange range) =>
-        secrets.Find(rule => CanBeOn(rule, hiddenFloor)
-            && secrets.Count(other => other == rule) > GetCapacity(rule, range));
+    /// <summary>Finds a secret room for each hidden floor, so that the other floors can have the rest.</summary>
+    /// <param name="range">The floors that are not hidden. Null if they are not chosen yet, and the rest is not checked.</param>
+    /// <returns>One room for each hidden floor, in the same order. Null if there is no way.</returns>
+    public List<RoomRules>? FindForHiddenFloors(List<RoomRules> secrets, List<int> hidden, FloorRange? range)
+    {
+        if (hidden.Count == 0)
+        {
+            return range is null || secrets.TrueForAll(rule =>
+                secrets.Count(other => other == rule) <= GetCapacity(rule, range.Value)) ? [] : null;
+        }
+
+        foreach (RoomRules rule in secrets.Distinct().Where(rule => CanBeOn(rule, hidden[0])))
+        {
+            List<RoomRules> left = [.. secrets];
+            left.Remove(rule);
+
+            if (FindForHiddenFloors(left, hidden[1..], range) is { } others)
+            {
+                return [rule, .. others];
+            }
+        }
+
+        return null;
+    }
 }

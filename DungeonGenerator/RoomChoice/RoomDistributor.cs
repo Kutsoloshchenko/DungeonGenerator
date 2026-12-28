@@ -19,7 +19,7 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
 
         foreach (PlannedRoom room in _normal.Except(_placed).OrderBy(_optional.Contains).ToList())
         {
-            Put(room, PickFloor(_random, room));
+            Put(room, PickFloor(room));
         }
 
         PutSecretRooms();
@@ -90,46 +90,21 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
         }
     }
 
-    /// <summary>Fills the hidden floors that the map needs, and then puts the other secret rooms anywhere.</summary>
+    /// <summary>Gives each hidden floor its secret room, and then puts the others anywhere.</summary>
     private void PutSecretRooms()
     {
-        List<PlannedRoom> secrets = rooms.All.Where(room => room is { IsSecret: true, IsPadding: false }).ToList();
+        List<PlannedRoom> left = rooms.All.Where(room => room is { IsSecret: true, IsPadding: false }).ToList();
+        List<RoomRules> onHidden = workflows.FindForHiddenFloors(
+            left.Select(rooms.GetRule).ToList(), _floors.Hidden, _floors.Range)!;
 
-        foreach (int floor in _floors.Hidden)
+        foreach ((int floor, RoomRules rule) in _floors.Hidden.Zip(onHidden))
         {
-            List<PlannedRoom> left = secrets.Except(_placed).ToList();
-            RoomRules rule = workflows.FindForHiddenFloor(left.Select(rooms.GetRule).ToList(), floor, _floors.Range)!;
-            Put(left.Find(room => rooms.GetRule(room) == rule)!, floor);
+            PlannedRoom room = left.Find(room => rooms.GetRule(room) == rule)!;
+            left.Remove(room);
+            Put(room, floor);
         }
 
-        // Each end can hide one more floor.
-        (bool canHideBelow, bool canHideAbove) = (_floors.CanHideBelow, _floors.CanHideAbove);
-
-        foreach (PlannedRoom room in secrets.Except(_placed).ToList())
-        {
-            (int below, int above) = (_floors.Range.Bottom - 1, _floors.Range.Top + 1);
-            RoomRules rule = rooms.GetRule(room);
-            SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Secrets, room.Id);
-
-            // Each hidden floor is as likely as one of the others. Both are always rolled, so a rerun gives the same.
-            bool isBelow = random.NextInt(0, above - below - 1) == 0;
-            bool isAbove = random.NextInt(0, above - below - 1) == 0;
-
-            if (isBelow && canHideBelow && workflows.CanBeOn(rule, below))
-            {
-                canHideBelow = false;
-                Put(room, below);
-            }
-            else if (isAbove && canHideAbove && workflows.CanBeOn(rule, above))
-            {
-                canHideAbove = false;
-                Put(room, above);
-            }
-            else
-            {
-                Put(room, PickFloor(random, room));
-            }
-        }
+        left.ForEach(room => Put(room, PickFloor(room)));
     }
 
     private void PutPaddings()
@@ -138,7 +113,7 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
         {
             if (rooms.GetAllowedFloors(padding).Exists(floor => CanTakeOneMore(floor, padding)))
             {
-                Put(padding, PickFloor(_random, padding));
+                Put(padding, PickFloor(padding));
                 continue;
             }
 
@@ -152,7 +127,7 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
         !(_placed.Count(other => other.Floor == floor && other.Purpose == room.Purpose) >= rooms.GetRule(room).MaxPerFloor);
 
     /// <summary>Picks a floor that can take one more of this room.</summary>
-    private int PickFloor(SeededRandom random, PlannedRoom room)
+    private int PickFloor(PlannedRoom room)
     {
         List<int> possible = rooms.GetAllowedFloors(room).Where(floor => CanTakeOneMore(floor, room)).ToList();
 
@@ -161,6 +136,6 @@ internal sealed class RoomDistributor(long seed, string? type, FloorWorkflows wo
         List<int> preferred = possible
             .Where(floor => floor == _floors.Largest || _placed.Count(other => other.Floor == floor) < onLargest)
             .ToList();
-        return random.Pick(preferred.Count > 0 ? preferred : possible);
+        return _random.Pick(preferred.Count > 0 ? preferred : possible);
     }
 }

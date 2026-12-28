@@ -1,8 +1,8 @@
 namespace DungeonGenerator;
 
 /// <summary>Picks what the rooms are for. What the map must have always goes first. Planning steps 4 and 6.</summary>
-/// <param name="type">The name of the type, for the errors.</param>
-internal sealed class PurposePicker(long seed, string? type, TypeRules rules, FloorWorkflows workflows)
+internal sealed class PurposePicker(
+    long seed, GenerationSettings settings, TypeRules rules, FloorWorkflows workflows)
 {
     private readonly List<RoomRules> _normalRules = rules.Rooms.Where(rule => !rule.IsSecret).ToList();
     private readonly List<RoomRules> _secretRules = rules.Rooms.Where(rule => rule is { IsSecret: true, Weight: > 0 }).ToList();
@@ -84,16 +84,24 @@ internal sealed class PurposePicker(long seed, string? type, TypeRules rules, Fl
         return picked;
     }
 
-    /// <summary>Picks the secret rooms, from those that a floor of the map can have.</summary>
-    /// <param name="bottomFloor">The bottom floor if it is settled.</param>
-    /// <param name="topFloor">The top floor if it is settled.</param>
-    /// <param name="canLeaveOut">Whether there can be fewer if no floor can have one, because the caller did not ask for them.</param>
-    public List<RoomRules> PickSecret(int count, int paddings, int? bottomFloor, int? topFloor, bool canLeaveOut)
+    /// <summary>
+    /// Picks the secret rooms, from those that a floor of the map can have. There can be fewer if no floor can have one
+    /// and the caller did not ask for them.
+    /// </summary>
+    public List<RoomRules> PickSecret(int count, int paddings)
     {
         // The spec does not say what happens here. Padding also needs the size range of a secret room.
         if (_secretRules.Count == 0 && count + paddings > 0)
         {
-            throw new ArgumentException($"The type {type} has no secret rooms, so it cannot have paddings either.");
+            throw new ArgumentException($"The type {settings.Type} has no secret rooms, so it cannot have paddings either.");
+        }
+
+        List<int> hidden = settings.HiddenFloors ?? [];
+
+        if (hidden.FindIndex(floor => !_secretRules.Exists(rule => workflows.CanBeOn(rule, floor))) is >= 0 and var index)
+        {
+            throw new ArgumentException(
+                $"Floor {hidden[index]} cannot be hidden, because {settings.Type} has no secret room that can be there.");
         }
 
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.Secrets);
@@ -104,7 +112,7 @@ internal sealed class PurposePicker(long seed, string? type, TypeRules rules, Fl
         // which has the floors filled in.
         while (picked.Count < count && possible.Count > 0)
         {
-            RoomRules rule = random.PickWeighted(_secretRules, rule => rule.Weight);
+            RoomRules rule = Pick(_secretRules);
 
             if (possible.Contains(rule))
             {
@@ -112,20 +120,32 @@ internal sealed class PurposePicker(long seed, string? type, TypeRules rules, Fl
             }
         }
 
-        if (picked.Count < count && !canLeaveOut)
+        if (picked.Count < count && settings.NumberOfSecretRooms is not null)
         {
             throw new ArgumentException(
                 $"{_secretRules[0].Purpose} needs floor {_secretRules[0].GetClosestFloor()}, but the map cannot have that floor for it.");
         }
 
+        // Hidden floors set by the caller may need other rooms than the ones that were picked.
+        if (workflows.FindForHiddenFloors(picked, hidden, null) is null)
+        {
+            for (int i = 0; i < hidden.Count; i++)
+            {
+                picked[i] = Pick(_secretRules.Where(rule => workflows.CanBeOn(rule, hidden[i])).ToList());
+            }
+        }
+
         return picked;
+
+        RoomRules Pick(List<RoomRules> rules) => random.PickWeighted(rules, rule => rule.Weight);
 
         // One floor past the closest one is enough to find a floor above or below ground.
         bool HasFloor(RoomRules rule)
         {
-            int bottom = bottomFloor ?? Math.Min(0, rule.GetClosestFloor()) - 1;
-            int top = topFloor ?? Math.Max(0, rule.GetClosestFloor()) + 1;
-            return workflows.GetAllowedFloors(rule, new FloorRange(bottom, top)).Count > 0;
+            int bottom = settings.BottomFloor ?? Math.Min(0, rule.GetClosestFloor()) - 1;
+            int top = settings.TopFloor ?? Math.Max(0, rule.GetClosestFloor()) + 1;
+            return hidden.Exists(floor => workflows.CanBeOn(rule, floor))
+                || workflows.GetAllowedFloors(rule, new FloorRange(bottom, top)).Count > 0;
         }
     }
 

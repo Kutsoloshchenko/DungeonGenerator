@@ -225,8 +225,9 @@ public class AdjacentMapTests
                 Assert.Equal(isBelow ? "secret_ladder_down" : "secret_ladder_up",
                     Assert.Single(map.Plan.Stairs, stairs => stairs.LeadsToFloor == room.Floor).Item);
 
-                // A rerun rolls the hidden floor again.
-                Assert.Null(isBelow ? map.Settings.BottomFloor : map.Settings.TopFloor);
+                // The resolved settings list it apart from the other floors.
+                Assert.Contains(room.Floor, map.Settings.HiddenFloors!);
+                Assert.Equal(room.Floor, isBelow ? map.Settings.BottomFloor - 1 : map.Settings.TopFloor + 1);
             }
         });
 

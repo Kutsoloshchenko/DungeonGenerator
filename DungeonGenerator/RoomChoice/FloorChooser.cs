@@ -7,57 +7,37 @@ internal sealed class FloorChooser(
     long seed, GenerationSettings settings, TypeRules rules, FloorWorkflows workflows, PurposePicker purposes,
     List<string> warnings)
 {
-    /// <summary>What is settled before the floors are chosen, by the caller or by an earlier choice.</summary>
-    /// <param name="CanAddRooms">Whether the number of rooms is raised if it is too low for the floors.</param>
-    /// <param name="Shape">None if there is a choice.</param>
-    /// <param name="Bottom">Null if there is a choice. The same goes for the other floors.</param>
-    private sealed record Settled(
-        int NumberOfRooms, bool CanAddRooms, FloorShape Shape, int? Bottom, int? Top, int? Largest);
-
     /// <summary>One way to choose the floors.</summary>
     /// <param name="Rolled">The floors from the ranges of the type.</param>
-    /// <param name="HidesBelow">Whether there is a hidden floor below the others.</param>
-    /// <param name="HidesAbove">Whether there is a hidden floor above the others.</param>
+    /// <param name="HidesBelow">Whether there has to be a hidden floor below the others.</param>
+    /// <param name="HidesAbove">Whether there has to be a hidden floor above the others.</param>
     private sealed record Attempt(
-        int NumberOfRooms, Settled Settled, FloorRange Rolled, List<RoomRules> Secrets, bool HidesBelow, bool HidesAbove);
+        int NumberOfRooms, FloorRange Rolled, List<RoomRules> Secrets, bool HidesBelow, bool HidesAbove)
+    {
+        /// <summary>The floors that have to be hidden, if the others are these.</summary>
+        public List<int> GetHidden(FloorRange range)
+        {
+            List<int> below = HidesBelow ? [range.Bottom - 1] : [];
+            List<int> above = HidesAbove ? [range.Top + 1] : [];
+            return [.. below, .. above];
+        }
+    }
 
     public ChosenFloors Choose()
     {
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.RoomCount);
-        Settled settled = new(
-            settings.NumberOfRooms ?? RollCount(random, rules.NumberOfRooms), settings.NumberOfRooms is null,
-            settings.FloorShape, settings.BottomFloor, settings.TopFloor, settings.LargestFloorLevel);
+        int numberOfRooms = settings.NumberOfRooms ?? RollCount(random, rules.NumberOfRooms);
 
+        // Every hidden floor that the caller set needs a secret room.
         random = SeededRandom.ForStage(seed, GenerationStage.SecretCounts);
-        int secretRooms = settings.NumberOfSecretRooms ?? RollCount(random, rules.NumberOfSecretRooms);
+        int secretRooms = settings.NumberOfSecretRooms
+            ?? Math.Max(RollCount(random, rules.NumberOfSecretRooms), settings.HiddenFloors?.Count ?? 0);
         int paddings = settings.NumberOfSecretPaddings ?? RollCount(random, rules.NumberOfSecretPaddings);
 
-        ChosenFloors chosen = Choose(settled, secretRooms, paddings, canLeaveOutSecrets: settings.NumberOfSecretRooms is null);
+        List<RoomRules> secrets = purposes.PickSecret(secretRooms, paddings);
+        WarnAboutLeftOut(secretRooms - secrets.Count);
 
-        // A rerun has the other values filled in, which can lead to other floors. So the ones it would choose are used.
-        while (chosen.Hidden.Count > 0 && Settle(chosen) is var next && next != settled)
-        {
-            settled = next;
-            chosen = Choose(settled, chosen.SecretRooms.Count, paddings, canLeaveOutSecrets: false);
-        }
-
-        return chosen;
-
-        // The end with a hidden floor is left out of the resolved settings, so a rerun hides it again.
-        static Settled Settle(ChosenFloors chosen) => new(
-            chosen.NumberOfRooms, false, chosen.Shape,
-            chosen.Hidden.Contains(chosen.Range.Bottom - 1) ? null : chosen.Range.Bottom,
-            chosen.Hidden.Contains(chosen.Range.Top + 1) ? null : chosen.Range.Top,
-            chosen.Largest);
-    }
-
-    private ChosenFloors Choose(Settled settled, int numberOfSecretRooms, int paddings, bool canLeaveOutSecrets)
-    {
-        List<RoomRules> secrets = purposes.PickSecret(
-            numberOfSecretRooms, paddings, settled.Bottom, settled.Top, canLeaveOutSecrets);
-        WarnAboutLeftOut(numberOfSecretRooms - secrets.Count);
-
-        SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.Floors);
+        random = SeededRandom.ForStage(seed, GenerationStage.Floors);
         int highestBottom = rules.BottomFloor.Max ?? 0;
         int lowestTop = rules.TopFloor.Min ?? 0;
         int rolledBottom = random.NextInt(Math.Min(rules.BottomFloor.Min ?? 0, highestBottom), highestBottom);
@@ -65,16 +45,16 @@ internal sealed class FloorChooser(
 
         while (true)
         {
-            if (TryChoose(settled, new FloorRange(rolledBottom, rolledTop), secrets, paddings) is { } chosen)
+            if (TryChoose(numberOfRooms, new FloorRange(rolledBottom, rolledTop), secrets, paddings) is { } chosen)
             {
                 return chosen;
             }
 
-            if (!canLeaveOutSecrets || secrets.Count == 0)
+            if (settings.NumberOfSecretRooms is not null || secrets.Count == 0)
             {
                 throw new ArgumentException(
-                    $"{settings.Type} has no floors that work for {settled.NumberOfRooms} rooms and {secrets.Count} secret rooms."
-                    + $" The floor shape is {settled.Shape}.");
+                    $"{settings.Type} has no floors that work for {numberOfRooms} rooms and {secrets.Count} secret rooms."
+                    + $" The floor shape is {settings.FloorShape}.");
             }
 
             secrets.RemoveAt(secrets.Count - 1);
@@ -86,28 +66,37 @@ internal sealed class FloorChooser(
         warnings.AddRange(Enumerable.Repeat("A secret room was left out, because no floor can have it.", secretRooms));
 
     /// <summary>
-    /// Finds the floors that the list of rooms needs, and additional ones. Hidden floors are only used if there is no
-    /// other way.
+    /// Finds the floors that the list of rooms needs, and additional ones. Unless the caller set the hidden floors, they
+    /// are only used here if there is no other way.
     /// </summary>
     /// <returns>Null if no floors work.</returns>
-    private ChosenFloors? TryChoose(Settled settled, FloorRange rolled, List<RoomRules> secrets, int paddings)
+    private ChosenFloors? TryChoose(int fewestRooms, FloorRange rolled, List<RoomRules> secrets, int paddings)
     {
-        FloorRange needed = GetNeededFloors(settled, settled.NumberOfRooms, secrets);
-        int mostRooms = settled.CanAddRooms
-            ? Math.Max(settled.NumberOfRooms,
-                rules.GetRequiredRooms() + needed.Top - needed.Bottom + FloorOutline.GetRoomsNeeded(settled.Shape))
-            : settled.NumberOfRooms;
+        // The number of rooms is raised if it was rolled and is too low for the floors.
+        FloorRange needed = GetNeededFloors(fewestRooms, secrets);
+        int mostRooms = settings.NumberOfRooms ?? Math.Max(fewestRooms,
+            rules.GetRequiredRooms() + needed.Top - needed.Bottom + FloorOutline.GetRoomsNeeded(settings.FloorShape));
 
-        foreach ((bool hidesBelow, bool hidesAbove) in new[] { (false, false), (true, false), (false, true), (true, true) })
+        foreach ((bool hidesBelow, bool hidesAbove) in GetWaysToHide())
         {
-            for (int numberOfRooms = settled.NumberOfRooms; numberOfRooms <= mostRooms; numberOfRooms++)
+            for (int numberOfRooms = fewestRooms; numberOfRooms <= mostRooms; numberOfRooms++)
             {
-                Attempt attempt = new(numberOfRooms, settled, rolled, secrets, hidesBelow, hidesAbove);
+                Attempt attempt = new(numberOfRooms, rolled, secrets, hidesBelow, hidesAbove);
 
-                if (FindFloors(attempt, settled.Shape) is { } floors)
+                if (FindFloors(attempt, settings.FloorShape) is { } floors)
                 {
-                    FloorShape shape = ChooseShape(attempt, GetLargestFloor(settled, floors));
-                    return Finish(attempt, FindFloors(attempt, shape)!.Value, shape, paddings);
+                    FloorShape shape = ChooseShape(attempt, GetLargestFloor(floors));
+                    FloorRange range = FindFloors(attempt, shape)!.Value;
+                    return new ChosenFloors
+                    {
+                        Range = range,
+                        Hidden = settings.HiddenFloors ?? RollHidden(attempt, range),
+                        Largest = GetLargestFloor(range),
+                        Shape = shape,
+                        NumberOfRooms = numberOfRooms,
+                        SecretRooms = secrets,
+                        NumberOfPaddings = paddings
+                    };
                 }
             }
         }
@@ -115,23 +104,53 @@ internal sealed class FloorChooser(
         return null;
     }
 
-    private ChosenFloors Finish(Attempt attempt, FloorRange range, FloorShape shape, int paddings) => new()
+    /// <summary>Whether there is a hidden floor below and above the others, in the order to try.</summary>
+    private List<(bool Below, bool Above)> GetWaysToHide()
     {
-        Range = range,
-        Hidden = [.. attempt.HidesBelow ? [range.Bottom - 1] : Array.Empty<int>(), .. attempt.HidesAbove ? [range.Top + 1] : Array.Empty<int>()],
+        if (settings.HiddenFloors is { } hidden)
+        {
+            return [(hidden.Exists(floor => floor < 0), hidden.Exists(floor => floor > 0))];
+        }
 
-        // An end can only get a hidden floor if it is as low or high as rolled, and not moved because of the rooms.
-        // Otherwise a rerun, which has the other end filled in, could choose this end in another way.
-        CanHideBelow = attempt.Settled.Bottom is null && !attempt.HidesBelow
-            && range.Bottom == attempt.Rolled.Bottom && range.Bottom > (rules.BottomFloor.Min ?? 0),
-        CanHideAbove = attempt.Settled.Top is null && !attempt.HidesAbove
-            && range.Top == attempt.Rolled.Top && range.Top < (rules.TopFloor.Max ?? 0),
-        Largest = GetLargestFloor(attempt.Settled, range),
-        Shape = shape,
-        NumberOfRooms = attempt.NumberOfRooms,
-        SecretRooms = attempt.Secrets,
-        NumberOfPaddings = paddings
-    };
+        List<(bool Below, bool Above)> ways = [(false, false), (true, false), (false, true), (true, true)];
+        ways.RemoveAll(way => (way.Below && settings.BottomFloor is not null) || (way.Above && settings.TopFloor is not null));
+        return ways;
+    }
+
+    /// <summary>
+    /// Rolls whether secret rooms get the floor just below or above the others, on top of the hidden floors that the map
+    /// needs. The type has to allow that floor, and the caller must not have set that end.
+    /// </summary>
+    private List<int> RollHidden(Attempt attempt, FloorRange range)
+    {
+        SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.HiddenFloors);
+        List<int> hidden = attempt.GetHidden(range);
+        List<int> possible = [];
+
+        if (settings.BottomFloor is null && range.Bottom > (rules.BottomFloor.Min ?? 0))
+        {
+            possible.Add(range.Bottom - 1);
+        }
+
+        if (settings.TopFloor is null && range.Top < (rules.TopFloor.Max ?? 0))
+        {
+            possible.Add(range.Top + 1);
+        }
+
+        foreach (int floor in possible.Except(hidden))
+        {
+            // For each secret room, the hidden floor is as likely as one of the others.
+            List<int> more = [.. hidden, floor];
+
+            if (attempt.Secrets.Exists(rule => workflows.CanBeOn(rule, floor) && random.NextInt(0, range.Top - range.Bottom + 1) == 0)
+                && workflows.FindForHiddenFloors(attempt.Secrets, more, range) is not null)
+            {
+                hidden = more;
+            }
+        }
+
+        return hidden.Order().ToList();
+    }
 
     /// <summary>
     /// The floors with normal rooms. If the rooms do not fit on the rolled floors, more are added within the ranges of
@@ -140,19 +159,12 @@ internal sealed class FloorChooser(
     /// <returns>Null if the rooms cannot fill any floors that work for all of them.</returns>
     private FloorRange? FindFloors(Attempt attempt, FloorShape shape)
     {
-        (int numberOfRooms, Settled settled, FloorRange rolled, List<RoomRules> secrets, bool hidesBelow, bool hidesAbove) = attempt;
-
-        if ((hidesBelow && settled.Bottom is not null) || (hidesAbove && settled.Top is not null))
-        {
-            return null;
-        }
-
-        FloorRange needed = GetNeededFloors(settled, numberOfRooms, []);
-        FloorRange withSecrets = GetNeededFloors(settled, numberOfRooms, secrets);
-        int lowest = settled.Bottom ?? Math.Min(rolled.Bottom, withSecrets.Bottom);
-        int highest = settled.Top ?? Math.Max(rolled.Top, withSecrets.Top);
-        int lowestPossible = settled.Bottom ?? Math.Min(lowest, rules.BottomFloor.Min ?? 0);
-        int highestPossible = settled.Top ?? Math.Max(highest, rules.TopFloor.Max ?? 0);
+        FloorRange needed = GetNeededFloors(attempt.NumberOfRooms, []);
+        FloorRange withSecrets = GetNeededFloors(attempt.NumberOfRooms, attempt.Secrets);
+        int lowest = settings.BottomFloor ?? Math.Min(attempt.Rolled.Bottom, withSecrets.Bottom);
+        int highest = settings.TopFloor ?? Math.Max(attempt.Rolled.Top, withSecrets.Top);
+        int lowestPossible = settings.BottomFloor ?? Math.Min(lowest, rules.BottomFloor.Min ?? 0);
+        int highestPossible = settings.TopFloor ?? Math.Max(highest, rules.TopFloor.Max ?? 0);
 
         // The spec does not say which additional floor is left out if there are not enough rooms for all of them.
         // The upper ones are, until the lower ones have rooms.
@@ -161,20 +173,10 @@ internal sealed class FloorChooser(
             from top in Enumerable.Range(needed.Top, highestPossible - needed.Top + 1)
             orderby Math.Max(0, lowest - bottom) + Math.Max(0, top - highest), bottom, top descending
             let range = new FloorRange(bottom, top)
-            where HaveSecretsAFloor(range)
-                && purposes.PickNormal(numberOfRooms, range, GetLargestFloor(settled, range), shape) is not null
+            where workflows.FindForHiddenFloors(attempt.Secrets, attempt.GetHidden(range), range) is not null
+                && purposes.PickNormal(attempt.NumberOfRooms, range, GetLargestFloor(range), shape) is not null
             select (FloorRange?)range;
         return ranges.FirstOrDefault();
-
-        bool HaveSecretsAFloor(FloorRange range)
-        {
-            List<RoomRules> left = [.. secrets];
-
-            // A hidden floor has one secret room, which can only be there.
-            return (!hidesBelow || (workflows.FindForHiddenFloor(left, range.Bottom - 1, range) is { } below && left.Remove(below)))
-                && (!hidesAbove || (workflows.FindForHiddenFloor(left, range.Top + 1, range) is { } above && left.Remove(above)))
-                && left.TrueForAll(rule => left.Count(other => other == rule) <= workflows.GetCapacity(rule, range));
-        }
     }
 
     /// <summary>
@@ -182,18 +184,18 @@ internal sealed class FloorChooser(
     /// required and scaling room.
     /// </summary>
     /// <param name="secrets">The secret rooms that need a floor too.</param>
-    private FloorRange GetNeededFloors(Settled settled, int numberOfRooms, List<RoomRules> secrets)
+    private FloorRange GetNeededFloors(int numberOfRooms, List<RoomRules> secrets)
     {
-        int largest = settled.Largest ?? 0;
+        int largest = settings.LargestFloorLevel ?? 0;
         FloorRange range = new(
-            settled.Bottom ?? Math.Min(largest, rules.BottomFloor.Max ?? 0),
-            settled.Top ?? Math.Max(largest, rules.TopFloor.Min ?? 0));
+            settings.BottomFloor ?? Math.Min(largest, rules.BottomFloor.Max ?? 0),
+            settings.TopFloor ?? Math.Max(largest, rules.TopFloor.Min ?? 0));
         List<RoomRules> list = [.. purposes.PickRequired(numberOfRooms, _ => int.MaxValue), .. secrets];
 
         // A new top floor can take the only floor of a room that has to be on the top floor, so this starts over.
         while (list.Find(rule => workflows.GetCapacity(rule, range) < list.Count(other => other == rule)) is { } rule)
         {
-            if (FindLargerRange(settled, range, rule) is { } larger)
+            if (FindLargerRange(range, rule) is { } larger)
             {
                 range = larger;
                 continue;
@@ -213,7 +215,7 @@ internal sealed class FloorChooser(
     }
 
     /// <summary>Adds the closest floors that can hold more of a room. Null if there are none.</summary>
-    private FloorRange? FindLargerRange(Settled settled, FloorRange range, RoomRules rule)
+    private FloorRange? FindLargerRange(FloorRange range, RoomRules rule)
     {
         int capacity = workflows.GetCapacity(rule, range);
         int furthest = Math.Max(Math.Abs(rule.OnFloors.Min ?? 0), Math.Abs(rule.OnFloors.Max ?? 0))
@@ -225,8 +227,8 @@ internal sealed class FloorChooser(
                     range with { Top = Math.Max(range.Top, distance) }, range with { Bottom = Math.Min(range.Bottom, -distance) }
                 }
                 .OrderBy(larger => larger.Top > (rules.TopFloor.Max ?? 0)))
-            .Where(larger => (settled.Bottom is null || larger.Bottom == range.Bottom)
-                && (settled.Top is null || larger.Top == range.Top))
+            .Where(larger => (settings.BottomFloor is null || larger.Bottom == range.Bottom)
+                && (settings.TopFloor is null || larger.Top == range.Top))
             .Where(larger => workflows.GetCapacity(rule, larger) > capacity)
             .Cast<FloorRange?>()
             .FirstOrDefault();
@@ -234,17 +236,17 @@ internal sealed class FloorChooser(
 
     /// <summary>The largest floor if the map has these floors.</summary>
     // The type file may name a floor this map does not have. The closest one is used then.
-    private int GetLargestFloor(Settled settled, FloorRange range) =>
-        settled.Largest ?? Math.Clamp(rules.LargestFloorLevel, range.Bottom, range.Top);
+    private int GetLargestFloor(FloorRange range) =>
+        settings.LargestFloorLevel ?? Math.Clamp(rules.LargestFloorLevel, range.Bottom, range.Top);
 
-    /// <summary>Rolls a shape that the largest floor gets enough rooms for, if it can have one and none is settled.</summary>
+    /// <summary>Rolls a shape that the largest floor gets enough rooms for, if it can have one and the caller set none.</summary>
     private FloorShape ChooseShape(Attempt attempt, int largestFloor)
     {
         List<FloorShape> possible = workflows.Get(largestFloor).GetFloorShapes();
 
-        if (attempt.Settled.Shape != FloorShape.None || possible.Count == 0)
+        if (settings.FloorShape != FloorShape.None || possible.Count == 0)
         {
-            return attempt.Settled.Shape;
+            return settings.FloorShape;
         }
 
         List<FloorShape> shapes = possible.Where(shape => FindFloors(attempt, shape) is not null).ToList();
