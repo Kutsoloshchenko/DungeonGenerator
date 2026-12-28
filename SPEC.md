@@ -250,7 +250,7 @@ Holds only what pixels cannot show:
 | solid_floor, difficult_floor | any area | yes |
 | wall, water, chasm | any area | no |
 | bridge | any area; does not have to touch walls or other floors | yes |
-| window, broken_window, battlement | 1×1, in a wall | no |
+| window, broken_window, battlement | 1×1 to 1×4, in line with the wall | no |
 | door, open_doorway, secret_door | 1×1, in a wall | yes |
 | double_door | 1×2, in line with the wall | yes |
 | gate | 1×4, in line with the wall | yes |
@@ -368,6 +368,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `Doors` | Door IDs that can be used: `door`, `double_door`, `gate`, `open_doorway`. Used for rooms without their own list, and for the way into the map (section 10) |
 | `HallwayDoors` | The same for doors of hallways. If left out or empty, `Doors` is used |
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
+| `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` of a room, for each hallway |
 | `Rooms` | List of room purposes, below |
 
 Each entry in `Rooms`:
@@ -390,6 +391,8 @@ Each entry in `Rooms`:
 | `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
 | `MinArmWidth` | How wide each arm of an LShape room is at least, walls not included. 1 if left out |
 | `Doors` | Door IDs this room allows, for a secret room `secret_door`. If left out or empty, the `Doors` of the type is used |
+| `MaxWindows` | How many wall squares of this room can be windows, all together. 0 means none, left out means no limit |
+| `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
 | `Required` | Items that must appear; each entry lists one or more alternatives, a `Count`, and a `Size` for continuous items |
 | `Optional` | Items that may appear, each with a `Weight`, and a `Size` for continuous items |
 | `OptionalCount` | How many optional objects to try to place; this sets how full the room is |
@@ -451,6 +454,12 @@ A shortened `Village.json` with one room:
       "LongSide": { "Min": 5, "Max": 8 },
       "Shapes": ["Rectangle"],
       "Doors": ["door"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 25 },
+        { "Size": 2, "Weight": 60 },
+        { "Size": 3, "Weight": 15 }
+      ],
       "Required": [
         { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 } }
       ],
@@ -485,6 +494,18 @@ Doors by room:
 | Way into the map | `door` |
 
 SecretRoom lists `secret_door`. On a hidden floor its way in is a secret ladder instead.
+
+Windows by room, with the weights of each size:
+
+| Rooms | `MaxWindows` | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|---|
+| LivingRoom | 8 | 10 | 40 | 30 | 20 |
+| DiningRoom, Hall | 6 | 10 | 40 | 30 | 20 |
+| Kitchen | 6 | 40 | 50 | 10 | |
+| Bedroom | 6 | 25 | 60 | 15 | |
+| Attic | 2 | 75 | 25 | | |
+| Hallways | 12 | 40 | 40 | 20 | |
+| Storage, Cellar, SecretRoom | 0 | | | | |
 
 | Rooms | Weight |
 |---|---|
@@ -802,13 +823,37 @@ Planning returns a `MapPlan`:
 | ID, purpose, floor, secret or not | Which room it is |
 | Position, size, shape | Where it is on the map, walls included |
 | Connections | One per door: position, door kind, and whether it leads to a room, a corridor, a hallway or outside |
-| Outside wall squares | Where windows can go. Empty means the room has no outside wall |
+| Outside wall squares | Outside walls without the doors in them. Empty means the room has no outside wall |
+| Windows | Kind and squares of each window |
 
 Two rooms can share a wall without being connected.
 
+### Windows
+
+**Not built yet.** Windows are added once the map plan is finished, and before anything is placed in the rooms. This step works on the plan and never asks how a floor was made, so it is the same for every kind of floor. It does not change rooms or doors.
+
+**Which rooms:** every room and hallway on floor 0 and up that has an outside wall, unless its maximum is 0. Secret rooms and paddings never have windows. If `Windows` of the type is empty, there are none at all.
+
+**Free squares:** outside wall squares that are not a door and have no stairs or ladder directly inside. A corner of a room is never free. Furniture in front of windows is part of the furniture rules.
+
+**Steps for each room or hallway:**
+
+1. Group the free squares by wall. A wall is one straight side of the room. A door can split it into rows, which still count as one wall.
+2. Divide `MaxWindows` over the walls by their free squares: with 6, walls of 4 and 8 free squares get 2 and 4. The shares are rounded so that they add up to `MaxWindows`. If no wall can use its share, because every size the room allows is larger, the wall with the most free squares gets all of it.
+3. For each wall:
+   1. **Size:** roll one size for the whole wall by weight, from the sizes that fit in its longest row and in its share. If none fits, the wall gets no windows.
+   2. **Number:** roll from 1 up to one for every 4 free squares, rounded up, but never more than fit in the rows and the share. All these numbers are equally likely.
+   3. **Rows:** each window goes to the row that has the most space for it.
+   4. **Places:** the windows of a row are spread evenly, with at least 1 wall square between two of them. Squares that cannot be divided go to the ends of the row first, so windows avoid corners where they can. A window can be next to a door.
+4. The kind of each window is rolled from `Windows`.
+
+So every room with a free outside wall gets at least one window, unless its `MaxWindows` is too small for the sizes it allows. The maximum is never exceeded.
+
+One wall never mixes sizes, but different walls and rooms can have different ones. Symmetry for rectangular houses comes later. Other floor shapes do not need it.
+
 ### Filling a room
 
-1. Draw the floor, walls and doors from the plan, then add windows to outside walls on floor 0 and up.
+1. Draw the floor, walls, doors and windows from the plan.
 2. Take the item lists for this purpose from the type file, and drop anything too large for the room.
 3. Place required furniture, then optional furniture, then clutter and lights.
 4. Check the placement rules.
@@ -883,3 +928,5 @@ The whole workflow is built for Village first, from the top down. Other types ar
 | 8. More types | Crypt works by adding `Crypt.json`, with no code changes. Then TownHouse, Manor and Dungeon, the Terrain generator for Forest, and traps, enemies and loot |
 
 Every phase includes tests that the same seed gives the same output. Tests also use a small made-up type file with different settings from Village, so Village-only assumptions are caught early.
+
+**Test houses:** a small set of finished map plans is saved as JSON with the tests. The steps that come after the map plan, such as windows and furniture, are tested on them, so no map has to be generated first. It is a quick check, not a full one. The set has real houses and a few hand-made ones for special cases.
