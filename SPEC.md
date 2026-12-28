@@ -48,6 +48,7 @@ If a value is present, it is used. If it is not set, it takes the fixed default 
 - **`Type` and `RoomPurpose`:** missing, `null`, empty or `"None"`. These are strings, because their values come from the type files.
 - **Numbers:** missing, `null` or negative.
 - **`BottomFloor`, `TopFloor` and `LargestFloorLevel`:** missing or `null` only, because a negative floor number is a real value.
+- **`HiddenFloors`:** missing or `null` only, because an empty list means that there are none.
 
 | Field | Values | If not set | Used by |
 |---|---|---|---|
@@ -67,6 +68,7 @@ If a value is present, it is used. If it is not set, it takes the fixed default 
 | `FloorShape` | Rectangle, LShape, TShape, UShape | rolled | Map, on floors with Adjacent |
 | `BottomFloor` | 0 or negative | rolled by type | Map |
 | `TopFloor` | 0 or positive | rolled by type | Map |
+| `HiddenFloors` | list of floor numbers: the one just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none | rolled with the secret rooms (section 10) | Map |
 | `LargestFloorLevel` | any floor number | taken from the type file | Map |
 | `PixelSize` | 1 or more | 70 | passed to the manifest only |
 
@@ -758,7 +760,7 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - **Same look:** both use the size range of the secret room and are placed by the same rules, so a padding cannot be told from a secret room.
 - **Padding:** walls around an empty floor, with no door and no items. It can appear on maps with no secret rooms. It is only used on `Adjacent` floors, because corridor floors already have gaps between rooms.
 - **Way in:** a secret room is a dead end, so it has exactly one. It is a secret door, from its own `Doors` list. It can lead to any normal room, a hallway or a corridor.
-- **Hidden floors:** a hidden floor has one secret room and nothing else, such as a secret cellar under a house. When a secret room gets its floor, it can also roll the floor just below or above the others. The type file must allow that floor, and the caller must not have set that end of the floor range. A hidden floor gets its own files, and does not count as the top floor for attics. In the resolved settings, that end of the floor range is left out, so a rerun rolls it again.
+- **Hidden floors:** a hidden floor has one secret room and nothing else, such as a secret cellar under a house. When a secret room gets its floor, it can also roll the floor just below or above the others. The type file must allow that floor, and the caller must not have set that end of the floor range. A hidden floor gets its own files, and does not count as the top floor for attics. The resolved settings list it in `HiddenFloors`, while `BottomFloor` and `TopFloor` hold the other floors, so a rerun hides the same floors.
 - **Secret ladders:** only used to reach a hidden floor. They can be in any room, hallway or corridor of the floor next to it. The end there is `secret_ladder_up` or `secret_ladder_down`. The end inside the secret room is a normal ladder, because it is only secret from outside.
 
 ### Connections
