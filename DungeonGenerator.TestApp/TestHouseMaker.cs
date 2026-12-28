@@ -1,0 +1,29 @@
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace DungeonGenerator.TestApp;
+
+/// <summary>Makes the saved houses of the tests again. Only needed when the plan classes or the generator change.</summary>
+internal static class TestHouseMaker
+{
+    /// <summary>
+    /// Plans every house in a folder again from the seed and settings in its file, and saves the plan there. A house
+    /// without a seed is made by hand, and keeps its plan. It only gets the default value of new properties.
+    /// </summary>
+    public static void MakeAll(string folder, string rulesPath)
+    {
+        JsonSerializer serializer = JsonSerializer.Create(RoomGenerator.SerializerSettings);
+
+        foreach (string file in Directory.GetFiles(folder, "*.json"))
+        {
+            JObject house = JObject.Parse(File.ReadAllText(file));
+            MapPlan plan = house["Seed"] is { } seed
+                ? RoomGenerator.Generate((long)seed, house["Settings"]!.ToString(), rulesPath).Plan!
+                : house["Plan"]!.ToObject<MapPlan>(serializer)!;
+
+            house["Plan"] = JObject.FromObject(plan, serializer);
+            File.WriteAllText(file, house.ToString());
+            Console.WriteLine($"Saved {file}");
+        }
+    }
+}

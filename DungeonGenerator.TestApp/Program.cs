@@ -9,9 +9,16 @@ internal static class Program
 
     /// <param name="args">
     /// The settings file next to the app, MapSettings.json if left out. Then the seed, random if left out.
+    /// Or "houses" and a folder, to make the saved houses of the tests again.
     /// </param>
     private static void Main(string[] args)
     {
+        if (args is ["houses", string folder])
+        {
+            TestHouseMaker.MakeAll(folder, RulesPath);
+            return;
+        }
+
         long seed = args.Length > 1 ? long.Parse(args[1]) : CreateSeed();
         string settingsPath = Path.Combine(AppContext.BaseDirectory, args.Length > 0 ? args[0] : "MapSettings.json");
         string settingsJson = File.ReadAllText(settingsPath);
