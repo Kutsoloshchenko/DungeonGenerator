@@ -655,7 +655,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 **Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each one gets the first use that works:
 
 1. **Decoys:** one or more secret paddings, at most 2 extra ones per floor.
-2. **A general room:** a room with `CanFillVirtualRooms`, if the space is in its size range and it can get a door to an open room or hallway. Its `OnFloors`, `TopFloorOnly` and `MaxPerFloor` still count, but the `Max` of its `Count` does not, because it is an extra room. If several rooms are possible, one is picked by `Weight`.
+2. **A general room:** a room with `CanFillVirtualRooms`, if the space is in its size range and it can get a door to an open room or hallway. Its `OnFloors`, `TopFloorOnly` and `MaxPerFloor` still count, but the `Max` of its `Count` does not, because it is an extra room. If several rooms are possible, each is equally likely, because required rooms often have no `Weight`.
 3. **Cut off:** if it is at the outside of the floor, it is removed, with a warning that the shape can be irregular. A part that another floor lies over or under is never cut off.
 4. **Solid wall:** a small gap that nothing fits in.
 
