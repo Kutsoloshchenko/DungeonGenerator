@@ -7,9 +7,9 @@ public class SmokeTest
     public void A_village_with_a_cellar_and_an_upper_floor_is_planned()
     {
         GenerationSettings settings = new() { Type = "Village", NumberOfSecretRooms = 1, NumberOfSecretPaddings = 1 };
-        TypeRules rules = SettingsResolver.Resolve(21, settings, RulesFolder.Shipped);
+        TypeRules rules = SettingsService.Resolve(21, settings, RulesFolder.Shipped);
 
-        MapPlan plan = new SmallestFirstPlanner(21, settings, rules).Plan();
+        MapPlan plan = new MapPlannerService(21, settings, rules).Plan();
 
         Assert.True(plan.BottomFloor < 0 && plan.TopFloor > 0);
         Assert.Contains(plan.Rooms.SelectMany(room => room.Connections), door => door.LeadsTo == ConnectionTarget.Outside);

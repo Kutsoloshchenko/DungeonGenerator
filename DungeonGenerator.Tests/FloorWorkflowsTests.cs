@@ -10,7 +10,7 @@ public class FloorWorkflowsTests
         GenerationSettings settings = new() { ConnectionType = ConnectionType.Adjacent };
 
         FloorWorkflows workflows = FloorWorkflows.Choose(1, settings, rules);
-        Assert.IsType<CorridorWorkflow>(workflows.Get(-1));
+        Assert.IsType<CorridorGeneratorService>(workflows.Get(-1));
         Assert.IsType<AdjacentGeneratorService>(workflows.Get(0));
 
         rules.UndergroundConnectionTypes = [];

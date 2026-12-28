@@ -16,7 +16,7 @@ namespace DungeonGenerator;
 /// <item>Cut off the rest, or make it solid wall: <see cref="CutOffVirtualRooms"/>.</item>
 /// <item>Add the doors: <see cref="AddDoors"/>.</item>
 /// </list>
-/// Between these steps, <see cref="SmallestFirstPlanner"/> does what concerns all floors of a map, also those with
+/// Between these steps, <see cref="MapPlannerService"/> does what concerns all floors of a map, also those with
 /// corridors: putting rooms on floors, and going through the floors from the largest one outward.
 /// </summary>
 internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : FloorWorkflow

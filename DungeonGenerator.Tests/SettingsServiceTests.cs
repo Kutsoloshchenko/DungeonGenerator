@@ -3,11 +3,11 @@ using Newtonsoft.Json.Linq;
 
 namespace DungeonGenerator.Tests;
 
-public sealed class SettingsResolverTests : IDisposable
+public sealed class SettingsServiceTests : IDisposable
 {
     private readonly RulesFolder _folder = new();
 
-    public SettingsResolverTests() => _folder.Add("Burrow", RulesFolder.SmallType());
+    public SettingsServiceTests() => _folder.Add("Burrow", RulesFolder.SmallType());
 
     public void Dispose() => _folder.Dispose();
 
@@ -22,7 +22,7 @@ public sealed class SettingsResolverTests : IDisposable
     {
         GenerationSettings settings = new() { Type = "Village", Scope = scope, RoomPurpose = purpose };
 
-        SettingsResolver.Resolve(1, settings, RulesFolder.Shipped);
+        SettingsService.Resolve(1, settings, RulesFolder.Shipped);
 
         Assert.Equal(expected, settings.Scope);
     }
@@ -143,9 +143,9 @@ public sealed class SettingsResolverTests : IDisposable
         _folder.Add("Burrow", json);
 
         Resolve(new() { NumberOfRooms = 2 });
-        SettingsResolver.Resolve(1, new() { Type = "Village", NumberOfRooms = 3 }, RulesFolder.Shipped);
+        SettingsService.Resolve(1, new() { Type = "Village", NumberOfRooms = 3 }, RulesFolder.Shipped);
         Assert.Throws<ArgumentException>(
-            () => SettingsResolver.Resolve(1, new() { Type = "Village", NumberOfRooms = 2 }, RulesFolder.Shipped));
+            () => SettingsService.Resolve(1, new() { Type = "Village", NumberOfRooms = 2 }, RulesFolder.Shipped));
     }
 
     [Fact]
@@ -156,13 +156,13 @@ public sealed class SettingsResolverTests : IDisposable
             Type = "Village", Scope = GenerationScope.Room, NumberOfRooms = 0, BottomFloor = 1
         };
 
-        SettingsResolver.Resolve(1, settings, RulesFolder.Shipped);
+        SettingsService.Resolve(1, settings, RulesFolder.Shipped);
 
         Assert.Equal(GenerationScope.Room, settings.Scope);
     }
 
     private void Resolve(GenerationSettings settings, long seed = 1) =>
-        SettingsResolver.Resolve(seed, settings, _folder.FullPath);
+        SettingsService.Resolve(seed, settings, _folder.FullPath);
 
     private void AssertError(GenerationSettings settings, params string[] mentioned)
     {

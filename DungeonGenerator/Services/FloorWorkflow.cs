@@ -4,7 +4,7 @@ namespace DungeonGenerator;
 
 /// <summary>
 /// Everything that is different between floors where rooms share walls and floors where corridors link them, in the order
-/// of the planning steps. <see cref="SmallestFirstPlanner"/> runs the steps for the whole map, because the floors depend
+/// of the planning steps. <see cref="MapPlannerService"/> runs the steps for the whole map, because the floors depend
 /// on each other. <see cref="FloorWorkflows"/> chooses the workflow of each floor.
 /// </summary>
 internal abstract class FloorWorkflow

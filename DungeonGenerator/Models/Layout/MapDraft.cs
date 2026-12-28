@@ -51,7 +51,7 @@ internal sealed class MapDraft
 
     /// <summary>
     /// The workflow that links a floor to its neighbor. Null if both have corridors: <see cref="CorridorStacker"/> puts
-    /// those over each other while the floor shrinks, and <see cref="ConnectionPlanner"/> adds the stairs.
+    /// those over each other while the floor shrinks, and <see cref="ConnectionService"/> adds the stairs.
     /// </summary>
     public AdjacentGeneratorService? GetLinker(int floor) =>
         GetWorkflow(floor) as AdjacentGeneratorService ?? GetWorkflow(GetNeighbor(floor)) as AdjacentGeneratorService;

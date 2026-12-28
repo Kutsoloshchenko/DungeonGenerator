@@ -44,14 +44,14 @@ public static class RoomGenerator
     private static GenerationResult Generate(long seed, GenerationSettings settings, string input, string rulesPath)
     {
         GenerationSettings resolved = settings.Copy();
-        TypeRules rules = SettingsResolver.Resolve(seed, resolved, rulesPath);
+        TypeRules rules = SettingsService.Resolve(seed, resolved, rulesPath);
 
         if (resolved.Scope != GenerationScope.Map)
         {
             throw new NotSupportedException($"The scope {resolved.Scope} is not built yet. Only {GenerationScope.Map} works.");
         }
 
-        SmallestFirstPlanner planner = new(seed, resolved, rules);
+        MapPlannerService planner = new(seed, resolved, rules);
         MapPlan plan = planner.Plan();
 
         return new GenerationResult(

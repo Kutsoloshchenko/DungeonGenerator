@@ -6,7 +6,7 @@ namespace DungeonGenerator;
 /// Adds doors and the way in to a plan that has its rooms in place, shortens the corridors, and marks outside walls.
 /// Also adds the stairs that the plan does not have yet: those between two corridor floors.
 /// </summary>
-internal sealed class ConnectionPlanner(
+internal sealed class ConnectionService(
     long seed, int largestFloor, TypeRules rules, FloorWorkflows workflows, MapPlan plan)
 {
     /// <summary>Two floors that need stairs or a ladder.</summary>

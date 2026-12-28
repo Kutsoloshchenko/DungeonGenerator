@@ -3,9 +3,9 @@ namespace DungeonGenerator;
 /// <summary>
 /// Plans a whole map by placing every room at its smallest size, and then letting rooms grow while the floors shrink.
 /// It runs the steps that concern all floors. What is different for each kind of floor is in its
-/// <see cref="FloorWorkflow"/>: <see cref="AdjacentGeneratorService"/> or <see cref="CorridorWorkflow"/>.
+/// <see cref="FloorWorkflow"/>: <see cref="AdjacentGeneratorService"/> or <see cref="CorridorGeneratorService"/>.
 /// </summary>
-internal sealed class SmallestFirstPlanner(long seed, GenerationSettings settings, TypeRules rules)
+internal sealed class MapPlannerService(long seed, GenerationSettings settings, TypeRules rules)
 {
     /// <summary>What did not go as asked, such as a padding that was left out.</summary>
     public List<string> Warnings { get; } = [];
@@ -92,8 +92,8 @@ internal sealed class SmallestFirstPlanner(long seed, GenerationSettings setting
     /// <summary>Adds the doors, the stairs that are still missing and the way in.</summary>
     private void Connect(MapPlan plan, FloorWorkflows workflows, int largestFloor)
     {
-        ConnectionPlanner connections = PlanningStep.Run("Find where doors can go",
-            () => new ConnectionPlanner(seed, largestFloor, rules, workflows, plan));
+        ConnectionService connections = PlanningStep.Run("Find where doors can go",
+            () => new ConnectionService(seed, largestFloor, rules, workflows, plan));
         PlanningStep.Run("Add the stairs between corridor floors", connections.AddStairs);
         PlanningStep.Run("Add the doors", connections.AddDoors);
         PlanningStep.Run("Shorten the corridors", connections.ShortenCorridors);

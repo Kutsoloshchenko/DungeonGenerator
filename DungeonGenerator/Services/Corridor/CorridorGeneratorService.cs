@@ -3,7 +3,7 @@ using System.Drawing;
 namespace DungeonGenerator;
 
 /// <summary>Floors where rooms stand apart and corridors link them.</summary>
-internal sealed class CorridorWorkflow(long seed, GenerationSettings settings, TypeRules rules) : FloorWorkflow
+internal sealed class CorridorGeneratorService(long seed, GenerationSettings settings, TypeRules rules) : FloorWorkflow
 {
     public override bool SharesWalls => false;
 

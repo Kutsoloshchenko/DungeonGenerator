@@ -5,7 +5,7 @@ using Newtonsoft.Json;
 namespace DungeonGenerator.Tests;
 
 /// <summary>
-/// Whole maps where every floor is Adjacent, planned with <see cref="SmallestFirstPlanner"/>. The type and the
+/// Whole maps where every floor is Adjacent, planned with <see cref="MapPlannerService"/>. The type and the
 /// connection type are always set. Everything else can be rolled from the seed.
 /// </summary>
 public class AdjacentMapTests
@@ -129,7 +129,7 @@ public class AdjacentMapTests
 
             // A cellar has few rooms, so it has space left over if it is the largest floor.
             (settings.BottomFloor, settings.LargestFloorLevel) = (-1, -1);
-            return (settings, SettingsResolver.Resolve(seed, settings, RulesFolder.Shipped));
+            return (settings, SettingsService.Resolve(seed, settings, RulesFolder.Shipped));
         }
     }
 
@@ -253,7 +253,7 @@ public class AdjacentMapTests
     {
         (GenerationSettings settings, TypeRules rules) = MakeVaried(map.Seed);
 
-        Assert.Equal(Describe(map.Plan), Describe(new SmallestFirstPlanner(map.Seed, settings, rules).Plan()));
+        Assert.Equal(Describe(map.Plan), Describe(new MapPlannerService(map.Seed, settings, rules).Plan()));
         Assert.Equal(Describe(map.Plan), Describe(Rerun(map)));
     });
 
@@ -274,7 +274,7 @@ public class AdjacentMapTests
             (settings.NumberOfRooms, settings.FloorShape, settings.TopFloor) = (rooms, shape, topFloor);
             (settings.MapHorizontalSize, settings.MapVerticalSize) = (width, height);
             Exception error = Assert.ThrowsAny<Exception>(() =>
-                new SmallestFirstPlanner(seed, settings, SettingsResolver.Resolve(seed, settings, RulesFolder.Shipped)).Plan());
+                new MapPlannerService(seed, settings, SettingsService.Resolve(seed, settings, RulesFolder.Shipped)).Plan());
             Assert.True(error is ArgumentException or MapPlanningException { InnerException: ArgumentException }, error.ToString());
         }
     }
@@ -286,7 +286,7 @@ public class AdjacentMapTests
         rules.Rooms.ForEach(room => room.PassThrough = false);
         settings.FloorShape = FloorShape.LShape;
 
-        Assert.Throws<ArgumentException>(new SmallestFirstPlanner(1, settings, rules).Plan);
+        Assert.Throws<ArgumentException>(new MapPlannerService(1, settings, rules).Plan);
     }
 
     private static GenerationSettings MakeVillage() => new() { Type = "Village", ConnectionType = ConnectionType.Adjacent };
@@ -314,7 +314,7 @@ public class AdjacentMapTests
         static (GenerationSettings, TypeRules) MakeVillage(long seed)
         {
             GenerationSettings settings = AdjacentMapTests.MakeVillage();
-            return (settings, SettingsResolver.Resolve(seed, settings, RulesFolder.Shipped));
+            return (settings, SettingsService.Resolve(seed, settings, RulesFolder.Shipped));
         }
     }
 
@@ -322,7 +322,7 @@ public class AdjacentMapTests
     {
         GenerationSettings settings = MakeVillage();
         (settings.TopFloor, settings.MapHorizontalSize, settings.MapVerticalSize) = (1, size?.Width, size?.Height);
-        TypeRules rules = SettingsResolver.Resolve(seed, settings, RulesFolder.Shipped);
+        TypeRules rules = SettingsService.Resolve(seed, settings, RulesFolder.Shipped);
         rules.FloorLinks = [FloorLink.Stairs];
         return (settings, rules);
     }
@@ -365,7 +365,7 @@ public class AdjacentMapTests
         Enumerable.Range(1, count).AsParallel().AsOrdered().Select(seed =>
         {
             (GenerationSettings settings, TypeRules rules) = make(seed);
-            SmallestFirstPlanner planner = new(seed, settings, rules);
+            MapPlannerService planner = new(seed, settings, rules);
 
             try
             {
@@ -515,7 +515,7 @@ public class AdjacentMapTests
     private static MapPlan Rerun(Map map)
     {
         GenerationSettings resolved = JsonConvert.DeserializeObject<GenerationSettings>(JsonConvert.SerializeObject(map.Settings))!;
-        return new SmallestFirstPlanner(map.Seed, resolved, map.Rules).Plan();
+        return new MapPlannerService(map.Seed, resolved, map.Rules).Plan();
     }
 
     private static List<Rectangle> GetPaddings(Map map, int floor) =>

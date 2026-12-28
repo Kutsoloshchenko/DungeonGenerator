@@ -28,7 +28,7 @@ internal sealed class FloorWorkflows
         _underground = Make(underground);
 
         FloorWorkflow Make(ConnectionType type) => type == ConnectionType.Corridor
-            ? new CorridorWorkflow(seed, settings, rules)
+            ? new CorridorGeneratorService(seed, settings, rules)
             : new AdjacentGeneratorService(seed, rules);
     }
 

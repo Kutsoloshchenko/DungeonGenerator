@@ -1,7 +1,7 @@
 namespace DungeonGenerator;
 
 /// <summary>Prepares the settings for generation.</summary>
-internal static class SettingsResolver
+internal static class SettingsService
 {
     /// <summary>
     /// Decides the scope, loads the type and checks the settings against it.

@@ -2,7 +2,7 @@ using System.Drawing;
 
 namespace DungeonGenerator.Tests;
 
-public class ConnectionPlannerTests
+public class ConnectionServiceTests
 {
     [Theory]
     [InlineData(1, "ladder_up")]
@@ -52,7 +52,7 @@ public class ConnectionPlannerTests
     private static void Connect(TypeRules rules, MapPlan plan, int largest, long seed = 1)
     {
         GenerationSettings settings = new() { ConnectionType = ConnectionType.Adjacent };
-        ConnectionPlanner connections = new(seed, largest, rules, FloorWorkflows.Choose(seed, settings, rules), plan);
+        ConnectionService connections = new(seed, largest, rules, FloorWorkflows.Choose(seed, settings, rules), plan);
         connections.AddStairs();
         connections.AddDoors();
         connections.ShortenCorridors();
