@@ -182,6 +182,10 @@ A small type that works with today's version:
 | `MaxPerFloor`, `TopFloorOnly` | Limits for where a room can be |
 | `IsSecret` | The secret room of this type. Its size is also used for decoys |
 | `ShortSide`, `LongSide` | The size range, walls included |
+| `Windows` | The kinds of windows this type uses. Empty means none |
+| `MaxWindows` | How many wall squares of the room can be windows. 0 means none, left out means no limit |
+| `WindowSizes` | How often windows of 1, 2, 3 or 4 squares are picked. If left out, all are equally likely |
+| `HallwayMaxWindows`, `HallwayWindowSizes` | The same for each hallway |
 | `Required`, `Optional` | Furniture and clutter that must or may be in the room |
 
 **Easy to miss**
@@ -245,7 +249,8 @@ The library goes from the big decisions to the small ones:
 5. **Stairs:** link the floors with stairs or ladders, now that every floor has its final size.
 6. **Leftover space:** turn it into decoys, cut it off, or make it solid wall.
 7. **Connections:** add doors and the way in.
-8. **Filling:** place furniture, clutter and lights (not built yet).
+8. **Windows:** add them to the outside walls, from floor 0 up. All windows in one wall of a room have the same size and are spread evenly. Secret rooms and decoys never have any.
+9. **Filling:** place furniture, clutter and lights (not built yet).
 
 There are two kinds of layout. One map can use both, such as a house with caves under it:
 
@@ -280,14 +285,14 @@ C DiningRoom, 6 x 6, Rectangle
 E Storage, 4 x 5, Rectangle
 % Secret padding, 5 x 5
 stairs_up to floor 1
-#############
+##+++###+++##
 DAAAAAA#CCCC#
-#AAAAAAOCCCC#
-#AA#####CCCC#
-#AA#BBBOCCCC#
-#AA#BBB######
-#AAOBBB####..
-#AA#BBBO==#..
+#AAAAAAOCCCC+
++AA#####CCCC+
++AA#BBBOCCCC#
++AA#BBB####+#
++AAOBBB####..
+#AA#BBBO==+..
 #AA#BBB#UU#..
 #D#########..
 #EE#%%%#.....
@@ -296,7 +301,7 @@ DAAAAAA#CCCC#
 ########.....
 ```
 
-`#` wall, `D` door, `O` open doorway, `U` stairs up, `=` hallway, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
+`#` wall, `D` door, `O` open doorway, `+` window, `U` stairs up, `=` hallway, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
 
 The living room (A) is L-shaped around the kitchen, with the way in at the top left. The stairs stand in a small hallway that sticks out on the right. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
@@ -309,6 +314,7 @@ The living room (A) is L-shaped around the kitchen, with the way in at the top l
 | `Adjacent` layout | Complete, with a few [known issues](KNOWN_ISSUES.md) |
 | `Corridor` layout | Works for now, will be replaced |
 | Doors, stairs and the way in | Works |
+| Windows | Works, but not symmetrical yet |
 | Round rooms and caves | Works |
 | Secret rooms and decoys | Works |
 | Furniture, clutter and lights | Not started |
@@ -372,6 +378,12 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
   "Doors": ["door"],
   "HallwayDoors": ["open_doorway"],
   "Windows": ["window"],
+  "HallwayMaxWindows": 12,
+  "HallwayWindowSizes": [
+    { "Size": 1, "Weight": 40 },
+    { "Size": 2, "Weight": 40 },
+    { "Size": 3, "Weight": 20 }
+  ],
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -385,6 +397,13 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Shapes": ["Rectangle", "LShape"],
       "MinArmWidth": 2,
       "Doors": ["open_doorway"],
+      "MaxWindows": 8,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 10 },
+        { "Size": 2, "Weight": 40 },
+        { "Size": 3, "Weight": 30 },
+        { "Size": 4, "Weight": 20 }
+      ],
       "Required": [
         { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 } },
         { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 1, "Max": 4 } }
@@ -412,6 +431,12 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 5, "Max": 8 },
       "Shapes": ["Rectangle"],
       "Doors": ["door", "open_doorway"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 40 },
+        { "Size": 2, "Weight": 50 },
+        { "Size": 3, "Weight": 10 }
+      ],
       "Required": [
         { "AnyOf": ["work_spot"], "Count": { "Min": 1, "Max": 1 } },
         { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 3 } }
@@ -436,6 +461,12 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 5, "Max": 8 },
       "Shapes": ["Rectangle"],
       "Doors": ["door"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 25 },
+        { "Size": 2, "Weight": 60 },
+        { "Size": 3, "Weight": 15 }
+      ],
       "Required": [
         { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 } }
       ],
@@ -458,6 +489,13 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 6, "Max": 9 },
       "Shapes": ["Rectangle"],
       "Doors": ["door", "open_doorway"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 10 },
+        { "Size": 2, "Weight": 40 },
+        { "Size": 3, "Weight": 30 },
+        { "Size": 4, "Weight": 20 }
+      ],
       "Required": [
         { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 } },
         { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 6 } }
@@ -483,6 +521,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 4, "Max": 8 },
       "Shapes": ["Rectangle"],
       "Doors": ["door"],
+      "MaxWindows": 0,
       "Required": [
         { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 2 }, "Size": { "Min": 1, "Max": 3 } }
       ],
@@ -508,6 +547,11 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 5, "Max": 10 },
       "Shapes": ["Rectangle"],
       "Doors": ["door"],
+      "MaxWindows": 2,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 75 },
+        { "Size": 2, "Weight": 25 }
+      ],
       "Required": [],
       "Optional": [
         { "Id": "storage", "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
@@ -529,6 +573,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 4, "Max": 7 },
       "Shapes": ["Rectangle"],
       "Doors": ["door"],
+      "MaxWindows": 0,
       "Required": [
         { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 2 }, "Size": { "Min": 1, "Max": 3 } }
       ],
@@ -553,6 +598,13 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 6, "Max": 10 },
       "Shapes": ["Rectangle"],
       "Doors": ["open_doorway"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 10 },
+        { "Size": 2, "Weight": 40 },
+        { "Size": 3, "Weight": 30 },
+        { "Size": 4, "Weight": 20 }
+      ],
       "Required": [],
       "Optional": [
         { "Id": "double_sitting_spot", "Weight": 2 },
@@ -574,6 +626,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "LongSide": { "Min": 4, "Max": 5 },
       "Shapes": ["Rectangle"],
       "Doors": ["secret_door"],
+      "MaxWindows": 0,
       "Required": [
         { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 1 } }
       ],

@@ -814,7 +814,7 @@ Planning returns a `MapPlan`:
 | Map | Width, height and floor range |
 | Rooms | List of rooms, below |
 | Paddings | Floor number, position and size |
-| Corridors and hallways | Floor number, squares, width, and their doors, listed like those of a room |
+| Corridors and hallways | Floor number, squares, width, and their doors, listed like those of a room. Hallways also have outside wall squares and windows |
 | Stairs | Position, floor, and the floor they lead to |
 | Solid wall | Floor number and squares |
 
@@ -830,7 +830,7 @@ Two rooms can share a wall without being connected.
 
 ### Windows
 
-**Not built yet.** Windows are added once the map plan is finished, and before anything is placed in the rooms. This step works on the plan and never asks how a floor was made, so it is the same for every kind of floor. It does not change rooms or doors.
+Windows are added once the map plan is finished, and before anything is placed in the rooms. This step works on the plan and never asks how a floor was made, so it is the same for every kind of floor. It does not change rooms or doors.
 
 **Which rooms:** every room and hallway on floor 0 and up that has an outside wall, unless its maximum is 0. Secret rooms and paddings never have windows. If `Windows` of the type is empty, there are none at all.
 
@@ -839,11 +839,11 @@ Two rooms can share a wall without being connected.
 **Steps for each room or hallway:**
 
 1. Group the free squares by wall. A wall is one straight side of the room. A door can split it into rows, which still count as one wall.
-2. Divide `MaxWindows` over the walls by their free squares: with 6, walls of 4 and 8 free squares get 2 and 4. The shares are rounded so that they add up to `MaxWindows`. If no wall can use its share, because every size the room allows is larger, the wall with the most free squares gets all of it.
+2. Divide `MaxWindows` over the walls by their free squares: with 6, walls of 4 and 8 free squares get 2 and 4. The shares are rounded so that they add up to `MaxWindows`. Between equal walls, chance decides. If no wall can use its share, because every size the room allows is larger, the wall with the most free squares gets all of it, as long as one of the sizes fits there.
 3. For each wall:
    1. **Size:** roll one size for the whole wall by weight, from the sizes that fit in its longest row and in its share. If none fits, the wall gets no windows.
    2. **Number:** roll from 1 up to one for every 4 free squares, rounded up, but never more than fit in the rows and the share. All these numbers are equally likely.
-   3. **Rows:** each window goes to the row that has the most space for it.
+   3. **Rows:** each window goes to the row with the most free squares per window, counting the new one, if it still fits there. So two rows of 6 and 4 squares get one window each.
    4. **Places:** the windows of a row are spread evenly, with at least 1 wall square between two of them. Squares that cannot be divided go to the ends of the row first, so windows avoid corners where they can. A window can be next to a door.
 4. The kind of each window is rolled from `Windows`.
 
