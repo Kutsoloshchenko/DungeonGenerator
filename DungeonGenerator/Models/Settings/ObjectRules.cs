@@ -1,0 +1,32 @@
+using System.Drawing;
+
+namespace DungeonGenerator;
+
+/// <summary>One item of Rules/Objects.json: how it looks in an image, and where it can stand.</summary>
+public sealed class ObjectRules
+{
+    public ObjectLayer Layer { get; set; }
+
+    /// <summary>The color of its squares, such as "#2ECC40".</summary>
+    public string Color { get; set; } = "";
+
+    /// <summary>
+    /// Width and length of an object that always has the same size. It can be turned. Null means a rectangle with as many
+    /// squares as the type file says.
+    /// </summary>
+    public Size? FixedSize { get; set; }
+
+    public bool BlocksMovement { get; set; }
+
+    /// <summary>Whether the squares in front of it, away from its wall, have to stay open.</summary>
+    public bool HasOpenFront { get; set; }
+
+    /// <summary>Whether it can only be at a wall, and never in a corner or at a window.</summary>
+    public bool HangsOnWall { get; set; }
+
+    /// <summary>
+    /// Points for each place it could have, by what is near: "wall", "touches_wall", "corner", "window" or the ID of
+    /// another object. A negative number is a dislike.
+    /// </summary>
+    public Dictionary<string, int> Likes { get; set; } = [];
+}

@@ -97,6 +97,12 @@ public sealed class TypeRules
     /// <summary>The same as <see cref="RoomRules.WindowSizes"/>, for hallways.</summary>
     public List<WindowSize> HallwayWindowSizes { get; set; } = [];
 
+    /// <summary>The same as <see cref="RoomRules.Objects"/>, for each hallway. Empty means that hallways stay empty.</summary>
+    public List<ObjectEntry> HallwayObjects { get; set; } = [];
+
+    /// <summary>The same as <see cref="RoomRules.Fullness"/>, for each hallway.</summary>
+    public IntRange HallwayFullness { get; set; } = new();
+
     public List<RoomRules> Rooms { get; set; } = [];
 
     /// <summary>How many normal rooms every map of this type has.</summary>

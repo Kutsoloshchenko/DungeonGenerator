@@ -39,6 +39,16 @@ public enum GeneratorKind
     Rooms
 }
 
+/// <summary>The layers of an image, from the bottom to the top.</summary>
+public enum ObjectLayer
+{
+    None,
+    Architecture,
+    Furniture,
+    Clutter,
+    Lighting
+}
+
 public enum FloorLink
 {
     None,

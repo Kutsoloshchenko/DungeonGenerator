@@ -32,16 +32,15 @@
       "ShortSide": { "Min": 5, "Max": 9 },
       "LongSide": { "Min": 5, "Max": 9 },
       "Shapes": ["Rectangle", "Round", "Cave"],
-      "Required": [],
-      "Optional": [
-        { "Id": "standing_surface", "Weight": 1 },
-        { "Id": "single_sitting_spot", "Weight": 1 },
-        { "Id": "storage", "Weight": 1 },
-        { "Id": "passable_decoration", "Weight": 1 },
-        { "Id": "blocking_decoration", "Weight": 1 },
-        { "Id": "general_clutter", "Weight": 1 }
+      "Objects": [
+        { "AnyOf": ["standing_surface"], "Weight": 1 },
+        { "AnyOf": ["single_sitting_spot"], "Weight": 1 },
+        { "AnyOf": ["storage"], "Weight": 1 },
+        { "AnyOf": ["passable_decoration"], "Weight": 1 },
+        { "AnyOf": ["blocking_decoration"], "Weight": 1 },
+        { "AnyOf": ["general_clutter"], "Weight": 1 }
       ],
-      "OptionalCount": { "Min": 1, "Max": 5 },
+      "Fullness": { "Min": 15, "Max": 35 },
       "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 2 }
     }
   ]

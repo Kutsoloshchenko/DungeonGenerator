@@ -45,16 +45,16 @@ internal static class StandardObjects
         LongSide = new IntRange { Min = 4, Max = 5 },
         Shapes = [RoomShape.Rectangle],
         Doors = ["secret_door"],
-        Required = [new RequiredObject { AnyOf = ["storage"] }],
-        Optional =
+        Objects =
         [
-            new OptionalObject { Id = "standing_surface" },
-            new OptionalObject { Id = "general_clutter", Weight = 2 },
-            new OptionalObject { Id = "scientific_clutter" },
-            new OptionalObject { Id = "weapon_clutter" },
-            new OptionalObject { Id = "evil_clutter" }
+            new ObjectEntry { AnyOf = ["storage"], Count = new IntRange { Min = 1, Max = 2 }, Weight = 1 },
+            new ObjectEntry { AnyOf = ["standing_surface"], Count = new IntRange { Max = 1 }, Weight = 1 },
+            new ObjectEntry { AnyOf = ["general_clutter"], Weight = 2 },
+            new ObjectEntry { AnyOf = ["scientific_clutter"], Weight = 1 },
+            new ObjectEntry { AnyOf = ["weapon_clutter"], Weight = 1 },
+            new ObjectEntry { AnyOf = ["evil_clutter"], Weight = 1 }
         ],
-        OptionalCount = new IntRange { Min = 0, Max = 2 },
+        Fullness = new IntRange { Min = 15, Max = 35 },
         Lights = new LightRules { AnyOf = ["wall_light", "surface_light"], Min = 0, Max = 1 }
     };
 

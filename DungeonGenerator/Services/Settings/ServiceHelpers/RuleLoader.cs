@@ -2,7 +2,7 @@ using Newtonsoft.Json;
 
 namespace DungeonGenerator;
 
-/// <summary>Finds and reads type files.</summary>
+/// <summary>Finds and reads the rule files.</summary>
 internal static class RuleLoader
 {
     /// <summary>
@@ -36,10 +36,15 @@ internal static class RuleLoader
 
         file ??= files[SeededRandom.ForStage(seed, GenerationStage.TypePick).NextInt(0, files.Length - 1)];
 
-        TypeRules rules =
-            JsonConvert.DeserializeObject<TypeRules>(File.ReadAllText(file), RoomGenerator.SerializerSettings)
-            ?? throw new InvalidDataException($"The type file '{file}' is empty.");
-
-        return (Path.GetFileNameWithoutExtension(file), rules);
+        return (Path.GetFileNameWithoutExtension(file), Read<TypeRules>(file));
     }
+
+    /// <summary>Loads Objects.json, which all types share. The key of each item is its ID.</summary>
+    /// <param name="rulesPath">The rules folder.</param>
+    public static Dictionary<string, ObjectRules> LoadObjects(string rulesPath) =>
+        Read<Dictionary<string, ObjectRules>>(Path.Combine(rulesPath, "Objects.json"));
+
+    private static T Read<T>(string file) =>
+        JsonConvert.DeserializeObject<T>(File.ReadAllText(file), RoomGenerator.SerializerSettings)
+        ?? throw new InvalidDataException($"The rule file '{file}' is empty.");
 }

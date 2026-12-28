@@ -1,0 +1,99 @@
+{
+  // Every item that can be in an image. Furniture also has its placement:
+  //   FixedSize      Width and length. Can be turned. Left out: a rectangle with as many squares as the type file says.
+  //   BlocksMovement Nobody can walk over it.
+  //   HasOpenFront   The squares in front of it, away from its wall, stay open.
+  //   HangsOnWall    Always at a wall, never in a corner or at a window.
+  //   Likes          Points for each place it could stand. The place with the most points wins.
+  //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
+  //                  The ID of another object counts for each square beside it, and half with one square in between.
+
+  "single_sleeping_spot": {
+    "Layer": "Furniture", "Color": "#2ECC40", "FixedSize": "1, 2", "BlocksMovement": true,
+    "Likes": { "touches_wall": 100, "corner": 2, "hearth": -2 }
+  },
+  "double_sleeping_spot": {
+    "Layer": "Furniture", "Color": "#1E9E30", "FixedSize": "2, 2", "BlocksMovement": true,
+    "Likes": { "touches_wall": 100, "corner": 2, "hearth": -2 }
+  },
+  "giant_sleeping_spot": {
+    "Layer": "Furniture", "Color": "#0F6B1E", "FixedSize": "3, 3", "BlocksMovement": true,
+    "Likes": { "touches_wall": 100, "corner": 2, "hearth": -2 }
+  },
+  "single_sitting_spot": {
+    "Layer": "Furniture", "Color": "#FF69B4", "FixedSize": "1, 1", "BlocksMovement": true,
+    "Likes": { "standing_surface": 4, "hearth": 2 }
+  },
+  "double_sitting_spot": {
+    "Layer": "Furniture", "Color": "#C2337F", "FixedSize": "1, 2", "BlocksMovement": true,
+    "Likes": { "hearth": 3, "standing_surface": 2, "centerpiece": 2 }
+  },
+  "standing_surface": {
+    "Layer": "Furniture", "Color": "#B5482A", "BlocksMovement": true,
+    "Likes": {
+      "single_sleeping_spot": 3, "double_sleeping_spot": 3, "giant_sleeping_spot": 3, "work_spot": 2, "wall": -1
+    }
+  },
+  "storage": {
+    "Layer": "Furniture", "Color": "#FFC107", "BlocksMovement": true, "HasOpenFront": true,
+    "Likes": { "wall": 100, "storage": 2, "corner": 1, "window": -1 }
+  },
+  "work_spot": {
+    "Layer": "Furniture", "Color": "#78303C", "FixedSize": "1, 1", "BlocksMovement": true, "HasOpenFront": true,
+    "Likes": { "wall": 100, "standing_surface": 2, "hearth": 2, "window": 1 }
+  },
+  "hearth": {
+    "Layer": "Furniture", "Color": "#FF3B1F", "FixedSize": "1, 1", "BlocksMovement": true, "HasOpenFront": true,
+    "Likes": {
+      "wall": 100, "window": -3, "single_sleeping_spot": -2, "double_sleeping_spot": -2, "giant_sleeping_spot": -2
+    }
+  },
+  "centerpiece": { "Layer": "Furniture", "Color": "#E040FB", "BlocksMovement": true },
+  "burial_spot": { "Layer": "Furniture", "Color": "#6A1B9A", "FixedSize": "1, 2", "BlocksMovement": true },
+  "passable_decoration": {
+    "Layer": "Furniture", "Color": "#00FFFF",
+    "Likes": {
+      "hearth": 2, "single_sleeping_spot": 1, "double_sleeping_spot": 1, "giant_sleeping_spot": 1, "wall": -1
+    }
+  },
+  "blocking_decoration": {
+    "Layer": "Furniture", "Color": "#008B8B", "BlocksMovement": true,
+    "Likes": { "corner": 2, "wall": 1, "window": -1 }
+  },
+  "wall_decoration": { "Layer": "Furniture", "Color": "#7FFFD4", "HangsOnWall": true },
+
+  // How clutter and lights are placed is still open, so they only have a layer and a color.
+  "general_clutter": { "Layer": "Clutter", "Color": "#B8C480" },
+  "weapon_clutter": { "Layer": "Clutter", "Color": "#8FA3B8" },
+  "scientific_clutter": { "Layer": "Clutter", "Color": "#1976D2" },
+  "food_clutter": { "Layer": "Clutter", "Color": "#F4A6A0" },
+  "evil_clutter": { "Layer": "Clutter", "Color": "#8E0038" },
+  "rubble_clutter": { "Layer": "Clutter", "Color": "#6B7B3A" },
+
+  "standing_light": { "Layer": "Lighting", "Color": "#FFFF00" },
+  "surface_light": { "Layer": "Lighting", "Color": "#FFF59D" },
+  "wall_light": { "Layer": "Lighting", "Color": "#C6FF00" },
+  "ceiling_light": { "Layer": "Lighting", "Color": "#FFFFFF" },
+
+  "wall": { "Layer": "Architecture", "Color": "#3C3C3C" },
+  "solid_floor": { "Layer": "Architecture", "Color": "#A8A8A8" },
+  "difficult_floor": { "Layer": "Architecture", "Color": "#8B6B4A" },
+  "window": { "Layer": "Architecture", "Color": "#5AC8FA" },
+  "broken_window": { "Layer": "Architecture", "Color": "#2F7FA8" },
+  "battlement": { "Layer": "Architecture", "Color": "#A39BD0" },
+  "door": { "Layer": "Architecture", "Color": "#FF8C00" },
+  "double_door": { "Layer": "Architecture", "Color": "#C65D00" },
+  "gate": { "Layer": "Architecture", "Color": "#7A3300" },
+  "open_doorway": { "Layer": "Architecture", "Color": "#FFCBA4" },
+  "secret_door": { "Layer": "Architecture", "Color": "#FF0090" },
+  "bridge": { "Layer": "Architecture", "Color": "#D2A45A" },
+  "stairs_up": { "Layer": "Architecture", "Color": "#0050FF" },
+  "stairs_down": { "Layer": "Architecture", "Color": "#001E8C" },
+  "ladder_up": { "Layer": "Architecture", "Color": "#00C8B4" },
+  "ladder_down": { "Layer": "Architecture", "Color": "#006E64" },
+  "secret_ladder_up": { "Layer": "Architecture", "Color": "#00FF6A" },
+  "secret_ladder_down": { "Layer": "Architecture", "Color": "#5C4A00" },
+  "pillar": { "Layer": "Architecture", "Color": "#64748B" },
+  "water": { "Layer": "Architecture", "Color": "#3A86FF" },
+  "chasm": { "Layer": "Architecture", "Color": "#120A1F" }
+}

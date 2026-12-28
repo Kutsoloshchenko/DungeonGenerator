@@ -75,12 +75,11 @@ public sealed class RoomRules
     /// <summary>How often each window size is rolled. Empty means that 1 to 4 are equally likely.</summary>
     public List<WindowSize> WindowSizes { get; set; } = [];
 
-    public List<RequiredObject> Required { get; set; } = [];
+    /// <summary>The furniture and clutter of the room. What is required is placed in this order.</summary>
+    public List<ObjectEntry> Objects { get; set; } = [];
 
-    public List<OptionalObject> Optional { get; set; } = [];
-
-    /// <summary>How many optional objects to try to place. Sets how full the room is.</summary>
-    public IntRange OptionalCount { get; set; } = new();
+    /// <summary>How much of the floor inside the walls is covered by objects, in percent.</summary>
+    public IntRange Fullness { get; set; } = new();
 
     public LightRules Lights { get; set; } = new();
 

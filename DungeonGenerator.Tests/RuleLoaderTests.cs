@@ -1,3 +1,5 @@
+using System.Drawing;
+
 namespace DungeonGenerator.Tests;
 
 public sealed class RuleLoaderTests : IDisposable
@@ -31,6 +33,11 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal((6, 12), (bedroom.MaxWindows, rules.HallwayMaxWindows));
         Assert.Equal([(1, 25), (2, 60), (3, 15)], bedroom.WindowSizes.Select(size => (size.Size, size.Weight)));
         Assert.Equal((0, null), (bedroom.OnFloors.Min, bedroom.OnFloors.Max));
+        Assert.Equal((25, 40), (bedroom.Fullness.Min, bedroom.Fullness.Max));
+        Assert.Equal(["single_sleeping_spot", "double_sleeping_spot"], bedroom.Objects[0].AnyOf);
+        Assert.Equal((1, 2), (bedroom.Objects[0].Count.Min, bedroom.Objects[0].Count.Max));
+        Assert.Equal((0, 20), (rules.HallwayFullness.Min, rules.HallwayFullness.Max));
+        Assert.Equal(6, rules.HallwayObjects.Count);
     }
 
     [Fact]
@@ -40,6 +47,35 @@ public sealed class RuleLoaderTests : IDisposable
 
         Assert.Equal("Default", name);
         Assert.Equal("Room", Assert.Single(rules.Rooms).Purpose);
+    }
+
+    [Fact]
+    public void The_objects_are_read_from_the_folder_next_to_the_DLL()
+    {
+        Dictionary<string, ObjectRules> objects = RuleLoader.LoadObjects(RulesFolder.Shipped);
+
+        Assert.Equal(45, objects.Count);
+        Assert.Equal(objects.Count, objects.Values.Select(rule => rule.Color).Distinct().Count());
+        Assert.DoesNotContain(objects.Values, rule => rule.Layer == ObjectLayer.None);
+        Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);
+        Assert.Null(objects["storage"].FixedSize);
+        Assert.True(objects["storage"] is { BlocksMovement: true, HasOpenFront: true, HangsOnWall: false });
+        Assert.Equal((100, -1), (objects["storage"].Likes["wall"], objects["storage"].Likes["window"]));
+
+        // Every item of the shipped types is one of them.
+        IEnumerable<string> used = new[] { "Village", "Default" }
+            .Select(type => RuleLoader.Load(1, type, RulesFolder.Shipped).Rules)
+            .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects).Concat(rules.HallwayObjects))
+            .SelectMany(entry => entry.AnyOf);
+        Assert.Empty(used.Except(objects.Keys));
+    }
+
+    [Fact]
+    public void Missing_objects_are_an_error()
+    {
+        AddTypes("Burrow");
+
+        Assert.Throws<FileNotFoundException>(() => RuleLoader.LoadObjects(_folder.FullPath));
     }
 
     [Fact]
