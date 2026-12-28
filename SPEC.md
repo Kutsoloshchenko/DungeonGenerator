@@ -384,6 +384,7 @@ Each entry in `Rooms`:
 | `PassThrough` | Whether a route to another room can lead through it; `false` makes it a dead end |
 | `HasEntrance` | Whether the map entrance is placed here |
 | `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. Ladders do not need it (section 10, "Stairs between floors") |
+| `CanFillVirtualRooms` | Whether an extra room of this kind may fill space that is left over on an `Adjacent` floor. Meant for rooms with a general use, such as a hall or living room, not for special ones like a bedroom. `false` if left out (section 10, "Virtual rooms") |
 | `ShortSide`, `LongSide` | Size ranges, walls included |
 | `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
 | `MinArmWidth` | How wide each arm of an LShape room is at least, walls not included. 1 if left out |
@@ -502,7 +503,7 @@ SecretRoom lists `secret_door`. On a hidden floor its way in is a secret ladder 
 | Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration | 1–4 | 1–3 |
 | SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 0–2 | 0–1 |
 
-Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`. LivingRoom and Hall have `AllowStairs`.
+Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`. LivingRoom and Hall have `AllowStairs` and `CanFillVirtualRooms`.
 
 | Per map | 0 | 1 | 2 |
 |---|---|---|---|
@@ -552,7 +553,7 @@ Generation goes from the most general decision to the most specific one. A full 
 
 This section describes the "smallest first" workflow.
 
-> **Not built yet:** on `Adjacent` floors, the code still places stairs before the floors shrink, lets rooms grow without the limit below, and has no virtual rooms or `AllowStairs`. Types without a secret room do not get the standard one yet.
+> **Not built yet:** on `Adjacent` floors, the code still places stairs before the floors shrink, lets rooms grow without the limit below, and has no virtual rooms, `AllowStairs` or `CanFillVirtualRooms`. Types without a secret room do not get the standard one yet.
 
 1. **Check the settings:** see "Checking the settings" below. This happens before anything is rolled.
 2. **Connection types:** decide one for floor 0 and up, and one for underground floors. A map can have both, but the type of a floor never changes afterwards.
@@ -654,7 +655,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 **Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each one gets the first use that works:
 
 1. **Decoys:** one or more secret paddings, at most 2 extra ones per floor.
-2. **A general room:** a room with `IsHall` that can be on this floor, if the space is in its size range and it can get a door to an open room or hallway. Never a room with a special use.
+2. **A general room:** a room with `CanFillVirtualRooms`, if the space is in its size range and it can get a door to an open room or hallway. Its `OnFloors`, `TopFloorOnly` and `MaxPerFloor` still count, but the `Max` of its `Count` does not, because it is an extra room. If several rooms are possible, one is picked by `Weight`.
 3. **Cut off:** if it is at the outside of the floor, it is removed, with a warning that the shape can be irregular. A part that another floor lies over or under is never cut off.
 4. **Solid wall:** a small gap that nothing fits in.
 
