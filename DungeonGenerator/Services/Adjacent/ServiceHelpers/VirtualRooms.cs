@@ -28,7 +28,10 @@ internal sealed class VirtualRooms(long seed, TypeRules rules, MapDraft map, Flo
     {
         FloorLayout layout = stack.Layouts[floor];
         HashSet<Point> covered = [.. stack.Layouts.Where(other => other.Key != floor).SelectMany(other => GetCovered(other.Value))];
-        HashSet<Point> outside = FloorLayout.GetOutside([.. layout.Built, .. layout.Virtual.Where(covered.Contains)]);
+
+        // The space that is left can reach further than the rooms, so the whole floor is searched.
+        Rectangle space = FloorLayout.GetBounds([.. layout.Built, .. layout.Virtual]);
+        HashSet<Point> outside = FloorLayout.GetOutside([.. layout.Built, .. layout.Virtual.Where(covered.Contains)], space);
         HashSet<Point> solid = [.. layout.Virtual.Where(square => !outside.Contains(square))];
 
         if (solid.Count < layout.Virtual.Count)

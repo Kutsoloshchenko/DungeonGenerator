@@ -183,6 +183,7 @@ A small type that works with today's version:
 - Every room needs at least 4 free squares inside its walls, so 4×4 or 3×6 is the smallest. If a type allows less, the room is made larger, with a warning.
 - Give at least one room a `Weight` and no `Count.Max`. Otherwise larger maps run out of rooms to pick, which is an error.
 - Adding a file can change which type a seed rolls if `Type` is not set.
+- Types with `Adjacent` floors work better with hallways, so give them a `HallwayWidth`. Without one, a floor can get more dead ends than its open rooms can connect, and the map fails. In a test, this happened to 167 of 1,000 maps of `Village` without its hallway.
 
 All fields are in section 9 of the [spec](SPEC.md). The complete `Village.json` is [at the end](#full-example-villagejson).
 
@@ -287,7 +288,7 @@ The living room (A) is L-shaped around the kitchen, with the way in at the botto
 |---|---|
 | Settings and type files | Works |
 | Choosing rooms, floors and sizes | Works |
-| `Adjacent` layout | Works, in-depth review comes next |
+| `Adjacent` layout | Works |
 | `Corridor` layout | Works for now, will be replaced |
 | Doors, stairs and the way in | Works |
 | Round rooms and caves | Works |
@@ -307,7 +308,7 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 - **`rulesPath`** is the `Rules` folder with your type files, and you always have to pass it. If it does not exist, you get an error and nothing is generated.
 - **The result** is a `GenerationResult` with `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
 - **Your settings object** is never changed, so you can use it again for the next seed.
-- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. A single room gives a `NotSupportedException`, because it is not built yet.
+- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. This is rare for houses with up to 12 rooms. A single room gives a `NotSupportedException`, because it is not built yet.
 
 **You can start now with** your own type files, and assets for the IDs in the spec. Please wait with code that depends on the pictures or the manifest format.
 

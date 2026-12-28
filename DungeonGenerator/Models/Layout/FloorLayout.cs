@@ -222,9 +222,10 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// into the map must not lead there.
     /// </summary>
     /// <param name="used">Every square of the floor, walls included.</param>
-    public static HashSet<Point> GetOutside(HashSet<Point> used)
+    /// <param name="space">Where to look. If left out, it is the smallest rectangle around the used squares.</param>
+    public static HashSet<Point> GetOutside(HashSet<Point> used, Rectangle? space = null)
     {
-        Rectangle area = Rectangle.Inflate(GetBounds(used), 1, 1);
+        Rectangle area = Rectangle.Inflate(space ?? GetBounds(used), 1, 1);
         HashSet<Point> outside = [area.Location];
         Queue<Point> next = new(outside);
 
