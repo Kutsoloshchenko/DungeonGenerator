@@ -116,7 +116,7 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 - Warning: a room in the type file can be smaller than the smallest room (section 10, "Smallest room"). The warning names the room and the size used instead.
 - Warning: no room on floor 0 has `HasEntrance`, so another room got the way in.
 - Warning: a ladder is in a dead end, because there was no other place for it.
-- Warning: a part of the largest floor was cut off, so the shape of the map can be irregular.
+- Warning: a part of a floor was cut off, so the shape of that floor can be irregular.
 - Warning: an optional object that did not fit is skipped.
 - Warning: a `RoomPurpose` that the type does not define is rolled instead.
 - If the size is given but the purpose is not, only purposes that fit that size are rolled.
@@ -645,7 +645,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 
 - A floor never gets smaller than what its rooms use.
 - The largest floor never gets smaller than what any other floor needs with its rooms at their smallest. If the rooms of the largest floor do not fill that space, the rest becomes virtual rooms on `Adjacent` floors.
-- Other floors stay inside the largest one. They are always a single rectangle, apart from a landing at their edge. Where exactly they lie is decided when they get their stairs.
+- Other floors stay inside the largest one. They are a single rectangle, apart from a landing at their edge and parts that were cut off. Where exactly they lie is decided when they get their stairs.
 - Rooms grow by moving the cuts between them (see "Layouts"), not one by one. So rooms never run into each other, and growing cannot fail.
 - On a `Corridor` floor that is the largest, a coverage is rolled from `RoomCoverage`. The floor stops shrinking once its rooms cover that much.
 
@@ -654,7 +654,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 **Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room may take. It only exists during planning. When all floors have their stairs, each virtual room is divided like a floor, in two rounds. **The first round is switched off for now,** because only about 1 of 9,500 maps got a hall from it. The code is kept, marked as obsolete.
 
 1. **At most one hall:** if a room with `IsHall` can be on this floor and fits in its size range, with a door to an open room or hallway, one is placed. What is left stays a virtual room. The `Max` of its `Count` is not checked, because it is an extra room, but `MaxPerFloor` is. No hall is added if the only room on the floor is a dead end with stairs or a ladder in it. If several halls are possible, each is equally likely.
-2. **Everything else,** now that no other hall can be added. First come decoys, at most 2 extra ones per floor. The rest is cut off the floor, with a warning that the shape can be irregular.
+2. **Everything else.** First come decoys, at most 2 extra ones per floor. The rest is cut off the floor, with a warning that the shape can be irregular.
 
 A part that another floor lies over or under, or that has rooms all around it, cannot be cut off. It becomes solid wall, whatever its size.
 
@@ -859,11 +859,13 @@ On `Corridor` floors, stairs and ladders stand in an open room or a corridor, wi
 Found in the review of `Adjacent` floors on 2026-12-28, and left as they are for now. The seeds are for whole maps with `ConnectionType` `Adjacent`.
 
 - **Types without hallways fail more often.** More dead ends can be rolled than the open rooms on a floor can connect, if no hall is allowed there either. `Village` without its hallway failed in 167 of 1,000 maps, for example with seeds 3 and 35. A possible fix is to never roll more dead ends than a floor can connect. Until then, give types with `Adjacent` floors a `HallwayWidth`.
-- **Large maps can fail.** `Village` with 15 rooms failed in 39 of 2,000 maps, for example with seeds 16, 28 and 92. With default settings, or with 6, 9 or 12 rooms, it did not fail. This is accepted: the caller passes a new seed.
+- **Large maps can fail.** `Village` with 15 rooms failed in 39 of 2,000 maps, for example with seeds 16, 28 and 92. With default settings, or with 6, 9 or 12 rooms, it did not fail.
+- **Some settings make a rare failure possible.** With `Village`, 1 of 2,000 maps failed in each of these cases: the floors are set (seed 1770), the map size is set (seed 560), 3 secret rooms and 3 paddings are asked for (seed 1174), or `LargestFloorLevel` is set (seed 746). A small map size fails far more often: with at most 14x12 squares, 158 of 1,000 maps did.
+- **All of these failures are accepted.** The caller passes a new seed.
 - **Rooms that are all very small can fail.** If every room is exactly 4×4, a UShape failed in 448 of 600 maps.
 - **An arm of an LShape room can be narrower than `MinArmWidth`.** This happened in 1 of 600 maps of a type with large rooms (seed 128), and never in `Village`.
 - **Solid wall can close off the entrance room.** Another room then gets the way in, with a warning. This happened in 1 or 2 of 2,000 maps of `Village` with 15 rooms (seed 446).
-- **One loose square of solid wall** was left on a map that mixes `Adjacent` and `Corridor` floors. The cause is not known.
+- **A few loose squares of solid wall** can be left on maps that mix `Adjacent` and `Corridor` floors. This happened in 6 of 3,000 maps of `Village` with `Corridor` above ground and `Adjacent` below. The wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened. Every room can still be reached. This goes away when `Corridor` is replaced.
 
 ## 11. Forest (later)
 
