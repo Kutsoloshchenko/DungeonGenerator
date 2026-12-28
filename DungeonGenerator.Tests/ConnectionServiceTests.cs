@@ -38,6 +38,36 @@ public class ConnectionServiceTests
         }
     }
 
+    [Fact]
+    public void Another_room_gets_the_way_in_with_a_warning()
+    {
+        // The only room is a hall that is not meant for it.
+        TypeRules rules = TestFloors.MadeUpRules();
+        MapPlan plan = MakePlan((0, new Rectangle(0, 0, 6, 6)));
+        plan.Rooms[0].Purpose = "Lobby";
+
+        string warning = Assert.Single(Connect(rules, plan, largest: 0));
+
+        Assert.Equal("No room with HasEntrance can have the way in on floor 0, so Lobby got it.", warning);
+        Assert.Contains(plan.Rooms[0].Connections, door => door.LeadsTo == ConnectionTarget.Outside);
+    }
+
+    [Fact]
+    public void Open_rooms_sometimes_get_an_extra_door_for_a_loop()
+    {
+        // Each room shares a wall with both others. Two doors are enough to connect them.
+        IEnumerable<int> doors = Enumerable.Range(0, 50).Select(seed =>
+        {
+            MapPlan plan = MakePlan((0, new Rectangle(0, 0, 9, 5)), (0, new Rectangle(0, 4, 5, 5)), (0, new Rectangle(4, 4, 5, 5)));
+            Connect(TestFloors.MadeUpRules(), plan, largest: 0, seed);
+
+            // Both rooms list the door between them.
+            return plan.Rooms.SelectMany(room => room.Connections).Count(door => door.LeadsTo == ConnectionTarget.Room) / 2;
+        });
+
+        Assert.Equal([2, 3], doors.Distinct().Order());
+    }
+
     private static MapPlan MakePlan(params (int Floor, Rectangle Bounds)[] rooms) => new()
     {
         BottomFloor = 0,
@@ -49,7 +79,8 @@ public class ConnectionServiceTests
         }).ToList()
     };
 
-    private static void Connect(TypeRules rules, MapPlan plan, int largest, long seed = 1)
+    /// <returns>The warnings.</returns>
+    private static List<string> Connect(TypeRules rules, MapPlan plan, int largest, long seed = 1)
     {
         GenerationSettings settings = new() { ConnectionType = ConnectionType.Adjacent };
         ConnectionService connections = new(seed, largest, rules, FloorGenerators.Choose(seed, settings, rules), plan);
@@ -57,5 +88,6 @@ public class ConnectionServiceTests
         connections.AddDoors();
         connections.ShortenCorridors();
         connections.FinishOutside();
+        return connections.Warnings;
     }
 }
