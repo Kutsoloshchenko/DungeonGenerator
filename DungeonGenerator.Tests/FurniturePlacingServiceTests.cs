@@ -414,6 +414,141 @@ public class FurniturePlacingServiceTests
         Assert.Equal([1, 2, 3], rooms.Select(sizes => sizes[0]).Distinct().Order());
     }
 
+    [Fact]
+    public void Fixed_sizes_are_turned_if_needed()
+    {
+        ObjectRules bench = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 2) };
+
+        // One room is one square high inside its walls, the other one is one square wide.
+        Assert.All([new Rectangle(0, 0, 7, 3), new Rectangle(0, 0, 3, 7)], bounds =>
+            Assert.All(PlaceInRoom(MakeRoom(bounds), new() { ["bench"] = bench }, MakeEntry(["bench"])),
+                result => Assert.Equal(2, Assert.Single(result.Objects).Squares.Count)));
+    }
+
+    /// <summary>The first object is in a corner. The second one dislikes it with 4 points, and the walls as well.</summary>
+    [Theory]
+    [InlineData(-3, true)] // Half of 4 is less than 3, so it is in the middle.
+    [InlineData(-1, false)] // Half of 4 is more than 1, so it is at a wall further away.
+    public void A_diagonal_square_counts_half(int wallPoints, bool isDiagonal)
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["first"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["corner"] = 1 } },
+            ["second"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["first"] = -4, ["wall"] = wallPoints } }
+        };
+
+        // The middle of this room is diagonal to every corner.
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 5, 5)), objects, MakeEntry(["first"]), MakeEntry(["second"])), result =>
+            Assert.Equal(isDiagonal, result.Objects[1].Squares[0] == new Point(2, 2)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_a_door_that_looks_like_a_wall_counts_as_one(bool looksLikeWall)
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["door"] = new() { LooksLikeWall = looksLikeWall },
+            ["banner"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), HangsOnWall = true }
+        };
+
+        // The left and right squares are corners, and the one in the middle has a door on both sides.
+        PlannedRoom room = MakeRoom(new(0, 0, 5, 3));
+        room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(2, 0)] });
+        room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(2, 2)] });
+
+        Assert.All(PlaceInRoom(room, objects, MakeEntry(["banner"])), result =>
+            Assert.Equal(looksLikeWall ? [new(2, 1)] : [], result.Objects.SelectMany(placed => placed.Squares)));
+    }
+
+    [Fact]
+    public void One_square_beside_a_ladder_stays_empty_in_a_full_room()
+    {
+        Dictionary<string, ObjectRules> objects = new() { ["mat"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) } };
+        PlannedStairs ladder = new() { Item = "ladder_up", Squares = [new(1, 1)] };
+        MapPlan plan = new() { Rooms = [MakeRoom(new(0, 0, 5, 5))], Stairs = [ladder] };
+
+        Assert.All(PlaceInPlan(plan, objects, new IntRange { Min = 100, Max = 100 }, new ObjectEntry { AnyOf = ["mat"], Weight = 1 }), result =>
+        {
+            // Everything else is covered, apart from the ladder itself.
+            List<Point> covered = result.Objects[0].SelectMany(placed => placed.Squares).ToList();
+            Assert.Equal(7, covered.Count);
+            Assert.DoesNotContain(new Point(1, 1), covered);
+            Assert.Single(GetBeside(new(1, 1)).Where(square => square.X > 0 && square.Y > 0).Except(covered));
+        });
+    }
+
+    [Fact]
+    public void An_object_needs_an_open_square_beside_it()
+    {
+        Dictionary<string, ObjectRules> objects = new() { ["rug"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(2, 2) } };
+
+        // It would cover the whole floor of the smaller room.
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 4, 4)), objects, MakeEntry(["rug"])), result => Assert.Empty(result.Objects));
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 5, 4)), objects, MakeEntry(["rug"])), result => Assert.Single(result.Objects));
+    }
+
+    [Fact]
+    public void Each_hallway_gets_furniture_with_its_own_random_numbers()
+    {
+        Dictionary<string, ObjectRules> objects = new() { ["thing"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) } };
+        HashSet<Point> squares = SquareGeometry.GetSquares([new(1, 1, 5, 5)]);
+        MapPlan plan = new() { Hallways = [new PlannedCorridor { Squares = squares }, new PlannedCorridor { Squares = squares }] };
+
+        // With the same numbers, the thing would always be in the same place in both.
+        int same = PlaceInPlan(plan, objects, new IntRange(), MakeEntry(["thing"])).Count(result =>
+            Assert.Single(result.Objects[0]).Squares[0] == Assert.Single(result.Objects[1]).Squares[0]);
+        Assert.InRange(same, 0, 10);
+    }
+
+    [Fact]
+    public void A_warning_names_the_room_and_what_is_missing()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["box"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), BlocksMovement = true },
+            ["barrel"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), BlocksMovement = true }
+        };
+        ObjectEntry entry = MakeEntry(["box", "barrel"]);
+        entry.Count = new IntRange { Min = 3, Max = 3 };
+
+        // Two squares, and one of them has to stay open.
+        PlannedRoom room = MakeRoom(new(0, 0, 4, 3));
+        room.Floor = 2;
+
+        Assert.All(PlaceInRoom(room, objects, entry), result => Assert.Equal(
+            ["Den1 on floor 2 has 1 instead of 3 box or barrel, because there is no place for more."], result.Warnings));
+    }
+
+    [Fact]
+    public void An_entry_without_a_place_does_not_end_the_room()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["pole"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 6) },
+            ["stool"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
+        };
+
+        // 40% of the 25 squares is 10. The pole is too long for the room.
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, new IntRange { Min = 40, Max = 40 },
+                new ObjectEntry { AnyOf = ["pole"], Weight = 100 }, new ObjectEntry { AnyOf = ["stool"], Weight = 1 }),
+            result => Assert.Equal(10, result.Objects.Count(placed => placed.Item == "stool")));
+    }
+
+    [Fact]
+    public void An_optional_object_gets_smaller_if_it_does_not_fit()
+    {
+        Dictionary<string, ObjectRules> objects = new() { ["box"] = new() { Layer = ObjectLayer.Furniture, BlocksMovement = true } };
+
+        // A box of 3 or 4 squares would close this room.
+        List<int> sizes = PlaceInRoom(MakeRoom(new(0, 0, 4, 4)), objects, new IntRange { Min = 100, Max = 100 },
+                new ObjectEntry { AnyOf = ["box"], Size = new IntRange { Min = 1, Max = 4 }, Weight = 1 })
+            .Select(result => result.Objects.FirstOrDefault()?.Squares.Count ?? 0).ToList();
+
+        Assert.Equal([1, 2], sizes.Distinct().Order());
+    }
+
     /// <summary>Places one object in a room with 5x5 squares inside its walls, with 50 seeds.</summary>
     /// <returns>Its squares for each seed.</returns>
     private static List<List<Point>> PlaceOne(ObjectRules rule, params PlannedWindow[] windows)
@@ -440,18 +575,29 @@ public class FurniturePlacingServiceTests
 
     /// <summary>Fills a room with 50 seeds.</summary>
     private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(
-        PlannedRoom room, Dictionary<string, ObjectRules> objects, IntRange fullness, params ObjectEntry[] entries)
+        PlannedRoom room, Dictionary<string, ObjectRules> objects, IntRange fullness, params ObjectEntry[] entries) =>
+        PlaceInPlan(new MapPlan { Rooms = [room] }, objects, fullness, entries)
+            .Select(result => (result.Objects[0], result.Warnings)).ToList();
+
+    /// <summary>Fills every room and hallway in the same way, with 50 seeds.</summary>
+    /// <returns>The furniture of each room, and then of each hallway.</returns>
+    private static List<(List<List<PlannedObject>> Objects, List<string> Warnings)> PlaceInPlan(
+        MapPlan plan, Dictionary<string, ObjectRules> objects, IntRange fullness, params ObjectEntry[] entries)
     {
         TypeRules rules = new()
         {
-            Rooms = [new RoomRules { Purpose = "Den", Objects = [.. entries], Fullness = fullness }]
+            Rooms = [new RoomRules { Purpose = "Den", Objects = [.. entries], Fullness = fullness }],
+            HallwayObjects = [.. entries],
+            HallwayFullness = fullness
         };
 
         return Enumerable.Range(1, 50).Select(seed =>
         {
-            FurniturePlacingService service = new(seed, rules, objects, new MapPlan { Rooms = [room] });
+            FurniturePlacingService service = new(seed, rules, objects, plan);
             service.PlaceFurniture();
-            return (room.Objects, service.Warnings);
+            List<List<PlannedObject>> placed =
+                [.. plan.Rooms.Select(room => room.Objects), .. plan.Hallways.Select(hallway => hallway.Objects)];
+            return (placed, service.Warnings);
         }).ToList();
     }
 
