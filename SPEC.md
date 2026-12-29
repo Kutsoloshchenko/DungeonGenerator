@@ -262,9 +262,9 @@ Holds only what pixels cannot show:
 
 | ID | Shape | Likes and dislikes | Open front | Blocks movement |
 |---|---|---|---|---|
-| single_sleeping_spot | 1×2 | touches_wall 100, corner 2, hearth -2 | no | yes |
-| double_sleeping_spot | 2×2 | touches_wall 100, corner 2, hearth -2 | no | yes |
-| giant_sleeping_spot | 3×3 | touches_wall 100, corner 2, hearth -2 | no | yes |
+| single_sleeping_spot | 1×2 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
+| double_sleeping_spot | 2×2 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
+| giant_sleeping_spot | 3×3 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
 | single_sitting_spot | 1×1 | standing_surface 4, hearth 2, single_sitting_spot -1 | no | yes |
 | double_sitting_spot | 1×2 | hearth 3, standing_surface 2, centerpiece 2 | no | yes |
 | standing_surface | continuous | all sleeping spots 3, work_spot 2, wall -1 | no | yes |
@@ -494,7 +494,7 @@ A shortened `Village.json` with one room:
         { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
       ],
-      "Fullness": { "Min": 25, "Max": 40 },
+      "Fullness": { "Min": 25, "Max": 45 },
       "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
     }
   ]
@@ -542,7 +542,7 @@ Windows by room, with the weights of each size:
 |---|---|---|---|---|---|---|---|
 | LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface, single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration, general_clutter, scientific_clutter, food_clutter | 25–40 | 1–3 |
 | Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface | single_sitting_spot, storage, passable_decoration, food_clutter, general_clutter | 25–45 | 1–2 |
-| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 25–40 | 1–2 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 25–45 | 1–2 |
 | DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface, single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 30–45 | 1–3 |
 | Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 30–50 | 0–1 |
 | Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 25–45 | 0–1 |
@@ -550,7 +550,7 @@ Windows by room, with the weights of each size:
 | Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | standing_surface, single_sitting_spot, double_sitting_spot, hearth, storage, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 1–3 |
 | SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 15–35 | 0–1 |
 
-How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–20% and the decorations of a Hall.
+How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–30% and the decorations of a Hall.
 
 | Purpose | Objects |
 |---|---|

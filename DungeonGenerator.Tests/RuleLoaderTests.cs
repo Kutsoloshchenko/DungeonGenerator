@@ -33,10 +33,10 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal((6, 12), (bedroom.MaxWindows, rules.HallwayMaxWindows));
         Assert.Equal([(1, 25), (2, 60), (3, 15)], bedroom.WindowSizes.Select(size => (size.Size, size.Weight)));
         Assert.Equal((0, null), (bedroom.OnFloors.Min, bedroom.OnFloors.Max));
-        Assert.Equal((25, 40), (bedroom.Fullness.Min, bedroom.Fullness.Max));
+        Assert.Equal((25, 45), (bedroom.Fullness.Min, bedroom.Fullness.Max));
         Assert.Equal(["single_sleeping_spot", "double_sleeping_spot"], bedroom.Objects[0].AnyOf);
         Assert.Equal((1, 2), (bedroom.Objects[0].Count.Min, bedroom.Objects[0].Count.Max));
-        Assert.Equal((0, 20), (rules.HallwayFullness.Min, rules.HallwayFullness.Max));
+        Assert.Equal((0, 30), (rules.HallwayFullness.Min, rules.HallwayFullness.Max));
         Assert.Equal(6, rules.HallwayObjects.Count);
     }
 

@@ -419,7 +419,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
     { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
   ],
-  "HallwayFullness": { "Min": 0, "Max": 20 },
+  "HallwayFullness": { "Min": 0, "Max": 30 },
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -507,7 +507,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
       ],
-      "Fullness": { "Min": 25, "Max": 40 },
+      "Fullness": { "Min": 25, "Max": 45 },
       "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
     },
     {

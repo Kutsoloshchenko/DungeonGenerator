@@ -11,15 +11,24 @@
 
   "single_sleeping_spot": {
     "Layer": "Furniture", "Color": "#2ECC40", "FixedSize": "1, 2", "BlocksMovement": true,
-    "Likes": { "touches_wall": 100, "corner": 2, "hearth": -2 }
+    "Likes": {
+      "touches_wall": 100, "corner": 2, "hearth": -2,
+      "single_sleeping_spot": -3, "double_sleeping_spot": -3, "giant_sleeping_spot": -3
+    }
   },
   "double_sleeping_spot": {
     "Layer": "Furniture", "Color": "#1E9E30", "FixedSize": "2, 2", "BlocksMovement": true,
-    "Likes": { "touches_wall": 100, "corner": 2, "hearth": -2 }
+    "Likes": {
+      "touches_wall": 100, "corner": 2, "hearth": -2,
+      "single_sleeping_spot": -3, "double_sleeping_spot": -3, "giant_sleeping_spot": -3
+    }
   },
   "giant_sleeping_spot": {
     "Layer": "Furniture", "Color": "#0F6B1E", "FixedSize": "3, 3", "BlocksMovement": true,
-    "Likes": { "touches_wall": 100, "corner": 2, "hearth": -2 }
+    "Likes": {
+      "touches_wall": 100, "corner": 2, "hearth": -2,
+      "single_sleeping_spot": -3, "double_sleeping_spot": -3, "giant_sleeping_spot": -3
+    }
   },
   "single_sitting_spot": {
     "Layer": "Furniture", "Color": "#FF69B4", "FixedSize": "1, 1", "BlocksMovement": true,
