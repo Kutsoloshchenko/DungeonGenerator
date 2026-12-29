@@ -15,6 +15,12 @@ internal sealed class PlannedCorridor
     // that cross have no wall between them.
     public HashSet<Point> Squares { get; set; } = [];
 
+    /// <summary>
+    /// The walls around the floor with their corners, doors and windows. Set once the hallway has its final place. Not used
+    /// by corridors.
+    /// </summary>
+    public HashSet<Point> WallSquares { get; set; } = [];
+
     /// <summary>Width of the floor, without the walls.</summary>
     public int Width { get; set; }
 

@@ -25,6 +25,8 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
         room.Bounds = Bounds;
         room.Shape = Shape;
         room.Squares = Squares;
+        room.FloorSquares = Floor;
+        room.WallSquares = [.. Squares.Except(Floor)];
     }
 
     /// <summary>The same room in another place.</summary>

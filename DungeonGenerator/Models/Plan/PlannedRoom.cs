@@ -29,6 +29,12 @@ internal sealed class PlannedRoom
     // Not in the spec's table. Position, size and shape do not say which corner an LShape is missing.
     public HashSet<Point> Squares { get; set; } = [];
 
+    /// <summary>The squares inside the walls. Set together with <see cref="Squares"/>, and not changed after that.</summary>
+    public HashSet<Point> FloorSquares { get; set; } = [];
+
+    /// <summary>All other squares: the walls with their corners, doors and windows.</summary>
+    public HashSet<Point> WallSquares { get; set; } = [];
+
     /// <summary>One per door. What is on the other side lists it too.</summary>
     public List<PlannedConnection> Connections { get; set; } = [];
 

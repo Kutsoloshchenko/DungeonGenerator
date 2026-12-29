@@ -70,6 +70,7 @@ internal sealed class FloorStack(MapDraft map, Size size)
             }
 
             layout.Hallways.Concat(layout.Corridors).ToList().ForEach(passage => passage.Floor = floor);
+            layout.Hallways.ForEach(hallway => hallway.WallSquares = SquareGeometry.GetWalls(hallway.Squares));
             plan.Hallways.AddRange(layout.Hallways);
             plan.Corridors.AddRange(layout.Corridors);
             plan.Paddings.AddRange(layout.Paddings.Select(bounds => new PlannedPadding { Floor = floor, Bounds = bounds }));

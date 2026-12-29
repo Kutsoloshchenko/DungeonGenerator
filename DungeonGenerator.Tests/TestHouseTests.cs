@@ -1,3 +1,4 @@
+using System.Drawing;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -14,6 +15,27 @@ public class TestHouseTests
         JObject loaded = JObject.FromObject(house.Plan, JsonSerializer.Create(RoomGenerator.SerializerSettings));
 
         Assert.True(JToken.DeepEquals(saved, loaded), house.Name);
+    });
+
+    /// <summary>The houses are finished, so this also shows that no later step changed these squares.</summary>
+    [Fact]
+    public void Floor_and_wall_squares_match_the_place_of_each_room_and_hallway() => Assert.All(TestHouse.LoadAll(), house =>
+    {
+        Assert.All(house.Plan.Rooms, room =>
+        {
+            Assert.NotEmpty(room.FloorSquares);
+            Assert.Equal(SquareGeometry.GetFloor(room.Squares), room.FloorSquares);
+            Assert.Equal(room.Squares.Except(room.FloorSquares).ToHashSet(), room.WallSquares);
+            Assert.Subset(room.WallSquares, GetOpenings(room.Connections, room.Windows));
+        });
+        Assert.All(house.Plan.Hallways, hallway =>
+        {
+            Assert.Equal(hallway.Squares.SelectMany(SquareGeometry.GetSquaresAround).Except(hallway.Squares).ToHashSet(), hallway.WallSquares);
+            Assert.Subset(hallway.WallSquares, GetOpenings(hallway.Connections, hallway.Windows));
+        });
+
+        static HashSet<Point> GetOpenings(List<PlannedConnection> doors, List<PlannedWindow> windows) =>
+            [.. doors.SelectMany(door => door.Squares), .. windows.SelectMany(window => window.Squares)];
     });
 
     /// <summary>A house can become a different one when it is made again.</summary>

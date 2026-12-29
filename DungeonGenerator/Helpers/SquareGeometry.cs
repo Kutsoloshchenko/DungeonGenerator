@@ -54,6 +54,10 @@ internal static class SquareGeometry
     public static HashSet<Point> GetFloor(HashSet<Point> squares) =>
         [.. squares.Where(square => IsInside(squares, square))];
 
+    /// <summary>The walls around a floor, corners included.</summary>
+    public static HashSet<Point> GetWalls(HashSet<Point> floor) =>
+        [.. floor.SelectMany(GetSquaresAround).Except(floor)];
+
     private static bool IsInside(HashSet<Point> squares, Point square)
     {
         for (int y = square.Y - 1; y <= square.Y + 1; y++)

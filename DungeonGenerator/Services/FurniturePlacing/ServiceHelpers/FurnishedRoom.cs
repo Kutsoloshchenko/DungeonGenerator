@@ -13,7 +13,9 @@ internal sealed class FurnishedRoom
     /// <summary>The squares inside the walls, in a fixed order, so that the same seed gives the same room.</summary>
     private readonly List<Point> _floor;
 
+    /// <summary>The walls without the doors, apart from doors that look like a wall.</summary>
     private readonly HashSet<Point> _walls;
+
     private readonly HashSet<Point> _windows;
 
     /// <summary>Squares where nothing can be placed.</summary>
@@ -28,10 +30,11 @@ internal sealed class FurnishedRoom
     private readonly HashSet<Point> _open;
 
     /// <param name="inside">The squares inside the walls.</param>
+    /// <param name="walls">The squares of the walls, doors and windows included.</param>
     /// <param name="stairs">All stairs and ladders of the floor.</param>
     public FurnishedRoom(
-        Dictionary<string, ObjectRules> rules, HashSet<Point> inside, IEnumerable<PlannedStairs> stairs,
-        List<PlannedConnection> doors, List<PlannedWindow> windows)
+        Dictionary<string, ObjectRules> rules, HashSet<Point> inside, HashSet<Point> walls,
+        IEnumerable<PlannedStairs> stairs, List<PlannedConnection> doors, List<PlannedWindow> windows)
     {
         _rules = rules;
         _floor = [.. inside.OrderBy(square => square.Y).ThenBy(square => square.X)];
@@ -40,7 +43,7 @@ internal sealed class FurnishedRoom
         ILookup<bool, Point> doorSquares = doors
             .SelectMany(door => door.Squares, (door, square) => (rules[door.Door].LooksLikeWall, square))
             .ToLookup(door => door.LooksLikeWall, door => door.square);
-        _walls = [.. _floor.SelectMany(GetBeside).Except(inside).Except(doorSquares[false])];
+        _walls = [.. walls.Except(doorSquares[false])];
         _windows = [.. windows.SelectMany(window => window.Squares)];
         _closed = [.. _floor.Where(square => GetBeside(square).Any(doorSquares[false].Contains))];
         _walkable = [.. _floor.Where(square => GetBeside(square).Any(doorSquares[true].Contains))];

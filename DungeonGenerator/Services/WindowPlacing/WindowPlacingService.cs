@@ -22,7 +22,7 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
         foreach (PlannedRoom room in plan.Rooms.Where(room => room.Floor >= 0 && !room.IsSecret))
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
-            List<WindowWall> walls = GetWalls(room.Floor, SquareGeometry.GetFloor(room.Squares), room.OutsideWalls);
+            List<WindowWall> walls = GetWalls(room.Floor, room.FloorSquares, room.OutsideWalls);
             room.Windows = PlaceIn(walls, rule.MaxWindows, rule.WindowSizes, room.Id);
         }
 

@@ -27,6 +27,8 @@ public class MapPlanTests
                     Bounds = new Rectangle(1, 2, 3, 4),
                     Shape = RoomShape.LShape,
                     Squares = { new Point(1, 2), new Point(2, 2) },
+                    FloorSquares = { new Point(2, 2) },
+                    WallSquares = { new Point(1, 2) },
                     OutsideWalls = { new Point(1, 3) },
                     Connections =
                     {
@@ -42,7 +44,13 @@ public class MapPlanTests
             },
             Paddings = { new PlannedPadding { Floor = 1, Bounds = new Rectangle(5, 6, 4, 5) } },
             Corridors = { new PlannedCorridor { Floor = -1, Width = 2, IsHorizontal = true, Squares = { new Point(7, 7) } } },
-            Hallways = { new PlannedCorridor { Name = "Hallway1", Floor = 1, Width = 1, Squares = { new Point(4, 4) } } },
+            Hallways =
+            {
+                new PlannedCorridor
+                {
+                    Name = "Hallway1", Floor = 1, Width = 1, Squares = { new Point(4, 4) }, WallSquares = { new Point(4, 5) }
+                }
+            },
             Stairs =
             {
                 new PlannedStairs
