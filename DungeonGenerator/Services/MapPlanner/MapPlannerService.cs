@@ -47,6 +47,7 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         PlanningStep.Run("Add the way in and mark the outside walls", connections.FinishOutside);
         Warnings.AddRange(connections.Warnings);
 
+        plan.SetNames();
         FillInSettings(generators, map);
         return plan;
     }

@@ -26,7 +26,7 @@ internal static class TextView
 
         foreach (PlannedCorridor hallway in plan.Hallways.Where(hallway => hallway.Floor == floor))
         {
-            text.AppendLine($"= Hallway, {hallway.Width} wide");
+            text.AppendLine($"= {hallway.Name}, {hallway.Width} wide");
         }
 
         foreach (PlannedCorridor corridor in plan.Corridors.Where(corridor => corridor.Floor == floor))
@@ -51,7 +51,7 @@ internal static class TextView
             PlannedRoom room = rooms[i];
             char symbol = Symbols[i % Symbols.Length];
             string secret = room.IsSecret ? " (secret)" : "";
-            text.AppendLine($"{symbol} {room.Purpose}{secret}, {room.Bounds.Width} x {room.Bounds.Height}, {room.Shape}");
+            text.AppendLine($"{symbol} {room.Name}{secret}, {room.Bounds.Width} x {room.Bounds.Height}, {room.Shape}");
 
             foreach (Point square in room.Squares)
             {

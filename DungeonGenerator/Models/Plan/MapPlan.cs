@@ -45,6 +45,24 @@ internal sealed class MapPlan
     /// <summary>Every square of a floor with stairs or a ladder.</summary>
     public IEnumerable<Point> GetStairsSquares(int floor) => GetStairs(floor).SelectMany(stairs => stairs.Squares);
 
+    /// <summary>Names every room and hallway after its kind, and counts each kind on its own.</summary>
+    public void SetNames()
+    {
+        Dictionary<string, int> counts = [];
+
+        foreach (PlannedRoom room in Rooms.OrderBy(room => room.Id))
+        {
+            room.Name = GetName(room.Purpose);
+        }
+
+        foreach (PlannedCorridor hallway in Hallways)
+        {
+            hallway.Name = GetName("Hallway");
+        }
+
+        string GetName(string kind) => $"{kind}{counts[kind] = counts.GetValueOrDefault(kind) + 1}";
+    }
+
     /// <summary>Links a floor to the one above it.</summary>
     /// <param name="squares">Where the stairs or ladder are, on both floors.</param>
     public void AddStairs(int lower, FloorLink link, List<Point> squares, bool isLowerHidden, bool isUpperHidden)

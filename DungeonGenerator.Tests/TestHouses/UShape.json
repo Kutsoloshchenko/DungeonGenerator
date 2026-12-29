@@ -15,6 +15,7 @@
     "Rooms": [
       {
         "Id": 1,
+        "Name": "LivingRoom1",
         "Purpose": "LivingRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -201,6 +202,7 @@
       },
       {
         "Id": 2,
+        "Name": "Kitchen1",
         "Purpose": "Kitchen",
         "Floor": 0,
         "IsSecret": false,
@@ -299,17 +301,12 @@
               "12, 11",
               "12, 12"
             ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "11, 11"
-            ]
           }
         ]
       },
       {
         "Id": 3,
+        "Name": "Bedroom1",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -418,10 +415,8 @@
             ]
           },
           {
-            "Item": "passable_decoration",
+            "Item": "standing_surface",
             "Squares": [
-              "2, 2",
-              "2, 3",
               "2, 4"
             ]
           }
@@ -429,6 +424,7 @@
       },
       {
         "Id": 4,
+        "Name": "Bedroom2",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -533,15 +529,14 @@
             "Item": "passable_decoration",
             "Squares": [
               "2, 12",
-              "3, 12",
-              "2, 13",
-              "3, 13"
+              "3, 12"
             ]
           }
         ]
       },
       {
         "Id": 5,
+        "Name": "DiningRoom1",
         "Purpose": "DiningRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -660,22 +655,32 @@
           {
             "Item": "single_sitting_spot",
             "Squares": [
-              "6, 12"
+              "6, 11"
             ]
           },
           {
             "Item": "passable_decoration",
             "Squares": [
-              "8, 10",
-              "8, 11",
-              "8, 12",
-              "8, 13"
+              "8, 10"
+            ]
+          },
+          {
+            "Item": "single_sitting_spot",
+            "Squares": [
+              "8, 12"
+            ]
+          },
+          {
+            "Item": "wall_decoration",
+            "Squares": [
+              "9, 12"
             ]
           }
         ]
       },
       {
         "Id": 6,
+        "Name": "Storage1",
         "Purpose": "Storage",
         "Floor": 0,
         "IsSecret": false,
@@ -734,17 +739,12 @@
             "Squares": [
               "15, 9"
             ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "16, 10"
-            ]
           }
         ]
       },
       {
         "Id": 7,
+        "Name": "Hall1",
         "Purpose": "Hall",
         "Floor": 0,
         "IsSecret": false,
@@ -881,50 +881,41 @@
           {
             "Item": "storage",
             "Squares": [
-              "8, 1",
-              "9, 1"
+              "5, 6",
+              "5, 7"
             ]
           },
           {
-            "Item": "blocking_decoration",
+            "Item": "standing_surface",
             "Squares": [
-              "5, 1",
-              "5, 2"
-            ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "8, 2",
-              "8, 3",
               "8, 4"
             ]
           },
           {
             "Item": "single_sitting_spot",
             "Squares": [
-              "7, 2"
+              "7, 4"
             ]
           },
           {
-            "Item": "storage",
+            "Item": "double_sitting_spot",
             "Squares": [
-              "5, 7"
-            ]
-          },
-          {
-            "Item": "wall_decoration",
-            "Squares": [
-              "5, 3"
+              "8, 1",
+              "9, 1"
             ]
           },
           {
             "Item": "passable_decoration",
             "Squares": [
-              "6, 3",
-              "6, 4",
-              "6, 5",
-              "6, 6"
+              "6, 2",
+              "7, 2",
+              "8, 2"
+            ]
+          },
+          {
+            "Item": "blocking_decoration",
+            "Squares": [
+              "5, 1"
             ]
           }
         ]

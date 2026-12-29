@@ -14,6 +14,7 @@
     "Rooms": [
       {
         "Id": 1,
+        "Name": "LivingRoom1",
         "Purpose": "LivingRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -148,11 +149,11 @@
           {
             "Item": "single_sitting_spot",
             "Squares": [
-              "4, 5"
+              "3, 5"
             ]
           },
           {
-            "Item": "passable_decoration",
+            "Item": "single_sitting_spot",
             "Squares": [
               "2, 6"
             ]
@@ -161,6 +162,7 @@
       },
       {
         "Id": 2,
+        "Name": "Kitchen1",
         "Purpose": "Kitchen",
         "Floor": 0,
         "IsSecret": false,
@@ -276,21 +278,16 @@
             ]
           },
           {
-            "Item": "single_sitting_spot",
+            "Item": "passable_decoration",
             "Squares": [
-              "4, 2"
-            ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "6, 1"
+              "5, 2"
             ]
           }
         ]
       },
       {
         "Id": 3,
+        "Name": "Bedroom1",
         "Purpose": "Bedroom",
         "Floor": 1,
         "IsSecret": false,
@@ -377,6 +374,7 @@
       },
       {
         "Id": 4,
+        "Name": "Storage1",
         "Purpose": "Storage",
         "Floor": 0,
         "IsSecret": false,
@@ -436,6 +434,7 @@
       },
       {
         "Id": 5,
+        "Name": "Storage2",
         "Purpose": "Storage",
         "Floor": 0,
         "IsSecret": false,
@@ -496,12 +495,6 @@
               "5, 12",
               "6, 12"
             ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "6, 10"
-            ]
           }
         ]
       }
@@ -515,6 +508,7 @@
     "Corridors": [],
     "Hallways": [
       {
+        "Name": "Hallway1",
         "Floor": 0,
         "Squares": [
           "8, 2",
@@ -557,16 +551,10 @@
             ]
           }
         ],
-        "Objects": [
-          {
-            "Item": "storage",
-            "Squares": [
-              "8, 3"
-            ]
-          }
-        ]
+        "Objects": []
       },
       {
+        "Name": "Hallway2",
         "Floor": 1,
         "Squares": [
           "8, 2",
@@ -609,14 +597,7 @@
             ]
           }
         ],
-        "Objects": [
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "8, 2"
-            ]
-          }
-        ]
+        "Objects": []
       }
     ],
     "Stairs": [

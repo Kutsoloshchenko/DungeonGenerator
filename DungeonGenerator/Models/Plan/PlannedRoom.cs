@@ -7,6 +7,9 @@ internal sealed class PlannedRoom
     /// <summary>Unique on the whole map, not only on its floor.</summary>
     public int Id { get; set; }
 
+    /// <summary>Unique on the whole map, such as "Bedroom2". Set once the plan is finished.</summary>
+    public string Name { get; set; } = "";
+
     public string Purpose { get; set; } = "";
 
     public int Floor { get; set; }

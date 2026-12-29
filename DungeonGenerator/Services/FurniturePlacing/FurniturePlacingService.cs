@@ -20,7 +20,7 @@ internal sealed class FurniturePlacingService(
             RoomRules rule = rules.GetRoom(room.Purpose);
             FurnishedRoom place = new(
                 objects, SquareGeometry.GetFloor(room.Squares), plan.GetStairs(room.Floor), room.Connections, room.Windows);
-            room.Objects = Fill(place, rule.Objects, rule.Fullness, room.Id, $"{room.Purpose} {room.Id}");
+            room.Objects = Fill(place, rule.Objects, rule.Fullness, room.Id, $"{room.Name} on floor {room.Floor}");
         }
 
         for (int index = 0; index < plan.Hallways.Count; index++)
@@ -31,7 +31,7 @@ internal sealed class FurniturePlacingService(
 
             // Hallways have no ID. Theirs are negative, so they are never the same as those of rooms.
             hallway.Objects = Fill(
-                place, rules.HallwayObjects, rules.HallwayFullness, -1 - index, $"A hallway on floor {hallway.Floor}");
+                place, rules.HallwayObjects, rules.HallwayFullness, -1 - index, $"{hallway.Name} on floor {hallway.Floor}");
         }
     }
 

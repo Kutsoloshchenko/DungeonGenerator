@@ -15,6 +15,7 @@
     "Rooms": [
       {
         "Id": 1,
+        "Name": "LivingRoom1",
         "Purpose": "LivingRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -155,7 +156,7 @@
           {
             "Item": "single_sitting_spot",
             "Squares": [
-              "3, 2"
+              "3, 3"
             ]
           },
           {
@@ -165,21 +166,16 @@
             ]
           },
           {
-            "Item": "wall_decoration",
+            "Item": "storage",
             "Squares": [
-              "4, 6"
-            ]
-          },
-          {
-            "Item": "single_sitting_spot",
-            "Squares": [
-              "3, 4"
+              "1, 6"
             ]
           }
         ]
       },
       {
         "Id": 2,
+        "Name": "Kitchen1",
         "Purpose": "Kitchen",
         "Floor": 0,
         "IsSecret": false,
@@ -303,20 +299,21 @@
           {
             "Item": "storage",
             "Squares": [
-              "1, 15",
-              "2, 15"
+              "1, 18",
+              "1, 19"
             ]
           },
           {
             "Item": "single_sitting_spot",
             "Squares": [
-              "2, 19"
+              "3, 17"
             ]
           }
         ]
       },
       {
         "Id": 3,
+        "Name": "Bedroom1",
         "Purpose": "Bedroom",
         "Floor": 1,
         "IsSecret": false,
@@ -397,6 +394,7 @@
       },
       {
         "Id": 4,
+        "Name": "Bedroom2",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -503,11 +501,24 @@
             "Squares": [
               "10, 13"
             ]
+          },
+          {
+            "Item": "storage",
+            "Squares": [
+              "10, 11"
+            ]
+          },
+          {
+            "Item": "passable_decoration",
+            "Squares": [
+              "12, 11"
+            ]
           }
         ]
       },
       {
         "Id": 5,
+        "Name": "Bedroom3",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -603,8 +614,14 @@
           {
             "Item": "single_sleeping_spot",
             "Squares": [
-              "13, 18",
-              "13, 19"
+              "12, 15",
+              "13, 15"
+            ]
+          },
+          {
+            "Item": "standing_surface",
+            "Squares": [
+              "12, 16"
             ]
           },
           {
@@ -614,21 +631,22 @@
             ]
           },
           {
-            "Item": "standing_surface",
+            "Item": "passable_decoration",
             "Squares": [
-              "12, 19"
+              "12, 17"
             ]
           },
           {
-            "Item": "passable_decoration",
+            "Item": "storage",
             "Squares": [
-              "12, 18"
+              "13, 19"
             ]
           }
         ]
       },
       {
         "Id": 6,
+        "Name": "Storage1",
         "Purpose": "Storage",
         "Floor": 1,
         "IsSecret": false,
@@ -683,17 +701,12 @@
             "Squares": [
               "9, 10"
             ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "10, 9"
-            ]
           }
         ]
       },
       {
         "Id": 7,
+        "Name": "Storage2",
         "Purpose": "Storage",
         "Floor": 1,
         "IsSecret": false,
@@ -743,17 +756,12 @@
               "11, 12",
               "11, 13"
             ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "9, 13"
-            ]
           }
         ]
       },
       {
         "Id": 8,
+        "Name": "Storage3",
         "Purpose": "Storage",
         "Floor": 1,
         "IsSecret": false,
@@ -809,6 +817,7 @@
       },
       {
         "Id": 9,
+        "Name": "DiningRoom1",
         "Purpose": "DiningRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -920,7 +929,7 @@
           {
             "Item": "single_sitting_spot",
             "Squares": [
-              "3, 12"
+              "1, 8"
             ]
           },
           {
@@ -932,32 +941,27 @@
           {
             "Item": "storage",
             "Squares": [
-              "5, 8"
-            ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "5, 12",
               "5, 13"
             ]
           },
           {
-            "Item": "wall_decoration",
+            "Item": "hearth",
             "Squares": [
-              "5, 11"
+              "5, 8"
             ]
           },
           {
-            "Item": "single_sitting_spot",
+            "Item": "passable_decoration",
             "Squares": [
-              "3, 10"
+              "4, 8",
+              "4, 9"
             ]
           }
         ]
       },
       {
         "Id": 10,
+        "Name": "Attic1",
         "Purpose": "Attic",
         "Floor": 1,
         "IsSecret": false,
@@ -1015,16 +1019,16 @@
         ],
         "Objects": [
           {
-            "Item": "storage",
+            "Item": "passable_decoration",
             "Squares": [
-              "10, 5",
-              "11, 5"
+              "10, 6"
             ]
           }
         ]
       },
       {
         "Id": 11,
+        "Name": "Storage4",
         "Purpose": "Storage",
         "Floor": 0,
         "IsSecret": false,
@@ -1079,15 +1083,16 @@
           {
             "Item": "storage",
             "Squares": [
+              "10, 1",
               "11, 1",
-              "12, 1",
-              "13, 1"
+              "12, 1"
             ]
           }
         ]
       },
       {
         "Id": 12,
+        "Name": "Storage5",
         "Purpose": "Storage",
         "Floor": 0,
         "IsSecret": false,
@@ -1152,24 +1157,22 @@
           {
             "Item": "storage",
             "Squares": [
-              "13, 5",
-              "13, 6",
-              "13, 7"
+              "11, 4",
+              "12, 4",
+              "13, 4"
             ]
           },
           {
             "Item": "passable_decoration",
             "Squares": [
-              "12, 5",
+              "11, 6",
               "12, 6"
             ]
           },
           {
-            "Item": "storage",
+            "Item": "blocking_decoration",
             "Squares": [
-              "11, 5",
-              "11, 6",
-              "11, 7"
+              "13, 7"
             ]
           }
         ]
@@ -1184,6 +1187,7 @@
     "Corridors": [],
     "Hallways": [
       {
+        "Name": "Hallway1",
         "Floor": 0,
         "Squares": [
           "7, 1",
@@ -1315,31 +1319,15 @@
             ]
           },
           {
-            "Item": "passable_decoration",
+            "Item": "storage",
             "Squares": [
-              "8, 10"
-            ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "7, 11",
-              "7, 12",
-              "7, 13"
-            ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "7, 18",
-              "8, 18",
-              "7, 19",
               "8, 19"
             ]
           }
         ]
       },
       {
+        "Name": "Hallway2",
         "Floor": 1,
         "Squares": [
           "7, 1",
@@ -1513,22 +1501,9 @@
             ]
           },
           {
-            "Item": "single_sitting_spot",
+            "Item": "wall_decoration",
             "Squares": [
-              "6, 11"
-            ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "7, 19"
-            ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "6, 1",
-              "7, 1"
+              "6, 7"
             ]
           }
         ]

@@ -20,6 +20,7 @@ public class MapPlanTests
                 new PlannedRoom
                 {
                     Id = 1,
+                    Name = "Den1",
                     Purpose = "Den",
                     Floor = 1,
                     IsSecret = true,
@@ -41,7 +42,7 @@ public class MapPlanTests
             },
             Paddings = { new PlannedPadding { Floor = 1, Bounds = new Rectangle(5, 6, 4, 5) } },
             Corridors = { new PlannedCorridor { Floor = -1, Width = 2, IsHorizontal = true, Squares = { new Point(7, 7) } } },
-            Hallways = { new PlannedCorridor { Floor = 1, Width = 1, Squares = { new Point(4, 4) } } },
+            Hallways = { new PlannedCorridor { Name = "Hallway1", Floor = 1, Width = 1, Squares = { new Point(4, 4) } } },
             Stairs =
             {
                 new PlannedStairs
@@ -54,5 +55,26 @@ public class MapPlanTests
         MapPlan copy = JsonConvert.DeserializeObject<MapPlan>(JsonConvert.SerializeObject(plan))!;
 
         Assert.Equivalent(plan, copy, strict: true);
+    }
+
+    [Fact]
+    public void Each_kind_of_room_is_counted_on_its_own()
+    {
+        MapPlan plan = new()
+        {
+            Rooms =
+            {
+                new PlannedRoom { Id = 4, Purpose = "Den", Floor = -1 },
+                new PlannedRoom { Id = 1, Purpose = "Den" },
+                new PlannedRoom { Id = 2, Purpose = "Attic", Floor = 1 }
+            },
+            Hallways = { new PlannedCorridor { Floor = 1 }, new PlannedCorridor { IsLanding = true } }
+        };
+
+        plan.SetNames();
+
+        // By their ID, whatever their floor and order.
+        Assert.Equal(["Den2", "Den1", "Attic1"], plan.Rooms.Select(room => room.Name));
+        Assert.Equal(["Hallway1", "Hallway2"], plan.Hallways.Select(hallway => hallway.Name));
     }
 }

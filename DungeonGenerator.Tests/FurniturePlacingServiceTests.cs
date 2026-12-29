@@ -57,11 +57,11 @@ public class FurniturePlacingServiceTests
             .. from room in plan.Rooms
                let rule = rules.GetRoom(room.Purpose)
                let inside = SquareGeometry.GetFloor(room.Squares)
-               select new Place($"{name}, seed {seed}, {room.Purpose} {room.Id}", inside, GetStairs(room.Floor, inside),
+               select new Place($"{name}, seed {seed}, {room.Name}", inside, GetStairs(room.Floor, inside),
                    room.Connections, room.Windows, room.Objects, GetFurniture(rule.Objects), rule.Fullness,
-                   service.Warnings.Where(warning => warning.StartsWith($"{room.Purpose} {room.Id} ")).ToList()),
+                   service.Warnings.Where(warning => warning.StartsWith($"{room.Name} on floor {room.Floor} ")).ToList()),
             .. from hallway in plan.Hallways
-               select new Place($"{name}, seed {seed}, hallway on floor {hallway.Floor}", hallway.Squares,
+               select new Place($"{name}, seed {seed}, {hallway.Name}", hallway.Squares,
                    GetStairs(hallway.Floor, hallway.Squares), hallway.Connections, hallway.Windows, hallway.Objects,
                    GetFurniture(rules.HallwayObjects), rules.HallwayFullness, [])
         ];
@@ -432,7 +432,7 @@ public class FurniturePlacingServiceTests
     private static ObjectEntry MakeEntry(List<string> anyOf) => new() { AnyOf = anyOf, Count = new IntRange { Min = 1, Max = 1 } };
 
     private static PlannedRoom MakeRoom(Rectangle bounds) =>
-        new() { Id = 1, Purpose = "Den", Bounds = bounds, Shape = RoomShape.Rectangle, Squares = SquareGeometry.GetSquares([bounds]) };
+        new() { Id = 1, Name = "Den1", Purpose = "Den", Bounds = bounds, Shape = RoomShape.Rectangle, Squares = SquareGeometry.GetSquares([bounds]) };
 
     private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(
         PlannedRoom room, Dictionary<string, ObjectRules> objects, params ObjectEntry[] entries) =>

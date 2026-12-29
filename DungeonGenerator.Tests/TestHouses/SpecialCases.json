@@ -10,6 +10,7 @@
     "Rooms": [
       {
         "Id": 1,
+        "Name": "LivingRoom1",
         "Purpose": "LivingRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -119,6 +120,7 @@
       },
       {
         "Id": 2,
+        "Name": "Kitchen1",
         "Purpose": "Kitchen",
         "Floor": 0,
         "IsSecret": false,
@@ -203,6 +205,7 @@
       },
       {
         "Id": 3,
+        "Name": "Bedroom1",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -287,6 +290,7 @@
       },
       {
         "Id": 4,
+        "Name": "Hall1",
         "Purpose": "Hall",
         "Floor": 0,
         "IsSecret": false,
@@ -391,6 +395,7 @@
       },
       {
         "Id": 5,
+        "Name": "Bedroom2",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -475,6 +480,7 @@
       },
       {
         "Id": 6,
+        "Name": "DiningRoom1",
         "Purpose": "DiningRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -563,6 +569,7 @@
       },
       {
         "Id": 7,
+        "Name": "Storage1",
         "Purpose": "Storage",
         "Floor": 0,
         "IsSecret": false,
@@ -610,6 +617,7 @@
       },
       {
         "Id": 8,
+        "Name": "Bedroom3",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -707,6 +715,7 @@
       },
       {
         "Id": 9,
+        "Name": "Hall2",
         "Purpose": "Hall",
         "Floor": 1,
         "IsSecret": false,
@@ -801,6 +810,7 @@
       },
       {
         "Id": 10,
+        "Name": "Attic1",
         "Purpose": "Attic",
         "Floor": 2,
         "IsSecret": false,

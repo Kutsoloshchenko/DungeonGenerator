@@ -16,6 +16,7 @@
     "Rooms": [
       {
         "Id": 1,
+        "Name": "LivingRoom1",
         "Purpose": "LivingRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -147,17 +148,12 @@
               "6, 3",
               "6, 4"
             ]
-          },
-          {
-            "Item": "hearth",
-            "Squares": [
-              "11, 4"
-            ]
           }
         ]
       },
       {
         "Id": 2,
+        "Name": "Kitchen1",
         "Purpose": "Kitchen",
         "Floor": 0,
         "IsSecret": false,
@@ -286,7 +282,7 @@
           {
             "Item": "single_sitting_spot",
             "Squares": [
-              "8, 8"
+              "6, 7"
             ]
           },
           {
@@ -299,21 +295,20 @@
           {
             "Item": "storage",
             "Squares": [
-              "6, 8",
               "6, 9"
             ]
           },
           {
-            "Item": "passable_decoration",
+            "Item": "work_spot",
             "Squares": [
-              "7, 7",
-              "7, 8"
+              "6, 6"
             ]
           }
         ]
       },
       {
         "Id": 3,
+        "Name": "Bedroom1",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -418,21 +413,16 @@
             ]
           },
           {
-            "Item": "standing_surface",
+            "Item": "storage",
             "Squares": [
-              "3, 3"
-            ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "3, 2"
+              "1, 1"
             ]
           }
         ]
       },
       {
         "Id": 4,
+        "Name": "Storage1",
         "Purpose": "Storage",
         "Floor": 0,
         "IsSecret": false,
@@ -486,17 +476,12 @@
               "6, 13",
               "7, 13"
             ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "6, 11"
-            ]
           }
         ]
       },
       {
         "Id": 5,
+        "Name": "SecretRoom1",
         "Purpose": "SecretRoom",
         "Floor": -1,
         "IsSecret": true,

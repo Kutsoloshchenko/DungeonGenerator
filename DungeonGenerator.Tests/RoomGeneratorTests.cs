@@ -37,6 +37,16 @@ public class RoomGeneratorTests
     }
 
     [Fact]
+    public void Every_room_and_hallway_has_its_own_name()
+    {
+        MapPlan plan = RoomGenerator.Generate(21, new GenerationSettings { Type = "Village" }, RulesFolder.Shipped).Plan!;
+        List<string> names = [.. plan.Rooms.Select(room => room.Name), .. plan.Hallways.Select(hallway => hallway.Name)];
+
+        Assert.DoesNotContain("", names);
+        Assert.Equal(names.Count, names.Distinct().Count());
+    }
+
+    [Fact]
     public void The_settings_of_the_caller_are_not_changed()
     {
         GenerationSettings settings = new() { Type = "Village", NumberOfRooms = 5 };

@@ -5,6 +5,9 @@ namespace DungeonGenerator;
 /// <summary>A corridor or a hallway.</summary>
 internal sealed class PlannedCorridor
 {
+    /// <summary>Unique on the whole map, such as "Hallway1". Set once the plan is finished. Not used by corridors.</summary>
+    public string Name { get; set; } = "";
+
     public int Floor { get; set; }
 
     /// <summary>The floor squares, without the walls around them.</summary>

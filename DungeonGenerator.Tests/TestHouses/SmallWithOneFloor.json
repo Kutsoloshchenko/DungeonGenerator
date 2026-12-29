@@ -17,6 +17,7 @@
     "Rooms": [
       {
         "Id": 1,
+        "Name": "LivingRoom1",
         "Purpose": "LivingRoom",
         "Floor": 0,
         "IsSecret": false,
@@ -166,31 +167,16 @@
           {
             "Item": "passable_decoration",
             "Squares": [
-              "1, 2"
-            ]
-          },
-          {
-            "Item": "hearth",
-            "Squares": [
-              "2, 1"
-            ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "7, 5"
-            ]
-          },
-          {
-            "Item": "standing_surface",
-            "Squares": [
-              "2, 2"
+              "1, 3",
+              "1, 4",
+              "1, 5"
             ]
           }
         ]
       },
       {
         "Id": 2,
+        "Name": "Kitchen1",
         "Purpose": "Kitchen",
         "Floor": 0,
         "IsSecret": false,
@@ -279,18 +265,12 @@
             "Squares": [
               "4, 1"
             ]
-          },
-          {
-            "Item": "passable_decoration",
-            "Squares": [
-              "5, 2",
-              "5, 3"
-            ]
           }
         ]
       },
       {
         "Id": 3,
+        "Name": "Bedroom1",
         "Purpose": "Bedroom",
         "Floor": 0,
         "IsSecret": false,
@@ -410,18 +390,6 @@
             "Squares": [
               "10, 5",
               "11, 5"
-            ]
-          },
-          {
-            "Item": "storage",
-            "Squares": [
-              "9, 1"
-            ]
-          },
-          {
-            "Item": "standing_surface",
-            "Squares": [
-              "10, 4"
             ]
           }
         ]
