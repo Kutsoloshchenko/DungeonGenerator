@@ -185,7 +185,7 @@ A small type that works with today's version:
 | `MaxWindows` | How many wall squares of the room can be windows. 0 means none, left out means no limit |
 | `WindowSizes` | How often windows of 1, 2, 3 or 4 squares are picked. If left out, all are equally likely |
 | `Objects` | The furniture and clutter of the room. `Count.Min` is what it always has, and `Count.Max` the most it can have. `Weight` is how often the object is picked to fill the room up |
-| `Fullness` | How much of the floor is covered, in percent. The last object can go a little over it |
+| `Fullness` | How much of the floor is covered, in percent. What a room always has is placed first, and the rest is rolled up to `Max` |
 | `HallwayObjects`, `HallwayFullness` | The same for each hallway. If left out, hallways stay empty |
 
 **Easy to miss**

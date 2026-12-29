@@ -265,7 +265,7 @@ Holds only what pixels cannot show:
 | single_sleeping_spot | 1×2 | touches_wall 100, corner 2, hearth -2 | no | yes |
 | double_sleeping_spot | 2×2 | touches_wall 100, corner 2, hearth -2 | no | yes |
 | giant_sleeping_spot | 3×3 | touches_wall 100, corner 2, hearth -2 | no | yes |
-| single_sitting_spot | 1×1 | standing_surface 4, hearth 2 | no | yes |
+| single_sitting_spot | 1×1 | standing_surface 4, hearth 2, single_sitting_spot -1 | no | yes |
 | double_sitting_spot | 1×2 | hearth 3, standing_surface 2, centerpiece 2 | no | yes |
 | standing_surface | continuous | all sleeping spots 3, work_spot 2, wall -1 | no | yes |
 | storage | continuous | wall 100, storage 2, corner 1, window -1 | yes | yes |
@@ -287,7 +287,7 @@ Holds only what pixels cannot show:
 | `window` | for each square in front of a window. A window is also part of its wall |
 | an object ID | for each square near such an object: all points directly beside it, half with one square in between, none further away |
 
-"Beside" means sharing a side, never diagonal, and always inside the same room. A door is not a wall, but a secret door counts as one. A square counts once for each kind of object, however many of that kind are near it.
+"Beside" means sharing a side, never diagonal, and always inside the same room. A door is not a wall, but a secret door counts as one, because it has `LooksLikeWall` in `Objects.json`. A square counts once for each kind of object, however many of that kind are near it.
 
 There is no separate "must": 100 is large enough to win whenever there is such a place. If there is none, the object stands somewhere else, which is rare and looks like a quirk of the people who live there. Only objects that hang on a wall have a fixed rule: without a place on a wall, they are left out.
 
@@ -413,7 +413,7 @@ Each entry in `Rooms`:
 | `MaxWindows` | How many wall squares of this room can be windows, all together. 0 means none, left out means no limit |
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
 | `Objects` | The furniture and clutter of the room, below |
-| `Fullness` | How much of the floor inside the walls is covered by objects, in percent |
+| `Fullness` | How much of the floor inside the walls is covered by objects, in percent. Only required objects can go over `Max` |
 | `Lights` | Allowed lights and how many |
 
 Each entry of `Objects` has these fields. They work like the ones of rooms:
@@ -908,18 +908,18 @@ Furniture is placed after the windows, one room at a time. Like the windows, thi
 
 | Mark | What can go there | Squares |
 |---|---|---|
-| Closed | nothing | in front of doors, on stairs and ladders, on one square beside each staircase and ladder, and where something already stands |
-| Walkable | only things that do not block movement | in front of a secret door, and the open front of an object |
+| Closed | nothing | in front of all other doors, on stairs and ladders, on one square beside each staircase and ladder, and where something already stands |
+| Walkable | only things that do not block movement | in front of a door with `LooksLikeWall`, so a secret door, and the open front of an object |
 | Free | everything | the rest, also in front of windows |
 
 **Steps for each room or hallway:**
 
 1. Mark the squares.
 2. Place the `Min` of every entry in `Objects`, in the order of the file. So a table comes before its chairs.
-3. Roll the `Fullness`.
-4. Pick an entry by weight that is below its `Max`, and place one object. Repeat until the fullness is reached or nothing fits. An entry that does not fit is not picked again. Clutter is left out here, because it is placed after the furniture.
+3. Calculate how much of the floor is covered now. Roll the fullness between that and the `Max` of `Fullness`, or between its `Min` and `Max` if less than the `Min` is covered. If the `Max` is already reached, the room is finished.
+4. Pick an entry by weight that is below its `Max`, and place one object. If that object would take the room over the rolled fullness, it is not added and the room is finished. Otherwise repeat until the fullness is reached or nothing fits. An entry that does not fit is not picked again. Clutter is left out here, because it is placed after the furniture.
 
-If the `Min` alone covers more than the fullness, it is still placed.
+So only required objects can take a room over its `Max`. A room can end a little below its `Min`, when a large object ends it early.
 
 **Placing one object:**
 
