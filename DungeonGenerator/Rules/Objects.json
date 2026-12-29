@@ -7,7 +7,7 @@
   //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be in front of it.
   //   Likes          Points for each place it could stand. The place with the most points wins.
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
-  //                  The ID of another object counts for each square beside it, and half with one square in between.
+  //                  The ID of another object counts for each square beside it, and half for each square two steps away.
 
   "single_sleeping_spot": {
     "Layer": "Furniture", "Color": "#2ECC40", "FixedSize": "1, 2", "BlocksMovement": true,
