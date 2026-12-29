@@ -308,7 +308,9 @@ All clutter is continuous and never blocks movement. On a `standing_surface` it 
 | wall_light | 1×1 | empty floor pixel next to a wall, never in a corner or at a window | wall_middle 2 | no |
 | ceiling_light | 1×1 | above anything inside the room, except stairs and ladders | standing_surface 2, wall -2 | no |
 
-The likes work like those of furniture, with one more name. `wall_middle` counts 1 in the middle of a free stretch of wall, and less in even steps towards its ends. A stretch is a row of squares along one wall, inside one zone (section 10, "Placing lights"), where a wall light can go. So corners, doors, windows and furniture that blocks movement end it.
+The likes work like those of furniture, with one more name. `wall_middle` counts 1 in the middle of a free stretch of wall, and less in even steps towards its ends. A stretch is a row of squares along one wall, inside one zone (section 10, "Placing lights"), where a wall light can go. So corners, doors, windows and everything a wall light cannot share a square with end it. If a stretch has two middle squares, both count 1.
+
+For a ceiling light, being above an object counts the same as being beside it.
 
 The library does not know how bright a light is: a candle and a lamp are both a `surface_light`. The consumer decides that, and which lights are on.
 
@@ -316,7 +318,7 @@ Wall lights and wall decorations are drawn on the floor pixel beside their wall,
 
 ### Rules
 
-1. Every floor pixel directly in front of a door, double door, gate or open doorway stays empty. In front of a secret door, passable decorations, wall decorations and clutter are allowed, so they can hide it. One square beside each staircase and ladder also stays empty.
+1. Every floor pixel directly in front of a door, double door, gate or open doorway stays empty. In front of a secret door, passable decorations, wall decorations, wall lights and clutter are allowed, so they can hide it. One square beside each staircase and ladder also stays empty.
 2. Every door, staircase and ladder, secret ones included, can be reached from every other one on the same floor without crossing anything that blocks movement. Movement is in four directions.
 3. All open squares of a room are connected, and every piece of furniture has at least one of them beside it. Things that hang on a wall or the ceiling do not need one.
 4. Two separate objects of the same ID never touch side by side, except fixed 1×1 items such as single sitting spots. This keeps the image readable without shading.
@@ -977,7 +979,7 @@ The goal is lights in logical places, of kinds that suit the room, and roughly a
 1. Roll the coverage from `LightCoverage`. That percentage of all floor squares, rounded up, is the number of lights the room should have. Furniture and windows make no difference.
 2. Divide the floor squares into that many zones, as described below.
 3. Go through the zones in random order. A zone with an object that has `GivesLight`, such as a hearth, already has its light. Every other zone gets one light.
-4. If the `Min` of `LightCoverage` is above 0 and the room has no light at all, there is a warning. If only some zones have none, there is no warning.
+4. If the `Min` of `LightCoverage` is above 0 and the room has no light at all, not even a hearth, there is a warning. If only some zones have none, there is no warning.
 
 **Zones:** the floor squares are split in two again and again, until there is one zone for each light. Each cut goes straight across the longer side of the part. The lights of the part are divided over both halves as evenly as possible, and the cut is where the floor squares are divided in the same proportion, as closely as possible. This counts squares, so it works for every room shape. Zones only exist while lights are placed.
 

@@ -1,6 +1,6 @@
 # Dungeon Generator: overview for the game team
 
-> **Work in progress.** The library plans whole maps, with rooms, doors, stairs, windows and furniture, but it does not create image files yet. Clutter and lights are still missing. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
+> **Work in progress.** The library plans whole maps, with rooms, doors, stairs, windows, furniture and lights, but it does not create image files yet. Clutter is still missing. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
 
 A .NET 10 class library that turns a seed and a small JSON file into maps of houses, dungeons and single rooms. It has no Godot dependency, and its only package is Newtonsoft.Json.
 
@@ -143,7 +143,12 @@ A small type that works with today's version:
         { "AnyOf": ["wall_decoration"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 35 },
-      "Lights": { "AnyOf": ["wall_light", "ceiling_light"], "Min": 1, "Max": 4 }
+      "Lights": [
+        { "AnyOf": ["wall_light"], "Weight": 3 },
+        { "AnyOf": ["surface_light"], "Weight": 2 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "GuestRoom",
@@ -158,7 +163,11 @@ A small type that works with today's version:
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 1 }
       ],
       "Fullness": { "Min": 20, "Max": 40 },
-      "Lights": { "AnyOf": ["surface_light"], "Min": 1, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 2 },
+        { "AnyOf": ["wall_light"], "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 3, "Max": 6 }
     }
   ]
 }
@@ -188,7 +197,9 @@ A small type that works with today's version:
 | `Objects` | The furniture and clutter of the room. For each object, one ID from `AnyOf` is picked. `Count.Min` is what the room always has, and `Count.Max` the most it can have. `Weight` is how often the object is picked to fill the room up, and `Size` is how many squares it has, for objects without a fixed size |
 | `Fullness` | How much of the floor is covered, in percent. What a room always has is placed first, and the rest is rolled up to `Max` |
 | `HallwayObjects`, `HallwayFullness` | The same for each hallway. If left out, hallways stay empty |
-| `Lights` | The kinds of lights and how many. Not used yet |
+| `Lights` | The kinds of lights, how often each is picked, and the most a room can have of it (`Count.Max`) |
+| `LightCoverage` | How many lights a room gets, in percent of its floor squares and rounded up. With 5%, a room with 30 floor squares gets 2 |
+| `HallwayLights`, `HallwayLightCoverage` | The same for each hallway. If left out, hallways have no lights |
 
 **Easy to miss**
 
@@ -198,6 +209,7 @@ A small type that works with today's version:
 - Clutter in `Objects` is skipped for now, and so are `pillar` and `difficult_floor`. You can already list them.
 - If you give an object a `Size`, give it a `Min` and a `Max`. Without a `Size`, it has 1 square.
 - If a room has no place for something it must have, the room stays, and you get a warning. This mostly happens with chairs in narrow dining rooms.
+- A table light needs a table in the room, so also list another kind of light. Very small rooms can have no place for any light.
 - Every room needs at least 4 free squares inside its walls, so 4×4 or 3×6 is the smallest. If a type allows less, the room is made larger, with a warning.
 - Give at least one room a `Weight` and no `Count.Max`. Otherwise larger maps run out of rooms to pick, which is an error.
 - Adding a file can change which type a seed rolls if `Type` is not set.
@@ -254,6 +266,8 @@ To prepare, your game needs:
 
 **Which way furniture faces** is not in the picture, but your game can work it out for `storage`, `work_spot` and `hearth`. Their back is the longest side that lies fully against a wall, and the front is the side opposite. The library keeps the squares in front of them free of anything that blocks the way. A square object in a corner has two possible backs. Use the one whose front is free, and if both are, either is fine. Without a wall behind it, use a side that is free. For other furniture, your game decides.
 
+**Lights are only places.** A pixel does not say how bright a light is, so a candle and a table lamp look the same. Your game decides that, and which lights are on. A `surface_light` is drawn above its table, and a `ceiling_light` can be above anything, both on the `lighting` layer. A `hearth` counts as a light too.
+
 Artists can also draw maps by hand with the same colors, and your game can read them the same way.
 
 ## How a map is made
@@ -269,7 +283,8 @@ The library goes from the big decisions to the small ones:
 7. **Connections:** add doors and the way in.
 8. **Windows:** add them to the outside walls, from floor 0 up. All windows in one wall of a room have the same size and are spread evenly. Secret rooms and decoys never have any.
 9. **Furniture:** place what each room and hallway must have, then more until it is as full as wanted. Each object goes to the place it likes best, such as beds at a wall and chairs at a table. Everything can be reached, and the squares in front of doors stay empty.
-10. **Lights and clutter** (not built yet).
+10. **Lights:** divide each room into as many zones as it should have lights, and give each zone one, in a place that suits it. A table light goes on a table, and a torch in the middle of a free wall.
+11. **Clutter** (not built yet).
 
 There are two kinds of layout. One map can use both, such as a house with caves under it:
 
@@ -324,7 +339,7 @@ DAAAAAA#CCCC#
 
 The living room (A) is L-shaped around the kitchen, with the way in at the top left. The stairs stand in a small hallway that sticks out on the right. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
-The same floor with its furniture. Here each letter is a kind of object, and the list says how many there are:
+The same floor with its furniture and lights. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light on a table hides the letter of the table:
 
 ```
 A blocking_decoration, 1
@@ -333,18 +348,21 @@ E standing_surface, 3
 F storage, 2
 G wall_decoration, 1
 H work_spot, 1
+1 standing_light, 1
+2 surface_light, 2
+3 wall_light, 2
 ##+++###+++##
 D      # CC #
 # EEE  O EE +
-+ C##### EE +
++ C##### 2E +
 + G#   O    #
 +AG# E ####+#
 +A O E ####..
-#  # E O  +..
+#3 # 2 O 1+..
 # F#  H#UU#..
 #D#########..
 # F#%%%#.....
-# F#%%%#.....
+#3F#%%%#.....
 # F#%%%#.....
 ########.....
 ```
@@ -362,8 +380,8 @@ D      # CC #
 | Round rooms and caves | Works |
 | Secret rooms and decoys | Works |
 | Furniture in rooms and hallways | Works, the numbers will still be tuned |
-| Lights | Being designed, comes next |
-| Clutter | Comes after the lights |
+| Lights in rooms and hallways | Works, the numbers will still be tuned |
+| Clutter | Comes next |
 | Image files and the manifest | Not started |
 | Single rooms | Not started |
 | More types, such as a crypt | Later |
@@ -380,7 +398,7 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 - **Your settings object** is never changed, so you can use it again for the next seed.
 - **Errors:** wrong settings give an `ArgumentException`. A missing `Objects.json` gives a `FileNotFoundException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
 
-**To try it,** run the test app from the main folder of the project. It draws every floor as text, first the rooms and then the furniture, and lists the warnings. The number is the seed, and without it a random one is used. The settings are in `DungeonGenerator.TestApp/MapSettings.json`.
+**To try it,** run the test app from the main folder of the project. It draws every floor as text, first the rooms and then the furniture with its lights, and lists the warnings. The number is the seed, and without it a random one is used. The settings are in `DungeonGenerator.TestApp/MapSettings.json`.
 
 ```
 dotnet run --project DungeonGenerator.TestApp -- MapSettings.json 9
@@ -447,6 +465,11 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
   ],
   "HallwayFullness": { "Min": 0, "Max": 30 },
+  "HallwayLights": [
+    { "AnyOf": ["standing_light"], "Weight": 1 },
+    { "AnyOf": ["wall_light"], "Weight": 9 }
+  ],
+  "HallwayLightCoverage": { "Min": 4, "Max": 10 },
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -482,7 +505,13 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["food_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
-      "Lights": { "AnyOf": ["surface_light", "wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 3 },
+        { "AnyOf": ["standing_light"], "Weight": 3 },
+        { "AnyOf": ["wall_light"], "Weight": 2 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 2 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "Kitchen",
@@ -509,7 +538,12 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["general_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
-      "Lights": { "AnyOf": ["surface_light", "wall_light"], "Min": 1, "Max": 2 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 3 },
+        { "AnyOf": ["wall_light"], "Weight": 4 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "Bedroom",
@@ -535,7 +569,12 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
-      "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 5 },
+        { "AnyOf": ["standing_light"], "Weight": 4 },
+        { "AnyOf": ["wall_light"], "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 3, "Max": 6 }
     },
     {
       "Purpose": "DiningRoom",
@@ -565,7 +604,13 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["general_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 30, "Max": 45 },
-      "Lights": { "AnyOf": ["surface_light", "wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 4 },
+        { "AnyOf": ["standing_light"], "Weight": 1 },
+        { "AnyOf": ["wall_light"], "Weight": 2 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "Cellar",
@@ -587,7 +632,11 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["general_clutter"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
-      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 1 },
+        { "AnyOf": ["wall_light"], "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 }
     },
     {
       "Purpose": "Attic",
@@ -613,7 +662,11 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["general_clutter"], "Weight": 3, "Size": { "Min": 1, "Max": 3 } }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
-      "Lights": { "AnyOf": ["standing_light", "ceiling_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 3 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 }
     },
     {
       "Purpose": "Storage",
@@ -633,7 +686,11 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["general_clutter"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 30, "Max": 50 },
-      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 1 },
+        { "AnyOf": ["wall_light"], "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 }
     },
     {
       "Purpose": "Hall",
@@ -665,7 +722,13 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
-      "Lights": { "AnyOf": ["wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 1 },
+        { "AnyOf": ["standing_light"], "Weight": 2 },
+        { "AnyOf": ["wall_light"], "Weight": 4 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "SecretRoom",
@@ -687,7 +750,11 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["evil_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
-      "Lights": { "AnyOf": ["wall_light", "surface_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 2 },
+        { "AnyOf": ["wall_light"], "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 6 }
     }
   ]
 }
