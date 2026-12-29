@@ -301,12 +301,16 @@ All clutter is continuous and never blocks movement. On a `standing_surface` it 
 
 ### Lights
 
-| ID | Shape | Placed on | Blocks movement |
-|---|---|---|---|
-| standing_light | 1×1 | empty floor | yes |
-| surface_light | 1×1 | standing_surface | no |
-| wall_light | 1×1 | empty floor pixel next to a wall, never in a corner | no |
-| ceiling_light | 1×1 | above anything inside the room | no |
+| ID | Shape | Placed on | Likes and dislikes | Blocks movement |
+|---|---|---|---|---|
+| standing_light | 1×1 | empty floor | corner 2, all sleeping spots 1, both sitting spots 1 | yes |
+| surface_light | 1×1 | standing_surface | all sleeping spots 2, work_spot 2 | no |
+| wall_light | 1×1 | empty floor pixel next to a wall, never in a corner or at a window | wall_middle 2 | no |
+| ceiling_light | 1×1 | above anything inside the room, except stairs and ladders | standing_surface 2, wall -2 | no |
+
+The likes work like those of furniture, with one more name. `wall_middle` counts 1 in the middle of a free stretch of wall, and less in even steps towards its ends. A stretch is a row of squares along one wall, inside one zone (section 10, "Placing lights"), where a wall light can go. So corners, doors, windows and furniture that blocks movement end it.
+
+The library does not know how bright a light is: a candle and a lamp are both a `surface_light`. The consumer decides that, and which lights are on.
 
 Wall lights and wall decorations are drawn on the floor pixel beside their wall, so it is clear which room they belong to.
 
@@ -318,7 +322,7 @@ Wall lights and wall decorations are drawn on the floor pixel beside their wall,
 4. Two separate objects of the same ID never touch side by side, except fixed 1×1 items such as single sitting spots. This keeps the image readable without shading.
 5. Clutter and a surface light never share a pixel.
 6. Furniture, clutter and lights are only placed on `solid_floor` or `difficult_floor`.
-7. The number of lights depends on the room's purpose (section 9) and can be zero where the minimum is 0. A hearth counts as a light. If a light is required and the chosen kind does not fit, another kind the room allows is used.
+7. The number of lights depends on the size of the room and its `LightCoverage` (section 9). A hearth counts as a light, because it has `GivesLight` in `Objects.json`. Two lights are never less than 3 squares apart.
 8. Doors and windows are never in corners, and doors of any kind are never directly next to each other.
 9. A single room has at least one door. Windows appear only in types that allow them, and never underground.
 10. A door on a full map that borders empty space or the edge of the image leads outside. There is no separate entrance color.
@@ -388,6 +392,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
 | `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` of a room, for each hallway |
 | `HallwayObjects`, `HallwayFullness` | The same as `Objects` and `Fullness` of a room, for each hallway. If left out, hallways stay empty |
+| `HallwayLights`, `HallwayLightCoverage` | The same as `Lights` and `LightCoverage` of a room, for each hallway. If left out, hallways have no lights |
 | `Rooms` | List of room purposes, below |
 
 Each entry in `Rooms`:
@@ -414,7 +419,8 @@ Each entry in `Rooms`:
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
 | `Objects` | The furniture and clutter of the room, below |
 | `Fullness` | How much of the floor inside the walls is covered by objects, in percent. Only required objects can go over `Max` |
-| `Lights` | Allowed lights and how many |
+| `Lights` | The kinds of lights, a list with the fields of `Objects`. Only `AnyOf`, `Weight` and `Count.Max` are used |
+| `LightCoverage` | How many light pixels the room has, in percent of its floor squares. If left out, the room has no lights |
 
 Each entry of `Objects` has these fields. They work like the ones of rooms:
 
@@ -495,7 +501,12 @@ A shortened `Village.json` with one room:
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
-      "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 5 },
+        { "AnyOf": ["standing_light"], "Weight": 4 },
+        { "AnyOf": ["wall_light"], "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 3, "Max": 6 }
     }
   ]
 }
@@ -503,7 +514,7 @@ A shortened `Village.json` with one room:
 
 ### Starter content (proposed)
 
-Sizes are short side × long side. "Required" objects have a `Count.Min` of 1 or more, "Optional" ones of 0. Fullness is in percent.
+Sizes are short side × long side. "Required" objects have a `Count.Min` of 1 or more, "Optional" ones of 0. Fullness and light coverage are in percent.
 
 #### Village
 
@@ -538,17 +549,17 @@ Windows by room, with the weights of each size:
 | 6–9 | 25 |
 | 10–15 | 5 |
 
-| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Lights |
+| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Light coverage |
 |---|---|---|---|---|---|---|---|
-| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface, single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration, general_clutter, scientific_clutter, food_clutter | 25–40 | 1–3 |
-| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface | single_sitting_spot, storage, passable_decoration, food_clutter, general_clutter | 25–45 | 1–2 |
-| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 25–45 | 1–2 |
-| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface, single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 30–45 | 1–3 |
-| Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 30–50 | 0–1 |
-| Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 25–45 | 0–1 |
-| Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–1 |
-| Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | standing_surface, single_sitting_spot, double_sitting_spot, hearth, storage, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 1–3 |
-| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 15–35 | 0–1 |
+| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface, single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration, general_clutter, scientific_clutter, food_clutter | 25–40 | 4–8 |
+| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface | single_sitting_spot, storage, passable_decoration, food_clutter, general_clutter | 25–45 | 4–8 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 25–45 | 3–6 |
+| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface, single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 30–45 | 4–8 |
+| Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 30–50 | 0–4 |
+| Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 25–45 | 0–4 |
+| Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–4 |
+| Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | standing_surface, single_sitting_spot, double_sitting_spot, hearth, storage, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
+| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 15–35 | 0–6 |
 
 How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–30% and the decorations of a Hall.
 
@@ -564,6 +575,20 @@ How many of each object a room has, as `Min`–`Max`. Decorations have no limit.
 | Hall | table 0–2, chair 0–4, bench 0–3, hearth 0–1, storage 0–3 |
 | Hallways | bench 0–2, chair 0–2, storage 0–2 |
 | SecretRoom | storage 1–2, table 0–1 |
+
+How often each kind of light is picked, as weights. Hallways have a light coverage of 4–10%. A room has at most one ceiling light.
+
+| Purpose | surface_light | standing_light | wall_light | ceiling_light |
+|---|---|---|---|---|
+| LivingRoom | 3 | 3 | 2 | 2 |
+| Kitchen | 3 | – | 4 | 1 |
+| Bedroom | 5 | 4 | 1 | – |
+| DiningRoom | 4 | 1 | 2 | 3 |
+| Storage, Cellar | – | 1 | 4 | – |
+| Attic | – | 3 | – | 1 |
+| Hall | 1 | 2 | 4 | 3 |
+| SecretRoom | 2 | – | 3 | – |
+| Hallways | – | 1 | 9 | – |
 
 Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `PassThrough`. LivingRoom and Hall have `AllowStairs`.
 
@@ -586,12 +611,12 @@ A draft, to be finished once the whole workflow works for Village.
 | 11–16 | 30 |
 | 17–25 | 10 |
 
-| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Lights |
+| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Light coverage |
 |---|---|---|---|---|---|---|---|
-| Antechamber | 1, has entrance | 0 | 5–8 × 5–8 | none | centerpiece, pillar, double_sitting_spot, wall_decoration, rubble_clutter | 10–25 | 0–2 |
-| BurialChamber | 1 or more, one per 3 rooms | any | 7–12 × 7–12 | burial_spot | burial_spot, centerpiece, pillar, blocking_decoration, evil_clutter, rubble_clutter, difficult_floor | 20–40 | 0–2 |
-| Chapel | any, 1 per floor at most | any | 8–12 × 8–14 | centerpiece | double_sitting_spot, pillar, wall_decoration, evil_clutter, general_clutter | 20–40 | 0–4 |
-| Ossuary | any | any | 5–9 × 5–9 | evil_clutter | burial_spot, storage, blocking_decoration, rubble_clutter, difficult_floor | 20–40 | 0–1 |
+| Antechamber | 1, has entrance | 0 | 5–8 × 5–8 | none | centerpiece, pillar, double_sitting_spot, wall_decoration, rubble_clutter | 10–25 | open |
+| BurialChamber | 1 or more, one per 3 rooms | any | 7–12 × 7–12 | burial_spot | burial_spot, centerpiece, pillar, blocking_decoration, evil_clutter, rubble_clutter, difficult_floor | 20–40 | open |
+| Chapel | any, 1 per floor at most | any | 8–12 × 8–14 | centerpiece | double_sitting_spot, pillar, wall_decoration, evil_clutter, general_clutter | 20–40 | open |
+| Ossuary | any | any | 5–9 × 5–9 | evil_clutter | burial_spot, storage, blocking_decoration, rubble_clutter, difficult_floor | 20–40 | open |
 
 All crypt rooms have `PassThrough`. LShape rooms need at least 7×7. Round and Cave are not used, because they are only for `Corridor` floors.
 
@@ -599,9 +624,9 @@ All crypt rooms have `PassThrough`. LShape rooms need at least 7×7. Round and C
 
 An ordinary type for more generic dungeons and for testing. It can be rolled like any other. `Corridor` or `Adjacent`, any floor shape, floor 0 only. Uses `door`, and no windows. No hallways. Room groups are the same as Village. Maps are up to 3 times longer than wide, and rooms cover 25–60% of a corridor map. Corridors are 1–3 wide.
 
-| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Lights |
+| Purpose | Per map | On floors | Size | Required | Optional | Fullness | Light coverage |
 |---|---|---|---|---|---|---|---|
-| Room | 1 or more, first has entrance | any | 5–9 × 5–9 | none | standing_surface, single_sitting_spot, storage, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–2 |
+| Room | 1 or more, first has entrance | any | 5–9 × 5–9 | none | standing_surface, single_sitting_spot, storage, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–6 |
 
 The room has `PassThrough`. Its shapes are Rectangle, Round and Cave, so the last two can be seen on corridor maps.
 
@@ -725,7 +750,7 @@ The extra decoys and rooms come on top of the numbers that were set or rolled, a
 
 **Hallways and halls:**
 
-- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, has no purpose or lights, and gets no file of its own, just like a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
+- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, has no purpose, and gets no file of its own, just like a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
 - A **hall** is a large room with no special use. It counts as a room, and the type file defines it like any other, with `IsHall`.
 
 An `Adjacent` floor needs one of them in either of these cases:
@@ -899,8 +924,9 @@ One wall never mixes sizes, but different walls and rooms can have different one
 
 1. Draw the floor, walls, doors and windows from the plan.
 2. Place the furniture, as described below.
-3. Place clutter and lights. How this works in detail is still open.
-4. Draw the layers and export.
+3. Place the lights, as described below.
+4. Place clutter. How this works in detail is still open.
+5. Draw the layers and export.
 
 For a single room, the purpose, size and shape come from the settings or are rolled, and it gets at least one door. All its walls count as outside walls.
 
@@ -939,6 +965,30 @@ So only required objects can take a room over its `Max`. A room can end below it
 If an object fits nowhere, smaller sizes are tried first, then the other IDs of its entry. If none fits, it is left out, with a warning if it was required.
 
 Stairs and ladders do not count as open squares, so nobody has to cross them to get past.
+
+### Placing lights
+
+Lights are placed after the furniture, one room or hallway at a time, with `HallwayLights` and `HallwayLightCoverage` for hallways. Corridors and paddings get none. This step continues with the marks that the furniture left, and does not work them out again. It does not change any furniture.
+
+The goal is lights in logical places, of kinds that suit the room, and roughly as many as its size needs. How far a light shines is not calculated.
+
+**Steps for each room or hallway:**
+
+1. Roll the coverage from `LightCoverage`. That percentage of all floor squares, rounded up, is the number of lights the room should have. Furniture and windows make no difference.
+2. Divide the floor squares into that many zones, as described below.
+3. Go through the zones in random order. A zone with an object that has `GivesLight`, such as a hearth, already has its light. Every other zone gets one light.
+4. If the `Min` of `LightCoverage` is above 0 and the room has no light at all, there is a warning. If only some zones have none, there is no warning.
+
+**Zones:** the floor squares are split in two again and again, until there is one zone for each light. Each cut goes straight across the longer side of the part. The lights of the part are divided over both halves as evenly as possible, and the cut is where the floor squares are divided in the same proportion, as closely as possible. This counts squares, so it works for every room shape. Zones only exist while lights are placed.
+
+**Placing the light of a zone:**
+
+1. List every place in the zone for each entry of `Lights` that is below its `Max` (section 8). Standing and wall lights follow the marks and rules of furniture. Surface lights stand on furniture, and ceiling lights hang above it, so the marks do not matter for them, and they do not change any.
+2. Drop each place that is less than 3 squares from another light, also from one in another zone or an object with `GivesLight`. The distance is counted in steps to the side, up or down, never diagonally.
+3. Pick one of the entries that still have a place, by weight. If there is none, the zone stays dark.
+4. The place with the highest sum of likes and dislikes wins. Between equal places, chance decides.
+
+All lights are one pixel now. A larger one would count for as many zones as it has pixels. That is added together with the first such light. The minimum distance of 3 is a first guess.
 
 ### Stairs between floors
 
