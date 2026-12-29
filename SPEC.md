@@ -231,7 +231,7 @@ Holds only what pixels cannot show:
 - library version, seed and `PixelSize`
 - the type name that was used, and a checksum of its type file and of `Objects.json`
 - each floor: number and the names of its two map files
-- each room: ID, file name, purpose, whether it is secret, floor number, and its position and size on the full map
+- each room: its name (section 10, "Room names"), file name, purpose, whether it is secret, floor number, and its position and size on the full map
 - each secret padding: floor number, position and size
 - each door, double door, gate, open doorway or secret door: floor number, position, and the rooms, corridor, hallway or outside it connects
 - each staircase or ladder: floor number, position and the floor it leads to
@@ -285,13 +285,13 @@ Holds only what pixels cannot show:
 | `touches_wall` | once, if any square is beside a wall. Beds use this, so that they can also stand with only the head at the wall |
 | `corner` | for each square where two walls meet |
 | `window` | for each square in front of a window. A window is also part of its wall |
-| an object ID | for each square near such an object: all points directly beside it, half with one square in between, none further away |
+| an object ID | for each square near such an object: all points directly beside it, half two steps away, so with one square in between or diagonally, none further away |
 
 "Beside" means sharing a side, never diagonal, and always inside the same room. A door is not a wall, but a secret door counts as one, because it has `LooksLikeWall` in `Objects.json`. A square counts once for each kind of object, however many of that kind are near it.
 
 There is no separate "must": 100 is large enough to win whenever there is such a place. If there is none, the object stands somewhere else, which is rare and looks like a quirk of the people who live there. Only objects that hang on a wall have a fixed rule: without a place on a wall, they are left out.
 
-**Open front:** the squares in front of the object, away from its wall, must be open when it is placed. Afterwards only things that do not block movement can go there.
+**Open front:** the squares in front of the object, away from its wall, must be open when it is placed. Afterwards only things that do not block movement can go there. The back is the side that lies fully against a wall, and the front is the side opposite. So a storage of three squares in a corner has its long side at the wall as its back, not its short end. The consumer can read the front from the image with the same rule. Only a square object in a corner has two such sides, and then either can be its back. If no side lies fully against a wall, the front is away from any wall it touches, and without a wall it can be any side.
 
 The numbers are a first guess, to be tuned with real rooms.
 
@@ -425,7 +425,7 @@ Each entry of `Objects` has these fields. They work like the ones of rooms:
 | `Weight` | How often it is picked while the room is filled up. 0 if left out: only the `Min` is placed |
 | `Size` | The number of pixels in one continuous object, 1 if left out |
 
-`Objects` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`.
+`Objects` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built. An entry has only furniture or only clutter in its `AnyOf`.
 
 `water`, `chasm` and `bridge` can be drawn by artists, but the generator does not place them yet.
 
@@ -899,6 +899,10 @@ One wall never mixes sizes, but different walls and rooms can have different one
 4. Draw the layers and export.
 
 For a single room, the purpose, size and shape come from the settings or are rolled, and it gets at least one door. All its walls count as outside walls.
+
+### Room names
+
+Every room and hallway has a name that is unique on the map: its purpose and a number, such as `Bedroom1`, `Bedroom2` or `DiningRoom1`. Hallways and landings are `Hallway1`, `Hallway2` and so on. Each kind is counted on its own over the whole map, starting at 1. Warnings about a room use its name and floor.
 
 ### Placing furniture
 
