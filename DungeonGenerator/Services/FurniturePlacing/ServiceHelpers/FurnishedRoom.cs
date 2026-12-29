@@ -36,10 +36,10 @@ internal sealed class FurnishedRoom
         _rules = rules;
         _floor = [.. inside.OrderBy(square => square.Y).ThenBy(square => square.X)];
 
-        // A secret door looks like a wall, and things can stand in front of it if they do not block it.
+        // If a door looks like a wall, things can stand in front of it as long as they do not block it.
         ILookup<bool, Point> doorSquares = doors
-            .SelectMany(door => door.Squares, (door, square) => (IsSecret: door.Door == "secret_door", square))
-            .ToLookup(door => door.IsSecret, door => door.square);
+            .SelectMany(door => door.Squares, (door, square) => (rules[door.Door].LooksLikeWall, square))
+            .ToLookup(door => door.LooksLikeWall, door => door.square);
         _walls = [.. _floor.SelectMany(GetBeside).Except(inside).Except(doorSquares[false])];
         _windows = [.. windows.SelectMany(window => window.Squares)];
         _closed = [.. _floor.Where(square => GetBeside(square).Any(doorSquares[false].Contains))];
@@ -64,34 +64,29 @@ internal sealed class FurnishedRoom
 
     public int CoveredSquares => Objects.Sum(placed => placed.Squares.Count);
 
-    /// <summary>Places an object where it likes it best. Between equal places, chance decides.</summary>
+    /// <summary>The place that an object likes best. Between equal places, chance decides. Null if it fits nowhere.</summary>
     /// <param name="size">How many squares it has, if its size is not fixed.</param>
-    /// <returns>Whether there was a place for it.</returns>
-    public bool TryAdd(string item, int size, SeededRandom random)
+    public FurniturePlace? FindPlace(string item, int size, SeededRandom random)
     {
         ObjectRules rule = _rules[item];
 
         // Whether an object is in the way is slow to check, so that is done last.
-        FurniturePlace? best = GetPlaces(item, rule, size)
+        return GetPlaces(item, rule, size)
             .OrderByDescending(place => GetPoints(rule, place.Squares))
             .ThenBy(_ => random.NextUInt64())
             .FirstOrDefault(place => StaysReachable(rule, place));
+    }
 
-        if (best is null)
+    public void Add(FurniturePlace place)
+    {
+        Objects.Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
+        _closed.UnionWith(place.Squares);
+        _walkable.UnionWith(place.Front);
+
+        if (_rules[place.Item].BlocksMovement)
         {
-            return false;
+            _open.ExceptWith(place.Squares);
         }
-
-        Objects.Add(new PlannedObject { Item = item, Squares = best.Squares });
-        _closed.UnionWith(best.Squares);
-        _walkable.UnionWith(best.Front);
-
-        if (rule.BlocksMovement)
-        {
-            _open.ExceptWith(best.Squares);
-        }
-
-        return true;
     }
 
     /// <summary>Every place where the marks of the squares and the rules of the object allow it.</summary>
@@ -114,7 +109,7 @@ internal sealed class FurnishedRoom
                let squares = SquareGeometry.GetSquares([new Rectangle(start, shape)]).ToList()
                where squares.TrueForAll(free.Contains) && (!rule.HangsOnWall || CanHang(squares))
                from front in rule.HasOpenFront ? GetFronts(squares) : [[]]
-               select new FurniturePlace(squares, front);
+               select new FurniturePlace(item, squares, front);
     }
 
     /// <summary>The object as it is and turned. Without a fixed size, every rectangle with that many squares.</summary>

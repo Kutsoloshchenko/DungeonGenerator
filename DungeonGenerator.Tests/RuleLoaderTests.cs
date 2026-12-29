@@ -60,6 +60,7 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);
         Assert.Null(objects["storage"].FixedSize);
         Assert.True(objects["storage"] is { BlocksMovement: true, HasOpenFront: true, HangsOnWall: false });
+        Assert.Equal("secret_door", Assert.Single(objects, item => item.Value.LooksLikeWall).Key);
         Assert.Equal((100, -1), (objects["storage"].Likes["wall"], objects["storage"].Likes["window"]));
 
         // Every item of the shipped types is one of them.

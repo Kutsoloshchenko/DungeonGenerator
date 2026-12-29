@@ -179,16 +179,14 @@ public class FurniturePlacingServiceTests
         Assert.Equal(missing, place.Warnings.Count);
     });
 
+    /// <summary>Hallways have no required objects, so they never pass it.</summary>
     [Fact]
-    public void Only_the_last_object_or_the_minimum_can_pass_the_fullness() => Assert.All(Places.Value, place =>
+    public void Only_required_objects_can_pass_the_fullness() => Assert.All(Places.Value, place =>
     {
         int required = place.Entries.Sum(entry => entry.Count.Min ?? 0);
+        int covered = place.Objects.Sum(placed => placed.Squares.Count);
 
-        if (place.Objects.Count > required)
-        {
-            int covered = place.Objects.SkipLast(1).Sum(placed => placed.Squares.Count);
-            Assert.True(covered * 100 < place.Fullness.Max * place.Inside.Count, place.Name);
-        }
+        Assert.True(place.Objects.Count <= required || covered * 100 <= place.Fullness.Max * place.Inside.Count, place.Name);
     });
 
     [Fact]
@@ -257,12 +255,29 @@ public class FurniturePlacingServiceTests
         };
 
         // The door keeps the other end empty.
+        objects["door"] = new();
         PlannedRoom room = MakeRoom(new(0, 0, 9, 3));
         room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(8, 1)] });
         room.Windows.Add(new PlannedWindow { Squares = [new(1 + windowDistance, 0)] });
 
         Assert.All(PlaceInRoom(room, objects, MakeEntry(["first"]), MakeEntry(["second"])), result =>
             Assert.Equal([new(1, 1), new(1 + expectedDistance, 1)], result.Objects.Select(placed => placed.Squares[0])));
+    }
+
+    [Fact]
+    public void A_second_chair_is_not_right_beside_the_first()
+    {
+        ObjectEntry table = MakeEntry(["standing_surface"]);
+        table.Size = new IntRange { Min = 2, Max = 2 };
+        ObjectEntry chairs = MakeEntry(["single_sitting_spot"]);
+        chairs.Count = new IntRange { Min = 2, Max = 2 };
+
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), Shipped, table, chairs), result =>
+        {
+            List<Point> spots = result.Objects.Skip(1).Select(placed => placed.Squares[0]).ToList();
+            Assert.All(spots, spot => Assert.True(GetBeside(spot).Intersect(result.Objects[0].Squares).Any()));
+            Assert.DoesNotContain(spots[0], GetBeside(spots[1]));
+        });
     }
 
     [Fact]
@@ -306,13 +321,50 @@ public class FurniturePlacingServiceTests
         ];
 
         // 40% of the 25 squares.
-        List<List<PlannedObject>> rooms = PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, 40, entries)
+        List<List<PlannedObject>> rooms = PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, new IntRange { Min = 40, Max = 40 }, entries)
             .Select(result => result.Objects).ToList();
 
         Assert.All(rooms, placed => Assert.Equal(10, placed.Count));
         List<string> items = rooms.SelectMany(placed => placed).Select(placed => placed.Item).ToList();
         Assert.Equal(["often", "rare"], items.Distinct().Order());
         Assert.InRange(items.Count(item => item == "often"), 420, 480);
+    }
+
+    [Fact]
+    public void The_fullness_is_rolled_from_what_the_required_objects_cover()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["large"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(3, 3) },
+            ["small"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
+        };
+
+        // The large one covers 36% of the 25 squares, so the fullness is from 36% to 60%.
+        List<int> covered = PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, new IntRange { Min = 0, Max = 60 },
+                MakeEntry(["large"]), new ObjectEntry { AnyOf = ["small"], Weight = 1 })
+            .Select(result => result.Objects.Sum(placed => placed.Squares.Count)).ToList();
+
+        Assert.Equal((9, 15), (covered.Min(), covered.Max()));
+
+        // About 8 of the 50. If it was rolled from 0%, it would be about 33.
+        Assert.InRange(covered.Count(squares => squares == 9), 1, 18);
+    }
+
+    [Fact]
+    public void An_object_that_is_too_much_ends_the_room()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["large"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(2, 2) },
+            ["small"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
+        };
+
+        // 24% of the 25 squares is 6. A small object would always fit, but it is not tried after a large one.
+        List<int> covered = PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, new IntRange { Min = 24, Max = 24 },
+                new ObjectEntry { AnyOf = ["large"], Weight = 1 }, new ObjectEntry { AnyOf = ["small"], Weight = 1 })
+            .Select(result => result.Objects.Sum(placed => placed.Squares.Count)).ToList();
+
+        Assert.Equal([3, 4, 5, 6], covered.Distinct().Order());
     }
 
     /// <summary>Places one object in a room with 5x5 squares inside its walls, with 50 seeds.</summary>
@@ -337,15 +389,15 @@ public class FurniturePlacingServiceTests
 
     private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(
         PlannedRoom room, Dictionary<string, ObjectRules> objects, params ObjectEntry[] entries) =>
-        PlaceInRoom(room, objects, 0, entries);
+        PlaceInRoom(room, objects, new IntRange(), entries);
 
     /// <summary>Fills a room with 50 seeds.</summary>
     private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(
-        PlannedRoom room, Dictionary<string, ObjectRules> objects, int fullness, params ObjectEntry[] entries)
+        PlannedRoom room, Dictionary<string, ObjectRules> objects, IntRange fullness, params ObjectEntry[] entries)
     {
         TypeRules rules = new()
         {
-            Rooms = [new RoomRules { Purpose = "Den", Objects = [.. entries], Fullness = new() { Min = fullness, Max = fullness } }]
+            Rooms = [new RoomRules { Purpose = "Den", Objects = [.. entries], Fullness = fullness }]
         };
 
         return Enumerable.Range(1, 50).Select(seed =>

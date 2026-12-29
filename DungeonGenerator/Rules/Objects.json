@@ -1,9 +1,10 @@
 {
-  // Every item that can be in an image. Furniture also has its placement:
+  // Every item that can be in an image. These say how furniture is placed:
   //   FixedSize      Width and length. Can be turned. Left out: a rectangle with as many squares as the type file says.
   //   BlocksMovement Nobody can walk over it.
   //   HasOpenFront   The squares in front of it, away from its wall, stay open.
   //   HangsOnWall    Always at a wall, never in a corner or at a window.
+  //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be in front of it.
   //   Likes          Points for each place it could stand. The place with the most points wins.
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
   //                  The ID of another object counts for each square beside it, and half with one square in between.
@@ -22,7 +23,7 @@
   },
   "single_sitting_spot": {
     "Layer": "Furniture", "Color": "#FF69B4", "FixedSize": "1, 1", "BlocksMovement": true,
-    "Likes": { "standing_surface": 4, "hearth": 2 }
+    "Likes": { "standing_surface": 4, "hearth": 2, "single_sitting_spot": -1 }
   },
   "double_sitting_spot": {
     "Layer": "Furniture", "Color": "#C2337F", "FixedSize": "1, 2", "BlocksMovement": true,
@@ -85,7 +86,7 @@
   "double_door": { "Layer": "Architecture", "Color": "#C65D00" },
   "gate": { "Layer": "Architecture", "Color": "#7A3300" },
   "open_doorway": { "Layer": "Architecture", "Color": "#FFCBA4" },
-  "secret_door": { "Layer": "Architecture", "Color": "#FF0090" },
+  "secret_door": { "Layer": "Architecture", "Color": "#FF0090", "LooksLikeWall": true },
   "bridge": { "Layer": "Architecture", "Color": "#D2A45A" },
   "stairs_up": { "Layer": "Architecture", "Color": "#0050FF" },
   "stairs_down": { "Layer": "Architecture", "Color": "#001E8C" },

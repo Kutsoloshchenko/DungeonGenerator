@@ -25,6 +25,11 @@ public sealed class ObjectRules
     public bool HangsOnWall { get; set; }
 
     /// <summary>
+    /// Whether this is a door that counts as a wall. Things that do not block movement can be in front of it.
+    /// </summary>
+    public bool LooksLikeWall { get; set; }
+
+    /// <summary>
     /// Points for each place it could have, by what is near: "wall", "touches_wall", "corner", "window" or the ID of
     /// another object. A negative number is a dislike.
     /// </summary>
