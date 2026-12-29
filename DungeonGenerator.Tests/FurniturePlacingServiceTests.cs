@@ -129,11 +129,42 @@ public class FurniturePlacingServiceTests
     public void An_open_front_stays_open_and_is_away_from_a_wall() => Assert.All(Places.Value, place =>
         Assert.All(place.Objects.Where(placed => Shipped[placed.Item].HasOpenFront), placed =>
         {
+            List<Size> backs = SquareGeometry.Directions.Where(step => GetSide(step).TrueForAll(place.IsWall)).ToList();
+            int longest = backs.Select(step => GetSide(step).Count).DefaultIfEmpty().Max();
             bool isAtWall = placed.Squares.SelectMany(GetBeside).Any(place.IsWall);
-            Assert.Contains(SquareGeometry.Directions, step =>
-                placed.Squares.Select(square => square + step).Except(placed.Squares).All(place.Open.Contains)
-                && (!isAtWall || placed.Squares.Exists(square => place.IsWall(square - step))));
+
+            Assert.Contains(SquareGeometry.Directions, back =>
+                GetSide(Size.Empty - back).TrueForAll(place.Open.Contains)
+                && (backs.Count > 0
+                    ? backs.Contains(back) && GetSide(back).Count == longest
+                    : !isAtWall || GetSide(back).Exists(place.IsWall)));
+
+            List<Point> GetSide(Size step) => placed.Squares.Select(square => square + step).Except(placed.Squares).ToList();
         }));
+
+    /// <summary>The short end of a long object in a corner is at a wall too, but its front is still along its long side.</summary>
+    [Fact]
+    public void A_long_object_in_a_corner_has_its_long_side_as_its_front()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["shelf"] = new()
+            {
+                Layer = ObjectLayer.Furniture, FixedSize = new(1, 3), BlocksMovement = true, HasOpenFront = true,
+                Likes = { ["wall"] = 100, ["corner"] = 1 }
+            },
+            ["box"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), BlocksMovement = true, Likes = { ["shelf"] = 1 } }
+        };
+
+        // The box can only be right beside the shelf at its other end.
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, MakeEntry(["shelf"]), MakeEntry(["box"])), result =>
+        {
+            List<Point> both = result.Objects.SelectMany(placed => placed.Squares).ToList();
+            Assert.Contains(result.Objects[0].Squares, square => square.X is 1 or 5 && square.Y is 1 or 5);
+            Assert.Contains(result.Objects[0].Squares, GetBeside(result.Objects[1].Squares[0]).Contains);
+            Assert.True(both.TrueForAll(square => square.X == both[0].X) || both.TrueForAll(square => square.Y == both[0].Y));
+        });
+    }
 
     [Fact]
     public void Two_objects_of_the_same_kind_never_touch_unless_they_are_always_1x1() => Assert.All(Places.Value, place =>

@@ -123,17 +123,20 @@ internal sealed class FurnishedRoom
         && !squares.Exists(square => IsCorner(square) || IsAtWindow(square));
 
     /// <summary>
-    /// The squares in front of an object for each side that could be its front, if they are all open. The front is away
-    /// from a wall. Without a wall behind the object, it can be any side.
+    /// The squares in front of an object for each side that could be its front, if they are all open. The front is opposite
+    /// its longest side that lies fully against a wall. Without such a side, it is away from any wall the object touches,
+    /// and without a wall it can be any side.
     /// </summary>
     private IEnumerable<List<Point>> GetFronts(List<Point> squares)
     {
-        List<Size> sides = SquareGeometry.Directions
-            .Where(step => squares.Exists(square => _walls.Contains(square - step))).ToList();
-
-        return (sides.Count > 0 ? sides : SquareGeometry.Directions.ToList())
+        return SquareGeometry.Directions
+            .GroupBy(step => RateBack(squares.Select(square => square - step).Except(squares).ToList()))
+            .MaxBy(group => group.Key)!
             .Select(step => squares.Select(square => square + step).Except(squares).ToList())
             .Where(front => front.TrueForAll(_open.Contains));
+
+        int RateBack(List<Point> back) =>
+            back.TrueForAll(_walls.Contains) ? back.Count : back.Exists(_walls.Contains) ? 0 : -1;
     }
 
     private double GetPoints(ObjectRules rule, List<Point> squares) =>
