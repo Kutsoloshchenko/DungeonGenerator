@@ -197,6 +197,20 @@
               "10, 7"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "ceiling_light",
+            "Squares": [
+              "12, 4"
+            ]
+          },
+          {
+            "Item": "surface_light",
+            "Squares": [
+              "9, 8"
+            ]
+          }
         ]
       },
       {
@@ -310,6 +324,14 @@
             "Squares": [
               "12, 7",
               "12, 8"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "ceiling_light",
+            "Squares": [
+              "13, 8"
             ]
           }
         ]
@@ -477,6 +499,14 @@
               "2, 7"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "3, 6"
+            ]
+          }
         ]
       },
       {
@@ -583,6 +613,14 @@
               "9, 8",
               "8, 9",
               "9, 9"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "10, 9"
             ]
           }
         ]
@@ -698,6 +736,14 @@
             "Squares": [
               "11, 5",
               "11, 6"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "12, 6"
             ]
           }
         ]
@@ -864,6 +910,20 @@
               "5, 9"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "surface_light",
+            "Squares": [
+              "6, 8"
+            ]
+          },
+          {
+            "Item": "ceiling_light",
+            "Squares": [
+              "7, 6"
+            ]
+          }
         ]
       },
       {
@@ -986,7 +1046,8 @@
               "6, 7"
             ]
           }
-        ]
+        ],
+        "Lights": []
       },
       {
         "Id": 8,
@@ -1072,6 +1133,14 @@
               "12, 9"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "12, 8"
+            ]
+          }
         ]
       }
     ],
@@ -1137,7 +1206,15 @@
             ]
           }
         ],
-        "Objects": []
+        "Objects": [],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "12, 1"
+            ]
+          }
+        ]
       },
       {
         "Name": "Hallway2",
@@ -1191,7 +1268,8 @@
               "12, 1"
             ]
           }
-        ]
+        ],
+        "Lights": []
       },
       {
         "Name": "Hallway3",
@@ -1329,7 +1407,27 @@
             ]
           }
         ],
-        "Objects": []
+        "Objects": [],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "12, 5"
+            ]
+          },
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "7, 5"
+            ]
+          },
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "5, 4"
+            ]
+          }
+        ]
       }
     ],
     "Stairs": [

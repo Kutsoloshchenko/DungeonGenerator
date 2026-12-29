@@ -13,34 +13,40 @@ internal sealed class FurniturePlacingService(
     /// <summary>The required objects that did not fit.</summary>
     public List<string> Warnings { get; } = [];
 
+    /// <summary>The filled rooms in the order of the plan, and then the hallways. The lights are placed in them next.</summary>
+    public List<FurnishedRoom> Rooms { get; } = [];
+
     public void PlaceFurniture()
     {
         foreach (PlannedRoom room in plan.Rooms)
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
             FurnishedRoom place = new(
-                objects, room.FloorSquares, room.WallSquares, plan.GetStairs(room.Floor), room.Connections, room.Windows);
-            room.Objects = Fill(place, rule.Objects, rule.Fullness, room.Id, $"{room.Name} on floor {room.Floor}");
+                objects, room.FloorSquares, room.WallSquares, plan.GetStairs(room.Floor), room.Connections, room.Windows)
+            {
+                Id = room.Id, Name = $"{room.Name} on floor {room.Floor}"
+            };
+            room.Objects = Fill(place, rule.Objects, rule.Fullness);
         }
 
         for (int index = 0; index < plan.Hallways.Count; index++)
         {
             PlannedCorridor hallway = plan.Hallways[index];
             FurnishedRoom place = new(
-                objects, hallway.Squares, hallway.WallSquares, plan.GetStairs(hallway.Floor), hallway.Connections, hallway.Windows);
-
-            // Hallways have no ID. Theirs are negative, so they are never the same as those of rooms.
-            hallway.Objects = Fill(
-                place, rules.HallwayObjects, rules.HallwayFullness, -1 - index, $"{hallway.Name} on floor {hallway.Floor}");
+                objects, hallway.Squares, hallway.WallSquares, plan.GetStairs(hallway.Floor), hallway.Connections, hallway.Windows)
+            {
+                // Hallways have no ID. Theirs are negative, so they are never the same as those of rooms.
+                Id = -1 - index, Name = $"{hallway.Name} on floor {hallway.Floor}"
+            };
+            hallway.Objects = Fill(place, rules.HallwayObjects, rules.HallwayFullness);
         }
     }
 
     /// <summary>Places what is required, and then more until the room is as full as it should be.</summary>
-    /// <param name="id">Gives the room or hallway its own sub-seed.</param>
-    /// <param name="name">What a warning calls the room.</param>
-    private List<PlannedObject> Fill(FurnishedRoom room, List<ObjectEntry> entries, IntRange fullness, int id, string name)
+    private List<PlannedObject> Fill(FurnishedRoom room, List<ObjectEntry> entries, IntRange fullness)
     {
-        SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Furniture, id);
+        Rooms.Add(room);
+        SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Furniture, room.Id);
 
         Dictionary<ObjectEntry, int> counts = [];
 
@@ -48,7 +54,7 @@ internal sealed class FurniturePlacingService(
         foreach (ObjectEntry entry in entries.Where(entry =>
             entry.AnyOf.TrueForAll(item => objects[item].Layer == ObjectLayer.Furniture)))
         {
-            counts[entry] = PlaceRequired(room, entry, random, name);
+            counts[entry] = PlaceRequired(room, entry, random);
         }
 
         AddOptional(room, counts, fullness, random);
@@ -56,7 +62,7 @@ internal sealed class FurniturePlacingService(
     }
 
     /// <returns>How many were placed.</returns>
-    private int PlaceRequired(FurnishedRoom room, ObjectEntry entry, SeededRandom random, string name)
+    private int PlaceRequired(FurnishedRoom room, ObjectEntry entry, SeededRandom random)
     {
         int required = entry.Count.Min ?? 0;
 
@@ -64,7 +70,7 @@ internal sealed class FurniturePlacingService(
         {
             if (FindPlace(room, entry, int.MaxValue, random) is not { } place)
             {
-                Warnings.Add($"{name} has {count} instead of {required} {string.Join(" or ", entry.AnyOf)}, "
+                Warnings.Add($"{room.Name} has {count} instead of {required} {string.Join(" or ", entry.AnyOf)}, "
                     + "because there is no place for more.");
                 return count;
             }

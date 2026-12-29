@@ -1,6 +1,6 @@
 namespace DungeonGenerator;
 
-/// <summary>Furniture or clutter of a room or hallway, and how much of it there is.</summary>
+/// <summary>Furniture, clutter or lights of a room or hallway, and how many there are.</summary>
 public sealed class ObjectEntry
 {
     /// <summary>Object IDs to choose from. One is rolled for each object.</summary>

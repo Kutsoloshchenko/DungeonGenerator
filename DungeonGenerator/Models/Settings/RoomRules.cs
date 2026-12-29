@@ -81,7 +81,11 @@ public sealed class RoomRules
     /// <summary>How much of the floor inside the walls is covered by objects, in percent.</summary>
     public IntRange Fullness { get; set; } = new();
 
-    public LightRules Lights { get; set; } = new();
+    /// <summary>The kinds of lights. Only AnyOf, Weight and the Max of Count are used.</summary>
+    public List<ObjectEntry> Lights { get; set; } = [];
+
+    /// <summary>How many lights the room has, in percent of its floor squares. Empty means none.</summary>
+    public IntRange LightCoverage { get; set; } = new();
 
     /// <summary>The number of rooms on the map divided by ScalesEvery, with halves rounded up, within Count.</summary>
     internal int GetScaledCount(int numberOfRooms)

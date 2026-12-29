@@ -3,8 +3,8 @@ using System.Drawing;
 namespace DungeonGenerator;
 
 /// <summary>
-/// A room or hallway while it is filled. It knows what can still stand on each square and what is near it, and finds the
-/// best place for an object.
+/// A room or hallway while furniture and lights are placed in it. It knows what can still stand on each square and what is
+/// near it, and finds the best place for an object.
 /// </summary>
 internal sealed class FurnishedRoom
 {
@@ -17,6 +17,9 @@ internal sealed class FurnishedRoom
     private readonly HashSet<Point> _walls;
 
     private readonly HashSet<Point> _windows;
+
+    /// <summary>The stairs and ladders inside the room.</summary>
+    private readonly HashSet<Point> _stairs;
 
     /// <summary>Squares where nothing can be placed.</summary>
     private readonly HashSet<Point> _closed;
@@ -50,7 +53,8 @@ internal sealed class FurnishedRoom
         _open = [.. inside];
 
         List<PlannedStairs> stairsInside = stairs.Where(end => inside.Contains(end.Squares[0])).ToList();
-        stairsInside.ForEach(end => _open.ExceptWith(end.Squares));
+        _stairs = [.. stairsInside.SelectMany(end => end.Squares)];
+        _open.ExceptWith(_stairs);
 
         // One square beside each of them stays empty. The front of a door already does.
         foreach (PlannedStairs end in stairsInside)
@@ -61,7 +65,20 @@ internal sealed class FurnishedRoom
         }
     }
 
+    /// <summary>Gives the room or hallway its own sub-seed.</summary>
+    public required int Id { get; init; }
+
+    /// <summary>What a warning calls the room.</summary>
+    public required string Name { get; init; }
+
+    /// <summary>The furniture.</summary>
     public List<PlannedObject> Objects { get; } = [];
+
+    public List<PlannedObject> Lights { get; } = [];
+
+    /// <summary>The squares of the lights and of furniture that gives light.</summary>
+    public IEnumerable<Point> LightSquares =>
+        Objects.Where(placed => _rules[placed.Item].GivesLight).Concat(Lights).SelectMany(placed => placed.Squares);
 
     public int FloorSquares => _floor.Count;
 
@@ -72,29 +89,74 @@ internal sealed class FurnishedRoom
     public FurniturePlace? FindPlace(string item, int size, SeededRandom random)
     {
         ObjectRules rule = _rules[item];
+        List<FurniturePlace> places = GetPlaces(item, rule, size, _floor).ToList();
+        HashSet<Point> possible = [.. places.SelectMany(place => place.Squares)];
 
         // Whether an object is in the way is slow to check, so that is done last.
-        return GetPlaces(item, rule, size)
-            .OrderByDescending(place => GetPoints(rule, place.Squares))
+        return places
+            .OrderByDescending(place => GetPoints(rule, place.Squares, possible))
             .ThenBy(_ => random.NextUInt64())
             .FirstOrDefault(place => StaysReachable(rule, place));
     }
 
+    /// <summary>Every place for a light in a part of the room, and how much the light likes it.</summary>
+    public List<(FurniturePlace Place, double Points)> GetLightPlaces(string item, HashSet<Point> zone)
+    {
+        ObjectRules rule = _rules[item];
+        List<FurniturePlace> places = GetPlaces(item, rule, 1, zone).Where(place => StaysReachable(rule, place)).ToList();
+        HashSet<Point> possible = [.. places.SelectMany(place => place.Squares)];
+        return places.Select(place => (place, GetPoints(rule, place.Squares, possible))).ToList();
+    }
+
     public void Add(FurniturePlace place)
     {
-        Objects.Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
+        ObjectRules rule = _rules[place.Item];
+        (rule.Layer == ObjectLayer.Lighting ? Lights : Objects)
+            .Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
+
+        if (rule.HangsFromCeiling)
+        {
+            return;
+        }
+
         _closed.UnionWith(place.Squares);
         _walkable.UnionWith(place.Front);
 
-        if (_rules[place.Item].BlocksMovement)
+        if (rule.BlocksMovement)
         {
             _open.ExceptWith(place.Squares);
         }
     }
 
     /// <summary>Every place where the marks of the squares and the rules of the object allow it.</summary>
-    private IEnumerable<FurniturePlace> GetPlaces(string item, ObjectRules rule, int size)
+    /// <param name="zone">The part of the floor to look in.</param>
+    private IEnumerable<FurniturePlace> GetPlaces(string item, ObjectRules rule, int size, IEnumerable<Point> zone)
     {
+        HashSet<Point> free = GetFree(item, rule);
+        free.IntersectWith(zone);
+
+        return from shape in GetShapes(rule, size)
+               from start in _floor
+               where free.Contains(start)
+               let squares = SquareGeometry.GetSquares([new Rectangle(start, shape)]).ToList()
+               where squares.TrueForAll(free.Contains) && (!rule.HangsOnWall || CanHang(squares))
+               from front in rule.HasOpenFront ? GetFronts(squares) : [[]]
+               select new FurniturePlace(item, squares, front);
+    }
+
+    /// <summary>The squares that an object can use. The marks do not matter for things above the floor.</summary>
+    private HashSet<Point> GetFree(string item, ObjectRules rule)
+    {
+        if (rule.HangsFromCeiling)
+        {
+            return [.. _floor.Except(_stairs)];
+        }
+
+        if (rule.StandsOn is { } support)
+        {
+            return [.. GetSquaresOf(support)];
+        }
+
         // The same object right beside it would look like one larger object, unless both can only be 1x1.
         HashSet<Point> tooClose = rule.FixedSize == new Size(1, 1)
             ? []
@@ -106,13 +168,7 @@ internal sealed class FurnishedRoom
             free.ExceptWith(_walkable);
         }
 
-        return from shape in GetShapes(rule, size)
-               from start in _floor
-               where free.Contains(start)
-               let squares = SquareGeometry.GetSquares([new Rectangle(start, shape)]).ToList()
-               where squares.TrueForAll(free.Contains) && (!rule.HangsOnWall || CanHang(squares))
-               from front in rule.HasOpenFront ? GetFronts(squares) : [[]]
-               select new FurniturePlace(item, squares, front);
+        return free;
     }
 
     /// <summary>The object as it is and turned. Without a fixed size, every rectangle with that many squares.</summary>
@@ -142,12 +198,14 @@ internal sealed class FurnishedRoom
             back.TrueForAll(_walls.Contains) ? back.Count : back.Exists(_walls.Contains) ? 0 : -1;
     }
 
-    private double GetPoints(ObjectRules rule, List<Point> squares) =>
-        rule.Likes.Sum(like => like.Value * Count(like.Key, squares));
+    /// <param name="possible">All squares where the object could be.</param>
+    private double GetPoints(ObjectRules rule, List<Point> squares, HashSet<Point> possible) =>
+        rule.Likes.Sum(like => like.Value * Count(like.Key, squares, possible));
 
     /// <summary>How often something is near the squares. An object with one square in between counts half.</summary>
     /// <param name="name">A name from the likes in Objects.json.</param>
-    private double Count(string name, List<Point> squares)
+    /// <param name="possible">All squares where the object could be.</param>
+    private double Count(string name, List<Point> squares, HashSet<Point> possible)
     {
         switch (name)
         {
@@ -155,37 +213,56 @@ internal sealed class FurnishedRoom
                 return squares.Count(IsAtWall);
             case "touches_wall":
                 return squares.Exists(IsAtWall) ? 1 : 0;
+            case "wall_middle":
+                return squares.Sum(square => RateWallMiddle(square, possible));
             case "corner":
                 return squares.Count(IsCorner);
             case "window":
                 return squares.Count(IsAtWindow);
             default:
                 List<Point> others = GetSquaresOf(name).ToList();
-                return squares.Sum(square => others.Select(other => GetDistance(square, other)).DefaultIfEmpty(int.MaxValue).Min() switch
+                return squares.Sum(square => others.Select(other => SquareGeometry.GetDistance(square, other)).DefaultIfEmpty(int.MaxValue).Min() switch
                 {
-                    1 => 1,
+                    0 or 1 => 1, // 0 is a light above it.
                     2 => 0.5,
                     _ => 0
                 });
         }
     }
 
-    private static int GetDistance(Point first, Point second) =>
-        Math.Abs(first.X - second.X) + Math.Abs(first.Y - second.Y);
+    /// <summary>1 in the middle of a stretch of possible squares along one wall, and less in even steps towards its ends.</summary>
+    private double RateWallMiddle(Point square, HashSet<Point> possible)
+    {
+        return SquareGeometry.Directions.Where(step => _walls.Contains(square + step)).Select(Rate).DefaultIfEmpty().Max();
+
+        double Rate(Size wall)
+        {
+            Size along = new(wall.Height, wall.Width);
+            int before = CountSquares(wall, along * -1);
+            int after = CountSquares(wall, along);
+            return (Math.Min(before, after) + 1) / Math.Ceiling((before + after + 1) / 2.0);
+        }
+
+        int CountSquares(Size wall, Size along) => Enumerable.Range(1, possible.Count)
+            .Select(steps => square + along * steps)
+            .TakeWhile(other => possible.Contains(other) && _walls.Contains(other + wall)).Count();
+    }
 
     /// <summary>
     /// Whether all open squares are still connected with an object in this place, and whether it and everything before it
-    /// has an open square beside it. Things on a wall do not need one.
+    /// has an open square beside it. Things above the floor do not need one.
     /// </summary>
     private bool StaysReachable(ObjectRules rule, FurniturePlace place)
     {
         HashSet<Point> open = rule.BlocksMovement ? [.. _open.Except(place.Squares)] : _open;
 
         return SquareGeometry.GetPieces(open).Count == 1
-            && (rule.HangsOnWall || HasOpenSquare(place.Squares))
-            && Objects.TrueForAll(placed => _rules[placed.Item].HangsOnWall || HasOpenSquare(placed.Squares));
+            && IsReachable(rule, place.Squares)
+            && Objects.Concat(Lights).All(placed => IsReachable(_rules[placed.Item], placed.Squares));
 
-        bool HasOpenSquare(List<Point> squares) => squares.SelectMany(GetBeside).Except(squares).Any(open.Contains);
+        bool IsReachable(ObjectRules placed, List<Point> squares) =>
+            placed.HangsOnWall || placed.HangsFromCeiling || placed.StandsOn is not null
+            || squares.SelectMany(GetBeside).Except(squares).Any(open.Contains);
     }
 
     private IEnumerable<Point> GetSquaresOf(string item) =>

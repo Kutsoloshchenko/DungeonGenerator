@@ -265,6 +265,20 @@
               "16, 3"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "ceiling_light",
+            "Squares": [
+              "13, 3"
+            ]
+          },
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "12, 5"
+            ]
+          }
         ]
       },
       {
@@ -406,6 +420,14 @@
               "12, 10",
               "12, 11",
               "12, 12"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "surface_light",
+            "Squares": [
+              "12, 10"
             ]
           }
         ]
@@ -570,6 +592,20 @@
               "2, 4"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "surface_light",
+            "Squares": [
+              "2, 4"
+            ]
+          },
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "1, 1"
+            ]
+          }
         ]
       },
       {
@@ -724,6 +760,14 @@
             "Squares": [
               "2, 12",
               "3, 12"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "1, 8"
             ]
           }
         ]
@@ -923,6 +967,20 @@
               "9, 12"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "surface_light",
+            "Squares": [
+              "7, 12"
+            ]
+          },
+          {
+            "Item": "ceiling_light",
+            "Squares": [
+              "6, 10"
+            ]
+          }
         ]
       },
       {
@@ -1011,7 +1069,8 @@
               "15, 9"
             ]
           }
-        ]
+        ],
+        "Lights": []
       },
       {
         "Id": 7,
@@ -1254,6 +1313,20 @@
             "Item": "blocking_decoration",
             "Squares": [
               "5, 1"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "ceiling_light",
+            "Squares": [
+              "6, 4"
+            ]
+          },
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "9, 6"
             ]
           }
         ]

@@ -139,6 +139,14 @@
               "12, 6"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "11, 3"
+            ]
+          }
         ]
       },
       {
@@ -340,6 +348,14 @@
               "21, 4"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "21, 3"
+            ]
+          }
         ]
       },
       {
@@ -501,6 +517,14 @@
             "Item": "storage",
             "Squares": [
               "2, 21"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "2, 19"
             ]
           }
         ]
@@ -706,6 +730,14 @@
             "Item": "standing_surface",
             "Squares": [
               "16, 23"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "15, 25"
             ]
           }
         ]
@@ -943,6 +975,14 @@
               "16, 13"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "19, 11"
+            ]
+          }
         ]
       },
       {
@@ -1148,6 +1188,20 @@
               "2, 11"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "1, 9"
+            ]
+          },
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "6, 12"
+            ]
+          }
         ]
       }
     ],
@@ -1195,7 +1249,8 @@
         ],
         "OutsideWalls": [],
         "Windows": [],
-        "Objects": []
+        "Objects": [],
+        "Lights": []
       },
       {
         "Name": "",
@@ -1221,7 +1276,8 @@
         ],
         "OutsideWalls": [],
         "Windows": [],
-        "Objects": []
+        "Objects": [],
+        "Lights": []
       },
       {
         "Name": "",
@@ -1261,7 +1317,8 @@
         ],
         "OutsideWalls": [],
         "Windows": [],
-        "Objects": []
+        "Objects": [],
+        "Lights": []
       },
       {
         "Name": "",
@@ -1307,7 +1364,8 @@
         ],
         "OutsideWalls": [],
         "Windows": [],
-        "Objects": []
+        "Objects": [],
+        "Lights": []
       },
       {
         "Name": "",
@@ -1350,7 +1408,8 @@
         ],
         "OutsideWalls": [],
         "Windows": [],
-        "Objects": []
+        "Objects": [],
+        "Lights": []
       }
     ],
     "Hallways": [],

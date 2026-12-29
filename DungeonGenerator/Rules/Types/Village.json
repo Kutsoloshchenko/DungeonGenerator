@@ -47,6 +47,11 @@
     { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
   ],
   "HallwayFullness": { "Min": 0, "Max": 30 },
+  "HallwayLights": [
+    { "AnyOf": ["standing_light"], "Weight": 1 },
+    { "AnyOf": ["wall_light"], "Weight": 9 }
+  ],
+  "HallwayLightCoverage": { "Min": 4, "Max": 10 },
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -82,7 +87,13 @@
         { "AnyOf": ["food_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
-      "Lights": { "AnyOf": ["surface_light", "wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 3 },
+        { "AnyOf": ["standing_light"], "Weight": 3 },
+        { "AnyOf": ["wall_light"], "Weight": 2 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 2 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "Kitchen",
@@ -109,7 +120,12 @@
         { "AnyOf": ["general_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
-      "Lights": { "AnyOf": ["surface_light", "wall_light"], "Min": 1, "Max": 2 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 3 },
+        { "AnyOf": ["wall_light"], "Weight": 4 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "Bedroom",
@@ -135,7 +151,12 @@
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
-      "Lights": { "AnyOf": ["surface_light", "standing_light"], "Min": 1, "Max": 2 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 5 },
+        { "AnyOf": ["standing_light"], "Weight": 4 },
+        { "AnyOf": ["wall_light"], "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 3, "Max": 6 }
     },
     {
       "Purpose": "DiningRoom",
@@ -165,7 +186,13 @@
         { "AnyOf": ["general_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 30, "Max": 45 },
-      "Lights": { "AnyOf": ["surface_light", "wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 4 },
+        { "AnyOf": ["standing_light"], "Weight": 1 },
+        { "AnyOf": ["wall_light"], "Weight": 2 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "Cellar",
@@ -187,7 +214,11 @@
         { "AnyOf": ["general_clutter"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
-      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 1 },
+        { "AnyOf": ["wall_light"], "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 }
     },
     {
       "Purpose": "Attic",
@@ -213,7 +244,11 @@
         { "AnyOf": ["general_clutter"], "Weight": 3, "Size": { "Min": 1, "Max": 3 } }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
-      "Lights": { "AnyOf": ["standing_light", "ceiling_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 3 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 }
     },
     {
       "Purpose": "Storage",
@@ -233,7 +268,11 @@
         { "AnyOf": ["general_clutter"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 30, "Max": 50 },
-      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 1 },
+        { "AnyOf": ["wall_light"], "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 }
     },
     {
       "Purpose": "Hall",
@@ -265,7 +304,13 @@
         { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
-      "Lights": { "AnyOf": ["wall_light", "ceiling_light"], "Min": 1, "Max": 3 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 1 },
+        { "AnyOf": ["standing_light"], "Weight": 2 },
+        { "AnyOf": ["wall_light"], "Weight": 4 },
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 }
     },
     {
       "Purpose": "SecretRoom",
@@ -287,7 +332,11 @@
         { "AnyOf": ["evil_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
-      "Lights": { "AnyOf": ["wall_light", "surface_light"], "Min": 0, "Max": 1 }
+      "Lights": [
+        { "AnyOf": ["surface_light"], "Weight": 2 },
+        { "AnyOf": ["wall_light"], "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 6 }
     }
   ]
 }

@@ -8,6 +8,10 @@ internal static class SquareGeometry
     /// <summary>One step in each direction. The first two are enough to find each pair of neighbors once.</summary>
     public static readonly Size[] Directions = [new(1, 0), new(0, 1), new(-1, 0), new(0, -1)];
 
+    /// <summary>The steps from one square to another. A diagonal step counts as two.</summary>
+    public static int GetDistance(Point first, Point second) =>
+        Math.Abs(first.X - second.X) + Math.Abs(first.Y - second.Y);
+
     /// <summary>The same squares in another place.</summary>
     /// <param name="move">Where a rectangle goes.</param>
     public static HashSet<Point> MoveSquares(HashSet<Point> squares, Func<Rectangle, Rectangle> move) =>

@@ -43,4 +43,7 @@ internal sealed class PlannedCorridor
 
     /// <summary>The furniture, in the order it was placed. Not used by corridors.</summary>
     public List<PlannedObject> Objects { get; set; } = [];
+
+    /// <summary>The lights, in the order they were placed. Furniture that gives light is not one of them. Not used by corridors.</summary>
+    public List<PlannedObject> Lights { get; set; } = [];
 }

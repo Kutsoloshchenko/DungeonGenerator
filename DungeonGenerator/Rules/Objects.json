@@ -1,12 +1,16 @@
 {
-  // Every item that can be in an image. These say how furniture is placed:
+  // Every item that can be in an image. These say how furniture and lights are placed:
   //   FixedSize      Width and length. Can be turned. Left out: a rectangle with as many squares as the type file says.
   //   BlocksMovement Nobody can walk over it.
   //   HasOpenFront   The squares in front of it, away from its wall, stay open.
   //   HangsOnWall    Always at a wall, never in a corner or at a window.
+  //   HangsFromCeiling  Above anything in the room, apart from stairs and ladders.
+  //   StandsOn       The ID of the object it stands on. Left out: it stands on the floor.
+  //   GivesLight     For furniture. It counts as a light.
   //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be in front of it.
   //   Likes          Points for each place it could stand. The place with the most points wins.
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
+  //                  "wall_middle" counts 1 in the middle of a free stretch of wall, and less towards its ends.
   //                  The ID of another object counts for each square beside it, and half for each square two steps away.
 
   "single_sleeping_spot": {
@@ -53,7 +57,7 @@
     "Likes": { "wall": 100, "standing_surface": 2, "hearth": 2, "window": 1 }
   },
   "hearth": {
-    "Layer": "Furniture", "Color": "#FF3B1F", "FixedSize": "1, 1", "BlocksMovement": true, "HasOpenFront": true,
+    "Layer": "Furniture", "Color": "#FF3B1F", "FixedSize": "1, 1", "BlocksMovement": true, "HasOpenFront": true, "GivesLight": true,
     "Likes": {
       "wall": 100, "window": -3, "single_sleeping_spot": -2, "double_sleeping_spot": -2, "giant_sleeping_spot": -2
     }
@@ -72,7 +76,7 @@
   },
   "wall_decoration": { "Layer": "Furniture", "Color": "#7FFFD4", "HangsOnWall": true },
 
-  // How clutter and lights are placed is still open, so they only have a layer and a color.
+  // How clutter is placed is still open, so it only has a layer and a color.
   "general_clutter": { "Layer": "Clutter", "Color": "#B8C480" },
   "weapon_clutter": { "Layer": "Clutter", "Color": "#8FA3B8" },
   "scientific_clutter": { "Layer": "Clutter", "Color": "#1976D2" },
@@ -80,10 +84,25 @@
   "evil_clutter": { "Layer": "Clutter", "Color": "#8E0038" },
   "rubble_clutter": { "Layer": "Clutter", "Color": "#6B7B3A" },
 
-  "standing_light": { "Layer": "Lighting", "Color": "#FFFF00" },
-  "surface_light": { "Layer": "Lighting", "Color": "#FFF59D" },
-  "wall_light": { "Layer": "Lighting", "Color": "#C6FF00" },
-  "ceiling_light": { "Layer": "Lighting", "Color": "#FFFFFF" },
+  "standing_light": {
+    "Layer": "Lighting", "Color": "#FFFF00", "FixedSize": "1, 1", "BlocksMovement": true,
+    "Likes": {
+      "corner": 2, "single_sleeping_spot": 1, "double_sleeping_spot": 1, "giant_sleeping_spot": 1,
+      "single_sitting_spot": 1, "double_sitting_spot": 1
+    }
+  },
+  "surface_light": {
+    "Layer": "Lighting", "Color": "#FFF59D", "FixedSize": "1, 1", "StandsOn": "standing_surface",
+    "Likes": { "single_sleeping_spot": 2, "double_sleeping_spot": 2, "giant_sleeping_spot": 2, "work_spot": 2 }
+  },
+  "wall_light": {
+    "Layer": "Lighting", "Color": "#C6FF00", "FixedSize": "1, 1", "HangsOnWall": true,
+    "Likes": { "wall_middle": 2 }
+  },
+  "ceiling_light": {
+    "Layer": "Lighting", "Color": "#FFFFFF", "FixedSize": "1, 1", "HangsFromCeiling": true,
+    "Likes": { "standing_surface": 2, "wall": -2 }
+  },
 
   "wall": { "Layer": "Architecture", "Color": "#3C3C3C" },
   "solid_floor": { "Layer": "Architecture", "Color": "#A8A8A8" },

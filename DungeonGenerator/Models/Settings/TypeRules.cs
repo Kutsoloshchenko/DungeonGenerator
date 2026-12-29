@@ -103,6 +103,12 @@ public sealed class TypeRules
     /// <summary>The same as <see cref="RoomRules.Fullness"/>, for each hallway.</summary>
     public IntRange HallwayFullness { get; set; } = new();
 
+    /// <summary>The same as <see cref="RoomRules.Lights"/>, for each hallway.</summary>
+    public List<ObjectEntry> HallwayLights { get; set; } = [];
+
+    /// <summary>The same as <see cref="RoomRules.LightCoverage"/>, for each hallway. Empty means that hallways have no lights.</summary>
+    public IntRange HallwayLightCoverage { get; set; } = new();
+
     public List<RoomRules> Rooms { get; set; } = [];
 
     /// <summary>How many normal rooms every map of this type has.</summary>

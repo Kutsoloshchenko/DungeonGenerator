@@ -45,4 +45,7 @@ internal sealed class PlannedRoom
 
     /// <summary>The furniture, in the order it was placed.</summary>
     public List<PlannedObject> Objects { get; set; } = [];
+
+    /// <summary>The lights, in the order they were placed. Furniture that gives light is not one of them.</summary>
+    public List<PlannedObject> Lights { get; set; } = [];
 }

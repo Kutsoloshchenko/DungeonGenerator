@@ -55,7 +55,12 @@ internal static class StandardObjects
             new ObjectEntry { AnyOf = ["evil_clutter"], Weight = 1 }
         ],
         Fullness = new IntRange { Min = 15, Max = 35 },
-        Lights = new LightRules { AnyOf = ["wall_light", "surface_light"], Min = 0, Max = 1 }
+        Lights =
+        [
+            new ObjectEntry { AnyOf = ["surface_light"], Weight = 2 },
+            new ObjectEntry { AnyOf = ["wall_light"], Weight = 3 }
+        ],
+        LightCoverage = new IntRange { Min = 0, Max = 6 }
     };
 
     /// <summary>The weights for none, one and two.</summary>

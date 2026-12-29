@@ -210,6 +210,20 @@
               "2, 6"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "ceiling_light",
+            "Squares": [
+              "4, 7"
+            ]
+          },
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "2, 8"
+            ]
+          }
         ]
       },
       {
@@ -379,6 +393,14 @@
               "5, 2"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "surface_light",
+            "Squares": [
+              "1, 2"
+            ]
+          }
         ]
       },
       {
@@ -495,6 +517,14 @@
               "6, 5"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "4, 5"
+            ]
+          }
         ]
       },
       {
@@ -577,6 +607,14 @@
               "2, 10",
               "2, 11",
               "2, 12"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "1, 11"
             ]
           }
         ]
@@ -674,6 +712,14 @@
               "6, 12"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "5, 10"
+            ]
+          }
         ]
       }
     ],
@@ -743,7 +789,15 @@
             ]
           }
         ],
-        "Objects": []
+        "Objects": [],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "8, 3"
+            ]
+          }
+        ]
       },
       {
         "Name": "Hallway2",
@@ -803,7 +857,15 @@
             ]
           }
         ],
-        "Objects": []
+        "Objects": [],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "8, 2"
+            ]
+          }
+        ]
       }
     ],
     "Stairs": [

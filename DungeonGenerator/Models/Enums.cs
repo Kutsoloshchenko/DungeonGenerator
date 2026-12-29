@@ -91,7 +91,8 @@ internal enum GenerationStage
     HiddenFloors = 25,
     VirtualRooms = 26,
     Windows = 27,
-    Furniture = 28
+    Furniture = 28,
+    Lights = 29
 }
 
 /// <summary>What is on the other side of a door.</summary>

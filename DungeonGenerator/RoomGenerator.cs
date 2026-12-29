@@ -57,6 +57,8 @@ public static class RoomGenerator
         new WindowPlacingService(seed, rules, plan).PlaceWindows();
         FurniturePlacingService furniture = new(seed, rules, objects, plan);
         furniture.PlaceFurniture();
+        LightPlacingService lights = new(seed, rules, plan, furniture.Rooms);
+        lights.PlaceLights();
 
         return new GenerationResult(
             new Dictionary<string, byte[]>
@@ -64,7 +66,7 @@ public static class RoomGenerator
                 ["GenerationSettings.input.json"] = Encoding.UTF8.GetBytes(input),
                 ["GenerationSettings.resolved.json"] = Encoding.UTF8.GetBytes(ToJson(resolved))
             },
-            [.. planner.Warnings, .. furniture.Warnings])
+            [.. planner.Warnings, .. furniture.Warnings, .. lights.Warnings])
         {
             Plan = plan
         };

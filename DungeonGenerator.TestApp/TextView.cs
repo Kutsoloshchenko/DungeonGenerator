@@ -13,7 +13,8 @@ internal static class TextView
     /// One character per square: # is a wall or solid wall, a letter is the floor of a room, = is a hallway or corridor, a dot is empty.
     /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
     /// % is the floor of a secret padding. + is a window.
-    /// Below it is the same floor with its furniture. There, a letter is an object, and empty floor is blank.
+    /// Below it is the same floor with its furniture. There, a letter is an object, a digit is a light, and empty
+    /// floor is blank. A light hides what is below it.
     /// </summary>
     public static string Draw(MapPlan plan, int floor)
     {
@@ -115,14 +116,6 @@ internal static class TextView
     /// <param name="squares">The drawing of the rooms. Their letters are replaced.</param>
     private static void AddFurniture(StringBuilder text, MapPlan plan, int floor, char[][] squares)
     {
-        // The same letters on every floor.
-        List<string> items = plan.Rooms.SelectMany(room => room.Objects)
-            .Concat(plan.Hallways.SelectMany(hallway => hallway.Objects))
-            .Select(placed => placed.Item).Distinct().Order().ToList();
-        List<PlannedObject> objects = plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Objects)
-            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Objects))
-            .ToList();
-
         foreach (Point square in plan.Rooms.Where(room => room.Floor == floor)
             .SelectMany(room => room.FloorSquares)
             .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Squares))
@@ -132,19 +125,32 @@ internal static class TextView
         }
 
         text.AppendLine();
+        AddObjects(text, squares, floor, Symbols,
+            [.. plan.Rooms.Select(room => (room.Floor, room.Objects)), .. plan.Hallways.Select(hallway => (hallway.Floor, hallway.Objects))]);
+        AddObjects(text, squares, floor, "123456789",
+            [.. plan.Rooms.Select(room => (room.Floor, room.Lights)), .. plan.Hallways.Select(hallway => (hallway.Floor, hallway.Lights))]);
+        AddRows(text, squares);
+    }
 
-        foreach (IGrouping<string, PlannedObject> kind in objects.GroupBy(placed => placed.Item).OrderBy(kind => kind.Key))
+    /// <summary>Lists the kinds of objects on a floor, and draws them.</summary>
+    /// <param name="symbols">One for each kind, the same on every floor.</param>
+    /// <param name="placed">The objects of each room and hallway on the map, with its floor.</param>
+    private static void AddObjects(
+        StringBuilder text, char[][] squares, int floor, string symbols, List<(int Floor, List<PlannedObject> Objects)> placed)
+    {
+        List<string> items = placed.SelectMany(room => room.Objects).Select(item => item.Item).Distinct().Order().ToList();
+
+        foreach (IGrouping<string, PlannedObject> kind in placed.Where(room => room.Floor == floor).SelectMany(room => room.Objects)
+            .GroupBy(item => item.Item).OrderBy(kind => kind.Key))
         {
-            char symbol = Symbols[items.IndexOf(kind.Key) % Symbols.Length];
+            char symbol = symbols[items.IndexOf(kind.Key) % symbols.Length];
             text.AppendLine($"{symbol} {kind.Key}, {kind.Count()}");
 
-            foreach (Point square in kind.SelectMany(placed => placed.Squares))
+            foreach (Point square in kind.SelectMany(item => item.Squares))
             {
                 squares[square.Y][square.X] = symbol;
             }
         }
-
-        AddRows(text, squares);
     }
 
     private static void AddRows(StringBuilder text, char[][] squares)

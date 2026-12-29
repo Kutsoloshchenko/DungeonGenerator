@@ -228,6 +228,20 @@
               "1, 5"
             ]
           }
+        ],
+        "Lights": [
+          {
+            "Item": "surface_light",
+            "Squares": [
+              "4, 5"
+            ]
+          },
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "2, 1"
+            ]
+          }
         ]
       },
       {
@@ -354,6 +368,14 @@
             "Item": "single_sitting_spot",
             "Squares": [
               "4, 1"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "wall_light",
+            "Squares": [
+              "7, 2"
             ]
           }
         ]
@@ -524,6 +546,14 @@
             "Squares": [
               "10, 5",
               "11, 5"
+            ]
+          }
+        ],
+        "Lights": [
+          {
+            "Item": "standing_light",
+            "Squares": [
+              "9, 1"
             ]
           }
         ]

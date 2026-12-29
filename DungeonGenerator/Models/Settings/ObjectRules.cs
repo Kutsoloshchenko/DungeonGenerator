@@ -24,14 +24,23 @@ public sealed class ObjectRules
     /// <summary>Whether it can only be at a wall, and never in a corner or at a window.</summary>
     public bool HangsOnWall { get; set; }
 
+    /// <summary>Whether it can be above anything in the room, apart from stairs and ladders.</summary>
+    public bool HangsFromCeiling { get; set; }
+
+    /// <summary>The ID of the object it stands on. Null means the floor.</summary>
+    public string? StandsOn { get; set; }
+
+    /// <summary>Whether this is furniture that counts as a light.</summary>
+    public bool GivesLight { get; set; }
+
     /// <summary>
     /// Whether this is a door that counts as a wall. Things that do not block movement can be in front of it.
     /// </summary>
     public bool LooksLikeWall { get; set; }
 
     /// <summary>
-    /// Points for each place it could have, by what is near: "wall", "touches_wall", "corner", "window" or the ID of
-    /// another object. A negative number is a dislike.
+    /// Points for each place it could have, by what is near: "wall", "touches_wall", "wall_middle", "corner", "window" or
+    /// the ID of another object. A negative number is a dislike.
     /// </summary>
     public Dictionary<string, int> Likes { get; set; } = [];
 }

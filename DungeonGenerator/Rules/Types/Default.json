@@ -41,7 +41,11 @@
         { "AnyOf": ["general_clutter"], "Weight": 1 }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
-      "Lights": { "AnyOf": ["standing_light", "wall_light"], "Min": 0, "Max": 2 }
+      "Lights": [
+        { "AnyOf": ["standing_light"], "Weight": 1 },
+        { "AnyOf": ["wall_light"], "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 6 }
     }
   ]
 }

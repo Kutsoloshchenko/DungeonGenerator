@@ -38,6 +38,10 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal((1, 2), (bedroom.Objects[0].Count.Min, bedroom.Objects[0].Count.Max));
         Assert.Equal((0, 30), (rules.HallwayFullness.Min, rules.HallwayFullness.Max));
         Assert.Equal(6, rules.HallwayObjects.Count);
+        Assert.Equal([("surface_light", 5), ("standing_light", 4), ("wall_light", 1)],
+            bedroom.Lights.Select(entry => (entry.AnyOf[0], entry.Weight)));
+        Assert.Equal((3, 6), (bedroom.LightCoverage.Min, bedroom.LightCoverage.Max));
+        Assert.Equal((4, 10), (rules.HallwayLightCoverage.Min, rules.HallwayLightCoverage.Max));
     }
 
     [Fact]
@@ -60,13 +64,17 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);
         Assert.Null(objects["storage"].FixedSize);
         Assert.True(objects["storage"] is { BlocksMovement: true, HasOpenFront: true, HangsOnWall: false });
+        Assert.Equal("hearth", Assert.Single(objects, item => item.Value.GivesLight).Key);
+        Assert.Equal("standing_surface", objects["surface_light"].StandsOn);
+        Assert.True(objects["ceiling_light"].HangsFromCeiling);
         Assert.Equal("secret_door", Assert.Single(objects, item => item.Value.LooksLikeWall).Key);
         Assert.Equal((100, -1), (objects["storage"].Likes["wall"], objects["storage"].Likes["window"]));
 
         // Every item of the shipped types is one of them.
         IEnumerable<string> used = new[] { "Village", "Default" }
             .Select(type => RuleLoader.Load(1, type, RulesFolder.Shipped).Rules)
-            .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects).Concat(rules.HallwayObjects))
+            .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects.Concat(room.Lights))
+                .Concat(rules.HallwayObjects).Concat(rules.HallwayLights))
             .SelectMany(entry => entry.AnyOf);
         Assert.Empty(used.Except(objects.Keys));
     }
