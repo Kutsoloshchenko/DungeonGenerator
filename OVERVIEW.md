@@ -1,6 +1,6 @@
 # Dungeon Generator: overview for the game team
 
-> **Work in progress.** The library plans whole maps, with rooms, doors, stairs, windows, furniture and lights, but it does not create image files yet. Clutter is still missing. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
+> **Work in progress.** The library plans whole maps, with rooms, doors, stairs, windows, furniture and lights, and the test app saves them as images. The library itself does not return the images yet, and clutter is still missing. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
 
 A .NET 10 class library that turns a seed and a small JSON file into maps of houses, dungeons and single rooms. It has no Godot dependency, and its only package is Newtonsoft.Json.
 
@@ -230,20 +230,23 @@ All fields are in section 9 of the [spec](SPEC.md). The complete `Village.json` 
 
 ## What you get back
 
-Only the two settings files are returned so far. The pictures and the manifest are designed but not built yet.
-
-Everything is returned in memory, and your game decides whether to save it:
+For now, the library only returns the two settings files. The test app makes the images and saves them, so you can look at them. Whether the library will return the images too, or an object with the same content, depends on what suits your game better. Everything it returns is in memory, and your game decides whether to save it.
 
 | File | Content |
 |---|---|
 | `floor_0_full.ora` | A whole floor with everything in it |
 | `floor_0_architecture.ora` | The same floor with only walls, floors, doors, windows and stairs |
-| `floor_0_room_01.ora`, ... | One file for each room |
-| `manifest.json` | What pixels cannot show: room purposes, positions, what doors and stairs lead to |
+| `floor_0_Bedroom1.ora`, ... | One file for each room, walls included. Hallways and decoys are only on the floor images |
+| `floor_0_preview.png` | The whole floor, enlarged, only for people to look at |
+| `manifest.json` (not built yet) | What pixels cannot show: room purposes, positions, what doors and stairs lead to |
 | `GenerationSettings.input.json` | Your settings, exactly as you passed them in |
 | `GenerationSettings.resolved.json` | Your settings with every rolled value filled in. With the same seed, they give the same map again |
 
-`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has four layers: `architecture`, `furniture`, `clutter` and `lighting`. One pixel is one square.
+`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has four layers: `architecture`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
+
+- **Floors:** all floors of a map have the same image size, so they lie exactly on top of each other. A smaller floor has transparent space around it. The first floor below the ground is `floor_-1`.
+- **Room files:** they are only as large as the room. Two rooms that share a wall both have it, with its doors.
+- **Reading a file:** use the separate layers, because in the merged image and the preview a light hides its table. The `clutter` layer is always there, but still empty.
 
 ### The pictures are ambiguous on purpose
 
@@ -381,8 +384,9 @@ D      # CC #
 | Secret rooms and decoys | Works |
 | Furniture in rooms and hallways | Works, the numbers will still be tuned |
 | Lights in rooms and hallways | Works, the numbers will still be tuned |
-| Clutter | Comes next |
-| Image files and the manifest | Not started |
+| Clutter | Comes after your feedback on the images |
+| Images (`.ora` and previews) | Work in the test app, not in the library yet |
+| Manifest | Not started. Tell us what you need that the images do not show |
 | Single rooms | Not started |
 | More types, such as a crypt | Later |
 
@@ -398,7 +402,7 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 - **Your settings object** is never changed, so you can use it again for the next seed.
 - **Errors:** wrong settings give an `ArgumentException`. A missing `Objects.json` gives a `FileNotFoundException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
 
-**To try it,** run the test app from the main folder of the project. It draws every floor as text, first the rooms and then the furniture with its lights, and lists the warnings. The number is the seed, and without it a random one is used. The settings are in `DungeonGenerator.TestApp/MapSettings.json`.
+**To try it,** run the test app from the main folder of the project. It saves the images in `Output`, in a folder named after the seed, next to the built app (`DungeonGenerator.TestApp/bin/Debug/net10.0`). It also draws every floor as text, first the rooms and then the furniture with its lights, and lists the warnings. The number is the seed, and without it a random one is used. The settings are in `DungeonGenerator.TestApp/MapSettings.json`.
 
 ```
 dotnet run --project DungeonGenerator.TestApp -- MapSettings.json 9
@@ -406,7 +410,7 @@ dotnet run --project DungeonGenerator.TestApp -- MapSettings.json 9
 
 Your game cannot read the plan itself yet, only the test app can. To try your own type, put its file in `DungeonGenerator/Rules/Types` and write its name in `MapSettings.json`.
 
-**You can start now with** your own type files, and assets for the IDs in the spec. Please wait with code that depends on the pictures or the manifest format.
+**You can start now with** your own type files, and assets for the IDs in the spec. You can also try to read the images. Their format can still change after your feedback, so please do not build too much on it yet.
 
 ## Full example: Village.json
 
