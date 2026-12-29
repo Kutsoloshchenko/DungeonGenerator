@@ -916,10 +916,10 @@ Furniture is placed after the windows, one room at a time. Like the windows, thi
 
 1. Mark the squares.
 2. Place the `Min` of every entry in `Objects`, in the order of the file. So a table comes before its chairs.
-3. Calculate how much of the floor is covered now. Roll the fullness between that and the `Max` of `Fullness`, or between its `Min` and `Max` if less than the `Min` is covered. If the `Max` is already reached, the room is finished.
-4. Pick an entry by weight that is below its `Max`, and place one object. If that object would take the room over the rolled fullness, it is not added and the room is finished. Otherwise repeat until the fullness is reached or nothing fits. An entry that does not fit is not picked again. Clutter is left out here, because it is placed after the furniture.
+3. Calculate how much of the floor is covered now. Roll the fullness between that and the `Max` of `Fullness`, or between its `Min` and `Max` if less than the `Min` is covered. If the `Max` is already reached, the room is finished. The rolled fullness, rounded down to whole squares, gives the number of squares that are left for more objects.
+4. Pick an entry by weight that is below its `Max` and has an object small enough for the squares that are left. Only such objects and sizes are rolled: with one square left, that can be a chair or a storage of one square, but not a bench. Place the object, and subtract its squares. Repeat until no square is left or no entry can be picked. An entry that finds no place in the room is not picked again. Clutter is left out here, because it is placed after the furniture.
 
-So only required objects can take a room over its `Max`. A room can end a little below its `Min`, when a large object ends it early.
+So only required objects can take a room over its `Max`. A room can end below its `Min` when nothing small enough is left to pick or finds a place.
 
 **Placing one object:**
 
