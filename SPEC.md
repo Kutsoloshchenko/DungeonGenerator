@@ -206,12 +206,20 @@ Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`
 - We write every layer at full canvas size with offset 0,0. Art programs may crop layers when saving, so readers should respect the `x` and `y` offsets in `stack.xml`.
 - Readers should use the separate layers, not `mergedimage.png`, where upper layers hide lower ones.
 
+### Drawing
+
+Each floor is one dictionary: the key is the layer, and the value is another dictionary from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. The color is looked up in `Objects.json` when the file is written.
+
+All layers are drawn by the same loop, from bottom to top, and nothing in it is made for one layer. A layer without an entry is saved empty. A room file uses the same dictionary, but only the squares of its room.
+
+For now, the console app makes the dictionary from the finished plan, and also writes the files. Later, each generation step can add its own entry when it is finished: architecture after the windows, furniture after the furniture, lighting after the lights. This works because no step changes what an earlier one has placed. Whether the exporter moves into the library, or the consumer uses the dictionary directly, is decided later. The exporter must not need a package or Windows.
+
 ### Files per scope
 
 | Scope | Files |
 |---|---|
 | Room | `room.ora` |
-| Map | For every floor: `floor_0_full.ora`, `floor_0_architecture.ora`, and `floor_0_room_01.ora`, `floor_0_room_02.ora`, ... |
+| Map | For every floor: `floor_0_full.ora`, `floor_0_architecture.ora`, `floor_0_preview.png`, and one file for each room with its name (section 10, "Room names"): `floor_0_Bedroom1.ora`, `floor_0_Kitchen1.ora`, ... |
 
 The number after `floor_` is the floor number, so the first underground floor is `floor_-1_full.ora`. The names are the same when there is only one floor.
 
@@ -222,9 +230,13 @@ Every run also returns `manifest.json` and two settings files: `GenerationSettin
 
 Both are always generated, and the consumer decides which to use.
 
+**Preview:** the whole floor as a normal PNG with all layers on top of each other, and each square enlarged to 32×32 pixels. It is only for people to look at.
+
 Each room file is an exact cut-out of its floor's full map. Pixels belonging to a neighboring room are left transparent. Corridors, hallways and secret padding appear only on the two floor maps. Secret rooms get their own file like any other room.
 
 ## 7. Manifest
+
+Not built yet. The consumer first looks at the images, and then we decide what it needs.
 
 Holds only what pixels cannot show:
 
