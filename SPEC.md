@@ -28,13 +28,14 @@ The library works on a copy of the settings. It never changes the caller's objec
 
 The seed is a 64-bit integer (`long`). The library never creates one; the caller supplies it. The console app generates a random one for testing.
 
-The result is held in memory. The console app writes it to disk. It contains:
+The result is held in memory. It contains:
 
-- the `.ora` files, each with a name and its bytes
-- the manifest
+- the map: its width and height, and its floors by number (section 6, "Layers of a floor")
 - the settings as they were passed in
 - the resolved settings, with every rolled value filled in
 - warnings, such as required objects that did not fit
+
+The console app makes the `.ora` files from this result and the colors in `Objects.json`, and writes everything to disk. A consumer that stays in code uses the map directly.
 
 ## 3. GenerationSettings
 
@@ -206,13 +207,32 @@ Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`
 - We write every layer at full canvas size with offset 0,0. Art programs may crop layers when saving, so readers should respect the `x` and `y` offsets in `stack.xml`.
 - Readers should use the separate layers, not `mergedimage.png`, where upper layers hide lower ones.
 
+### Layers of a floor
+
+Each floor of the result has:
+
+- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all four layers, even when one is empty.
+- **Rooms:** the name and the squares of each room, walls included. Secret rooms are listed too, hallways and paddings are not.
+
+Each generation step adds its own items when it is finished:
+
+| Step | Adds |
+|---|---|
+| Map plan | architecture: walls, then floors, then doors, stairs and ladders |
+| Windows | architecture: a window replaces the wall on its square |
+| Furniture | furniture |
+| Lights | lighting |
+| Clutter (later) | clutter |
+
+The map plan stays internal. The steps still need it, because it knows more, such as which squares belong to the same table.
+
 ### Drawing
 
-Each floor is one dictionary: the key is the layer, and the value is another dictionary from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. The color is looked up in `Objects.json` when the file is written.
+The color of an item is looked up in `Objects.json` when a file is written.
 
-All layers are drawn by the same loop, from bottom to top, and nothing in it is made for one layer. A layer without an entry is saved empty. A room file uses the same dictionary, but only the squares of its room.
+All layers are drawn by the same loop, from bottom to top, and nothing in it is made for one layer. An empty layer is saved as an empty image. A room file uses the same layers, but only the squares of its room.
 
-For now, the console app makes the dictionary from the finished plan, and also writes the files. Later, each generation step can add its own entry when it is finished: architecture after the windows, furniture after the furniture, lighting after the lights. This works because no step changes what an earlier one has placed. Whether the exporter moves into the library, or the consumer uses the dictionary directly, is decided later. The exporter must not need a package or Windows.
+The exporter is in the console app for now, and uses only the result and `Objects.json`. Whether it moves into the library is decided later. It must not need a package or Windows.
 
 ### Files per scope
 
