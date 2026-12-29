@@ -1,6 +1,6 @@
 # Dungeon Generator: overview for the game team
 
-> **Work in progress.** The library plans maps, but it does not create image files yet. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
+> **Work in progress.** The library plans whole maps, with rooms, doors, stairs, windows and furniture, but it does not create image files yet. Clutter and lights are still missing. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
 
 A .NET 10 class library that turns a seed and a small JSON file into maps of houses, dungeons and single rooms. It has no Godot dependency, and its only package is Newtonsoft.Json.
 
@@ -98,6 +98,7 @@ A type describes one kind of place, such as a village house, a crypt or a tavern
 
 ```
 Rules/
+  Objects.json      every ID, shared by all types
   Types/
     Default.json
     Village.json
@@ -184,19 +185,34 @@ A small type that works with today's version:
 | `ShortSide`, `LongSide` | The size range, walls included |
 | `MaxWindows` | How many wall squares of the room can be windows. 0 means none, left out means no limit |
 | `WindowSizes` | How often windows of 1, 2, 3 or 4 squares are picked. If left out, all are equally likely |
-| `Objects` | The furniture and clutter of the room. `Count.Min` is what it always has, and `Count.Max` the most it can have. `Weight` is how often the object is picked to fill the room up |
+| `Objects` | The furniture and clutter of the room. For each object, one ID from `AnyOf` is picked. `Count.Min` is what the room always has, and `Count.Max` the most it can have. `Weight` is how often the object is picked to fill the room up, and `Size` is how many squares it has, for objects without a fixed size |
 | `Fullness` | How much of the floor is covered, in percent. What a room always has is placed first, and the rest is rolled up to `Max` |
 | `HallwayObjects`, `HallwayFullness` | The same for each hallway. If left out, hallways stay empty |
+| `Lights` | The kinds of lights and how many. Not used yet |
 
 **Easy to miss**
 
 - Every type can have secret rooms and decoys on `Adjacent` floors, even if its file does not mention them. It then gets a standard secret room and standard chances. For none, set `NumberOfSecretRooms` and `NumberOfSecretPaddings` in the type file to `[{ "Weight": 1, "Min": 0, "Max": 0 }]`. Leftover space can still become a decoy.
 - Type files are not checked, and missing fields are not filled in. Always give `ShortSide` and `LongSide` a `Min` and a `Max`.
 - Give at least one room `HasEntrance`, with a `Count.Min` of 1 and floor 0 in its `OnFloors`. If no such room is on floor 0, another room gets the way in, with a warning.
+- Clutter in `Objects` is skipped for now, and so are `pillar` and `difficult_floor`. You can already list them.
+- If you give an object a `Size`, give it a `Min` and a `Max`. Without a `Size`, it has 1 square.
+- If a room has no place for something it must have, the room stays, and you get a warning. This mostly happens with chairs in narrow dining rooms.
 - Every room needs at least 4 free squares inside its walls, so 4×4 or 3×6 is the smallest. If a type allows less, the room is made larger, with a warning.
 - Give at least one room a `Weight` and no `Count.Max`. Otherwise larger maps run out of rooms to pick, which is an error.
 - Adding a file can change which type a seed rolls if `Type` is not set.
 - Types with `Adjacent` floors work better with hallways, so give them a `HallwayWidth`. Without one, a floor can get more dead ends than its open rooms can connect, and the map fails. In a test, this happened to 167 of 1,000 maps of `Village` without its hallway.
+
+**`Objects.json`** has the color of every ID, and says how furniture is placed: its size, whether it blocks the way, whether its front stays free, and what it likes to stand near. A chair, for example:
+
+```json
+"single_sitting_spot": {
+  "Layer": "Furniture", "Color": "#FF69B4", "FixedSize": "1, 1", "BlocksMovement": true,
+  "Likes": { "standing_surface": 4, "hearth": 2, "single_sitting_spot": -1 }
+}
+```
+
+It goes to tables first, then to a hearth, and keeps a little away from other chairs. You can change these numbers, or add your own furniture with a new ID and color. Your game then has to know the new color too. Every ID in a type file must be in `Objects.json`.
 
 All fields are in section 9 of the [spec](SPEC.md). The complete `Village.json` is [at the end](#full-example-villagejson).
 
@@ -236,6 +252,8 @@ To prepare, your game needs:
 - **A reader for the layers.** Colors are flat and unique, so match the exact RGB value.
 - **Tolerance for unknown layers.** `traps`, `enemies` and `loot` are planned for later.
 
+**Which way furniture faces** is not in the picture, but your game can work it out for `storage`, `work_spot` and `hearth`. Their back is the longest side that lies fully against a wall, and the front is the side opposite. The library keeps the squares in front of them free of anything that blocks the way. A square object in a corner has two possible backs. Use the one whose front is free, and if both are, either is fine. Without a wall behind it, use a side that is free. For other furniture, your game decides.
+
 Artists can also draw maps by hand with the same colors, and your game can read them the same way.
 
 ## How a map is made
@@ -250,8 +268,8 @@ The library goes from the big decisions to the small ones:
 6. **Leftover space:** turn it into decoys, cut it off, or make it solid wall.
 7. **Connections:** add doors and the way in.
 8. **Windows:** add them to the outside walls, from floor 0 up. All windows in one wall of a room have the same size and are spread evenly. Secret rooms and decoys never have any.
-9. **Furniture:** place what each room must have, then more until it is as full as wanted. Everything can be reached, and the squares in front of doors stay empty.
-10. **Clutter and lights** (not built yet).
+9. **Furniture:** place what each room and hallway must have, then more until it is as full as wanted. Each object goes to the place it likes best, such as beds at a wall and chairs at a table. Everything can be reached, and the squares in front of doors stay empty.
+10. **Lights and clutter** (not built yet).
 
 There are two kinds of layout. One map can use both, such as a house with caves under it:
 
@@ -344,7 +362,8 @@ D      # CC #
 | Round rooms and caves | Works |
 | Secret rooms and decoys | Works |
 | Furniture in rooms and hallways | Works, the numbers will still be tuned |
-| Clutter and lights | Not started |
+| Lights | Being designed, comes next |
+| Clutter | Comes after the lights |
 | Image files and the manifest | Not started |
 | Single rooms | Not started |
 | More types, such as a crypt | Later |
@@ -359,7 +378,15 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 - **`rulesPath`** is the `Rules` folder with your type files, and you always have to pass it. If it does not exist, you get an error and nothing is generated.
 - **The result** is a `GenerationResult` with `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
 - **Your settings object** is never changed, so you can use it again for the next seed.
-- **Errors:** wrong settings give an `ArgumentException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
+- **Errors:** wrong settings give an `ArgumentException`. A missing `Objects.json` gives a `FileNotFoundException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
+
+**To try it,** run the test app from the main folder of the project. It draws every floor as text, first the rooms and then the furniture, and lists the warnings. The number is the seed, and without it a random one is used. The settings are in `DungeonGenerator.TestApp/MapSettings.json`.
+
+```
+dotnet run --project DungeonGenerator.TestApp -- MapSettings.json 9
+```
+
+Your game cannot read the plan itself yet, only the test app can. To try your own type, put its file in `DungeonGenerator/Rules/Types` and write its name in `MapSettings.json`.
 
 **You can start now with** your own type files, and assets for the IDs in the spec. Please wait with code that depends on the pictures or the manifest format.
 
