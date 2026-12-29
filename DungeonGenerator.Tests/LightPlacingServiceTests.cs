@@ -265,6 +265,120 @@ public class LightPlacingServiceTests
         Assert.All(PlaceInRoom(room, objects, 0, []), result => Assert.Empty(result.Warnings));
     }
 
+    [Fact]
+    public void A_room_without_a_place_gives_no_warning_if_it_can_have_no_light()
+    {
+        // There is no table to stand on.
+        Dictionary<string, ObjectRules> objects = new() { ["candle"] = MakeLight(new() { StandsOn = "table" }) };
+        TypeRules rules = MakeRules(objects, new IntRange { Min = 0, Max = 100 }, []);
+
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 5, 5)), objects, rules), result =>
+        {
+            Assert.Empty(result.Lights);
+            Assert.Empty(result.Warnings);
+        });
+    }
+
+    /// <summary>The hallway has 30 squares.</summary>
+    [Fact]
+    public void A_hallway_gets_lights()
+    {
+        HashSet<Point> squares = SquareGeometry.GetSquares([new(1, 1, 10, 3)]);
+        PlannedCorridor hallway = new() { Squares = squares, WallSquares = SquareGeometry.GetWalls(squares) };
+        TypeRules rules = new()
+        {
+            HallwayLights = [new ObjectEntry { AnyOf = ["lamp"], Weight = 1 }],
+            HallwayLightCoverage = new IntRange { Min = 7, Max = 7 }
+        };
+
+        PlaceAll(1, rules, new() { ["lamp"] = MakeLight(new() { HangsFromCeiling = true }) }, new MapPlan { Hallways = [hallway] });
+
+        Assert.Equal(3, hallway.Lights.Count);
+    }
+
+    /// <summary>The room has two squares. The light likes the one in front of the secret door best.</summary>
+    [Fact]
+    public void A_standing_light_is_never_in_front_of_a_secret_door()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["secret_door"] = new() { LooksLikeWall = true },
+            ["lamp"] = MakeLight(new() { BlocksMovement = true, Likes = { ["window"] = 1 } })
+        };
+        PlannedRoom room = MakeRoom(new(0, 0, 4, 3));
+        room.Connections.Add(new PlannedConnection { Door = "secret_door", Squares = [new(0, 1)] });
+        room.Windows.Add(new PlannedWindow { Squares = [new(1, 0)] });
+
+        Assert.All(PlaceInRoom(room, objects, 1, []), result =>
+            Assert.Equal([new Point(2, 1)], Assert.Single(result.Lights).Squares));
+    }
+
+    /// <summary>The closet is below the window, so its front is the middle of the room. The light likes that square best.</summary>
+    [Fact]
+    public void A_standing_light_is_never_on_the_open_front_of_furniture()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["closet"] = new()
+            {
+                Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), BlocksMovement = true, HasOpenFront = true,
+                Likes = { ["window"] = 1 }
+            },
+            ["lamp"] = MakeLight(new() { BlocksMovement = true, Likes = { ["closet"] = 1, ["wall"] = -1 } })
+        };
+        PlannedRoom room = MakeRoom(new(0, 0, 5, 5));
+        room.Windows.Add(new PlannedWindow { Squares = [new(2, 0)] });
+
+        Assert.All(PlaceInRoom(room, objects, 1, ["closet"]), result =>
+        {
+            Assert.Equal([new Point(2, 1)], Assert.Single(result.Objects).Squares);
+            Assert.NotEqual([new Point(2, 2)], Assert.Single(result.Lights).Squares);
+        });
+    }
+
+    /// <summary>The stairs or the ladder take every square that is not at a wall, and the light likes those best.</summary>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_ceiling_light_is_never_above_stairs_or_a_ladder(int length)
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["lamp"] = MakeLight(new() { HangsFromCeiling = true, Likes = { ["wall"] = -1 } })
+        };
+        PlannedStairs stairs = new() { Squares = [.. SquareGeometry.GetSquares([new(2, 2, length, 1)])] };
+
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 4 + length, 5)), objects, 1, [], stairs), result =>
+            Assert.DoesNotContain(Assert.Single(result.Lights).Squares[0], stairs.Squares));
+    }
+
+    [Fact]
+    public void The_weights_decide_the_kind_of_light()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["often"] = MakeLight(new() { HangsFromCeiling = true }),
+            ["rarely"] = MakeLight(new() { HangsFromCeiling = true })
+        };
+        TypeRules rules = MakeRules(objects, new IntRange { Min = 1, Max = 1 }, []);
+        rules.Rooms[0].Lights[0].Weight = 9;
+
+        // About 45 of the 50 rooms.
+        Assert.InRange(PlaceInRoom(MakeRoom(new(0, 0, 5, 5)), objects, rules)
+            .Count(result => Assert.Single(result.Lights).Item == "often"), 40, 49);
+    }
+
+    /// <summary>The room has 30 squares, so 1 to 10 percent are 1 to 3 lights.</summary>
+    [Fact]
+    public void The_coverage_is_rolled_between_its_minimum_and_maximum()
+    {
+        Dictionary<string, ObjectRules> objects = new() { ["lamp"] = MakeLight(new() { HangsFromCeiling = true }) };
+        TypeRules rules = MakeRules(objects, new IntRange { Min = 1, Max = 10 }, []);
+
+        Assert.Equal([1, 2, 3], PlaceInRoom(MakeRoom(new(0, 0, 12, 5)), objects, rules)
+            .Select(result => result.Lights.Count).Distinct().Order());
+    }
+
     private static ObjectRules MakeLight(ObjectRules rule)
     {
         rule.Layer = ObjectLayer.Lighting;
@@ -284,29 +398,32 @@ public class LightPlacingServiceTests
     /// <param name="coverage">Always this many percent.</param>
     /// <param name="furniture">One of each is required.</param>
     private static List<(List<PlannedObject> Objects, List<PlannedObject> Lights, List<string> Warnings)> PlaceInRoom(
-        PlannedRoom room, Dictionary<string, ObjectRules> objects, int coverage, List<string> furniture)
-    {
-        TypeRules rules = new()
-        {
-            Rooms =
-            [
-                new RoomRules
-                {
-                    Purpose = "Den",
-                    Objects = furniture.Select(item => new ObjectEntry { AnyOf = [item], Count = new IntRange { Min = 1, Max = 1 } }).ToList(),
-                    Lights = objects.Where(item => item.Value.Layer == ObjectLayer.Lighting)
-                        .Select(item => new ObjectEntry { AnyOf = [item.Key], Weight = 1 }).ToList(),
-                    LightCoverage = new IntRange { Min = coverage, Max = coverage }
-                }
-            ]
-        };
+        PlannedRoom room, Dictionary<string, ObjectRules> objects, int coverage, List<string> furniture, params PlannedStairs[] stairs) =>
+        PlaceInRoom(room, objects, MakeRules(objects, new IntRange { Min = coverage, Max = coverage }, furniture), stairs);
 
-        return Enumerable.Range(1, 50).Select(seed =>
+    private static List<(List<PlannedObject> Objects, List<PlannedObject> Lights, List<string> Warnings)> PlaceInRoom(
+        PlannedRoom room, Dictionary<string, ObjectRules> objects, TypeRules rules, params PlannedStairs[] stairs) =>
+        Enumerable.Range(1, 50).Select(seed =>
         {
-            List<string> warnings = PlaceAll(seed, rules, objects, new MapPlan { Rooms = [room] });
+            List<string> warnings = PlaceAll(seed, rules, objects, new MapPlan { Rooms = [room], Stairs = [.. stairs] });
             return (room.Objects, room.Lights, warnings);
         }).ToList();
-    }
+
+    /// <summary>The rules for a room with these objects. Every kind of light has the same weight.</summary>
+    private static TypeRules MakeRules(Dictionary<string, ObjectRules> objects, IntRange coverage, List<string> furniture) => new()
+    {
+        Rooms =
+        [
+            new RoomRules
+            {
+                Purpose = "Den",
+                Objects = furniture.Select(item => new ObjectEntry { AnyOf = [item], Count = new IntRange { Min = 1, Max = 1 } }).ToList(),
+                Lights = objects.Where(item => item.Value.Layer == ObjectLayer.Lighting)
+                    .Select(item => new ObjectEntry { AnyOf = [item.Key], Weight = 1 }).ToList(),
+                LightCoverage = coverage
+            }
+        ]
+    };
 
     private static IEnumerable<Point> GetBeside(Point square) => SquareGeometry.Directions.Select(step => square + step);
 }
