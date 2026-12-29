@@ -54,13 +54,22 @@ public static class RoomGenerator
 
         MapPlannerService planner = new(seed, resolved, rules);
         MapPlan plan = planner.Plan();
+        LayerFillingService layers = new(plan);
+        layers.AddPlan();
+
         new WindowPlacingService(seed, rules, plan).PlaceWindows();
+        layers.AddWindows();
+
         FurniturePlacingService furniture = new(seed, rules, objects, plan);
         furniture.PlaceFurniture();
+        layers.AddFurniture();
+
         LightPlacingService lights = new(seed, rules, plan, furniture.Rooms);
         lights.PlaceLights();
+        layers.AddLights();
 
         return new GenerationResult(
+            layers.GetMap(),
             new Dictionary<string, byte[]>
             {
                 ["GenerationSettings.input.json"] = Encoding.UTF8.GetBytes(input),
