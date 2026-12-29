@@ -310,7 +310,7 @@ All clutter is continuous and never blocks movement. On a `standing_surface` it 
 
 The likes work like those of furniture, with one more name. `wall_middle` counts 1 in the middle of a free stretch of wall, and less in even steps towards its ends. A stretch is a row of squares along one wall, inside one zone (section 10, "Placing lights"), where a wall light can go. So corners, doors, windows and everything a wall light cannot share a square with end it. If a stretch has two middle squares, both count 1.
 
-For a ceiling light, being above an object counts the same as being beside it.
+For a ceiling light, being directly above an object counts double, so 2 instead of 1.
 
 The library does not know how bright a light is: a candle and a lamp are both a `surface_light`. The consumer decides that, and which lights are on.
 
@@ -578,17 +578,17 @@ How many of each object a room has, as `Min`–`Max`. Decorations have no limit.
 | Hallways | bench 0–2, chair 0–2, storage 0–2 |
 | SecretRoom | storage 1–2, table 0–1 |
 
-How often each kind of light is picked, as weights. Hallways have a light coverage of 4–10%. A room has at most one ceiling light.
+How often each kind of light is picked, as weights. Hallways have a light coverage of 4–10%. A room has at most one ceiling light. They are rare, because they are a luxury in a village house, and hallways have none. A small hallway or landing can stay dark.
 
 | Purpose | surface_light | standing_light | wall_light | ceiling_light |
 |---|---|---|---|---|
-| LivingRoom | 3 | 3 | 2 | 2 |
-| Kitchen | 3 | – | 4 | 1 |
+| LivingRoom | 3 | 3 | 2 | 1 |
+| Kitchen | 3 | – | 4 | – |
 | Bedroom | 5 | 4 | 1 | – |
-| DiningRoom | 4 | 1 | 2 | 3 |
+| DiningRoom | 4 | 1 | 2 | 1 |
 | Storage, Cellar | – | 1 | 4 | – |
-| Attic | – | 3 | – | 1 |
-| Hall | 1 | 2 | 4 | 3 |
+| Attic | – | 3 | – | – |
+| Hall | 1 | 2 | 4 | 1 |
 | SecretRoom | 2 | – | 3 | – |
 | Hallways | – | 1 | 9 | – |
 
