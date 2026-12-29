@@ -3,7 +3,7 @@ using System.Text;
 
 namespace DungeonGenerator.TestApp;
 
-/// <summary>Draws a floor of a map plan as text, so a layout can be checked before there are images.</summary>
+/// <summary>Draws a floor of a map plan as text, so a layout can be checked without opening an image.</summary>
 internal static class TextView
 {
     // Without D, O, S, U, N, u and n, which are doors, stairs and ladders.

@@ -2,6 +2,9 @@
 bin/
 obj/
 
+# Exported sample maps
+Samples/
+
 # Editor files
 .vs/
 .vscode/

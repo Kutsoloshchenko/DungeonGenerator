@@ -5,6 +5,6 @@ namespace DungeonGenerator;
 /// <param name="Warnings">What did not go as asked, such as a padding that was left out.</param>
 public sealed record GenerationResult(IReadOnlyDictionary<string, byte[]> Files, IReadOnlyList<string> Warnings)
 {
-    /// <summary>The plan of the map, for the test app. There are no images of it yet.</summary>
+    /// <summary>The plan of the map, for the test app, which draws the images.</summary>
     internal MapPlan? Plan { get; init; }
 }

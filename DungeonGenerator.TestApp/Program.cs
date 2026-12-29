@@ -29,15 +29,14 @@ internal static class Program
 
         GenerationResult result = RoomGenerator.Generate(seed, settingsJson, RulesPath);
         string outputFolder = Path.Combine(AppContext.BaseDirectory, "Output", seed.ToString());
-        SaveFiles(result.Files, outputFolder);
-
-        Console.WriteLine($"Saved {result.Files.Count} files to {outputFolder}");
+        Dictionary<string, byte[]> images = new MapExporter(RuleLoader.LoadObjects(RulesPath)).Export(result.Plan!);
+        SaveFiles([.. result.Files, .. images], outputFolder);
 
         ShowFloors(result.Plan!);
         result.Warnings.ToList().ForEach(warning => Console.WriteLine($"Warning: {warning}"));
     }
 
-    /// <summary>Shows the floors as text, because there are no images yet.</summary>
+    /// <summary>Shows the floors as text, to check them without opening the images.</summary>
     private static void ShowFloors(MapPlan plan)
     {
         for (int floor = plan.BottomFloor; floor <= plan.TopFloor; floor++)
@@ -50,14 +49,21 @@ internal static class Program
     private static long CreateSeed() =>
         BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long)));
 
-    /// <summary>Writes the generated files (name and contents) to a folder.</summary>
-    private static void SaveFiles(IReadOnlyDictionary<string, byte[]> files, string outputFolder)
+    /// <summary>Empties a folder, and writes the generated files (name and contents) to it.</summary>
+    private static void SaveFiles(List<KeyValuePair<string, byte[]>> files, string outputFolder)
     {
         Directory.CreateDirectory(outputFolder);
+
+        foreach (string oldFile in Directory.GetFiles(outputFolder))
+        {
+            File.Delete(oldFile);
+        }
 
         foreach ((string name, byte[] contents) in files)
         {
             File.WriteAllBytes(Path.Combine(outputFolder, name), contents);
         }
+
+        Console.WriteLine($"Saved {files.Count} files to {outputFolder}");
     }
 }
