@@ -854,7 +854,7 @@ Planning returns a `MapPlan`:
 | Map | Width, height and floor range |
 | Rooms | List of rooms, below |
 | Paddings | Floor number, position and size |
-| Corridors and hallways | Floor number, squares, width, and their doors, listed like those of a room. Hallways also have outside wall squares and windows |
+| Corridors and hallways | Floor number, squares, width, and their doors, listed like those of a room. Hallways also have wall squares, outside wall squares and windows |
 | Stairs | Position, floor, and the floor they lead to |
 | Solid wall | Floor number and squares |
 
@@ -862,11 +862,15 @@ Planning returns a `MapPlan`:
 |---|---|
 | ID, purpose, floor, secret or not | Which room it is |
 | Position, size, shape | Where it is on the map, walls included |
+| Floor squares | The squares inside the walls |
+| Wall squares | The other squares of the room: its walls with their corners, doors and windows |
 | Connections | One per door: position, door kind, and whether it leads to a room, a corridor, a hallway or outside |
 | Outside wall squares | Outside walls without the doors in them. Empty means the room has no outside wall |
 | Windows | Kind and squares of each window |
 
 Two rooms can share a wall without being connected.
+
+**Calculated once:** the floor and wall squares of a room or hallway are set when it gets its final place, and do not change after that. Every later step uses them and never works them out again. A door or window does not remove a square from the wall squares. The squares of doors and windows are listed on their own, so the plain wall is the wall squares without those.
 
 ### Windows
 
