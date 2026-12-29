@@ -1,6 +1,6 @@
 # Dungeon Generator: overview for the game team
 
-> **Work in progress.** The library plans whole maps, with rooms, doors, stairs, windows, furniture and lights, and the test app saves them as images. The library itself does not return the images yet, and clutter is still missing. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
+> **Work in progress.** The library plans whole maps, with rooms, doors, stairs, windows, furniture and lights, and returns them as simple objects. The test app saves them as images. Clutter is still missing. Names, numbers and settings in this document can still change. [What works today](#what-works-today) shows the current state.
 
 A .NET 10 class library that turns a seed and a small JSON file into maps of houses, dungeons and single rooms. It has no Godot dependency, and its only package is Newtonsoft.Json.
 
@@ -8,7 +8,7 @@ The short version:
 
 - **You send** a seed, and JSON settings that say what you want.
 - **You add** your own place types as JSON files, without rebuilding the library.
-- **You get back** plain, color-coded pictures. They say what each square is for, and your game decides what it looks like.
+- **You get back** the item on every square, layer by layer, which can also be saved as plain, color-coded pictures. It says what each square is for, and your game decides what it looks like.
 
 ## What you send
 
@@ -230,7 +230,35 @@ All fields are in section 9 of the [spec](SPEC.md). The complete `Village.json` 
 
 ## What you get back
 
-For now, the library only returns the two settings files. The test app makes the images and saves them, so you can look at them. Whether the library will return the images too, or an object with the same content, depends on what suits your game better. Everything it returns is in memory, and your game decides whether to save it.
+There are two ways to use a map: directly in code, or as image files. Both have the same content.
+
+### In code
+
+The result has a `Map` with every floor, and each floor has its layers and its rooms. A layer says which item is on which square:
+
+```csharp
+GenerationResult result = RoomGenerator.Generate(seed, settingsJson, rulesPath);
+GeneratedFloor floor = result.Map.Floors[0];
+
+foreach ((Point square, string item) in floor.Layers[ObjectLayer.Furniture])
+{
+    // for example (3, 2) and "standing_surface"
+}
+
+foreach (GeneratedRoom room in floor.Rooms)
+{
+    // room.Name, for example "Bedroom1", and room.Squares
+}
+```
+
+- **Layers:** `Architecture`, `Furniture`, `Clutter` and `Lighting`. Every floor has all four, and `Clutter` is still empty. A square has at most one item in each layer.
+- **Positions:** 0,0 is the top left square of the map, on every floor. `Point` is `System.Drawing.Point`, which is part of .NET and works on every system.
+- **Rooms:** their squares include the walls, so two rooms that share a wall both list it. Secret rooms are listed too. Hallways and decoys are only in the layers.
+- **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item.
+
+### As files
+
+For now, the library only returns the two settings files, and the test app makes the images from the `Map`. Whether the library will make them too depends on what suits your game better. All files are in memory, and your game decides whether to save them.
 
 | File | Content |
 |---|---|
@@ -264,7 +292,7 @@ A pixel says what something is **for**, not what it **is**. There are no styles,
 To prepare, your game needs:
 
 - **An asset for each ID,** for each kind of place you support. The full list of about 45 IDs and colors is in section 5 of the [spec](SPEC.md).
-- **A reader for the layers.** Colors are flat and unique, so match the exact RGB value.
+- **A reader for the layers,** if you use the images. Colors are flat and unique, so match the exact RGB value.
 - **Tolerance for unknown layers.** `traps`, `enemies` and `loot` are planned for later.
 
 **Which way furniture faces** is not in the picture, but your game can work it out for `storage`, `work_spot` and `hearth`. Their back is the longest side that lies fully against a wall, and the front is the side opposite. The library keeps the squares in front of them free of anything that blocks the way. A square object in a corner has two possible backs. Use the one whose front is free, and if both are, either is fine. Without a wall behind it, use a side that is free. For other furniture, your game decides.
@@ -385,6 +413,7 @@ D      # CC #
 | Furniture in rooms and hallways | Works, the numbers will still be tuned |
 | Lights in rooms and hallways | Works, the numbers will still be tuned |
 | Clutter | Comes after your feedback on the images |
+| The map as objects in code | Works |
 | Images (`.ora` and previews) | Work in the test app, not in the library yet |
 | Manifest | Not started. Tell us what you need that the images do not show |
 | Single rooms | Not started |
@@ -398,7 +427,7 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 ```
 
 - **`rulesPath`** is the `Rules` folder with your type files, and you always have to pass it. If it does not exist, you get an error and nothing is generated.
-- **The result** is a `GenerationResult` with `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
+- **The result** is a `GenerationResult` with the `Map`, `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
 - **Your settings object** is never changed, so you can use it again for the next seed.
 - **Errors:** wrong settings give an `ArgumentException`. A missing `Objects.json` gives a `FileNotFoundException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
 
@@ -408,9 +437,9 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 dotnet run --project DungeonGenerator.TestApp -- MapSettings.json 9
 ```
 
-Your game cannot read the plan itself yet, only the test app can. To try your own type, put its file in `DungeonGenerator/Rules/Types` and write its name in `MapSettings.json`.
+To try your own type, put its file in `DungeonGenerator/Rules/Types` and write its name in `MapSettings.json`.
 
-**You can start now with** your own type files, and assets for the IDs in the spec. You can also try to read the images. Their format can still change after your feedback, so please do not build too much on it yet.
+**You can start now with** your own type files, and assets for the IDs in the spec. You can also try to read the `Map` or the images. Both can still change after your feedback, so please do not build too much on them yet.
 
 ## Full example: Village.json
 
