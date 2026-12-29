@@ -13,7 +13,7 @@ public class MapExporterTests
     private static readonly Dictionary<string, ObjectRules> Shipped = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
     private static readonly Lazy<List<(MapPlan Plan, Dictionary<string, byte[]> Files)>> Houses = new(() =>
-        TestHouse.LoadAll().Select(house => (house.Plan, new MapExporter(Shipped).Export(house.Plan))).ToList());
+        TestHouse.LoadAll().Select(house => (house.Plan, new MapExporter(Shipped).Export(house.GetMap()))).ToList());
 
     /// <summary>Every floor of every house.</summary>
     private static IEnumerable<(MapPlan Plan, Dictionary<string, byte[]> Files, int Floor)> Floors =>
@@ -138,7 +138,7 @@ public class MapExporterTests
         Assert.All(first, file => Assert.True(file.Value.AsSpan().SequenceEqual(second[file.Key]), file.Key));
 
         static Dictionary<string, byte[]> Export() => new MapExporter(Shipped).Export(
-            RoomGenerator.Generate(21, new GenerationSettings { Type = "Village" }, RulesFolder.Shipped).Plan!);
+            RoomGenerator.Generate(21, new GenerationSettings { Type = "Village" }, RulesFolder.Shipped).Map);
     }
 
     private static string?[,] Draw(Size size, Func<Point, string?> findItem)

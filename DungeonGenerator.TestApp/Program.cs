@@ -29,7 +29,7 @@ internal static class Program
 
         GenerationResult result = RoomGenerator.Generate(seed, settingsJson, RulesPath);
         string outputFolder = Path.Combine(AppContext.BaseDirectory, "Output", seed.ToString());
-        Dictionary<string, byte[]> images = new MapExporter(RuleLoader.LoadObjects(RulesPath)).Export(result.Plan!);
+        Dictionary<string, byte[]> images = new MapExporter(RuleLoader.LoadObjects(RulesPath)).Export(result.Map);
         SaveFiles([.. result.Files, .. images], outputFolder);
 
         ShowFloors(result.Plan!);

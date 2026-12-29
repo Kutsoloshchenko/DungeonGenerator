@@ -10,26 +10,25 @@ internal sealed class MapExporter(Dictionary<string, ObjectRules> objects)
     private const int PreviewScale = 32;
 
     /// <returns>The contents of every file, by name.</returns>
-    public Dictionary<string, byte[]> Export(MapPlan plan)
+    public Dictionary<string, byte[]> Export(GeneratedMap map)
     {
         Dictionary<string, byte[]> files = [];
-        Rectangle map = new(0, 0, plan.Width, plan.Height);
+        Rectangle area = new(0, 0, map.Width, map.Height);
 
-        for (int floor = plan.BottomFloor; floor <= plan.TopFloor; floor++)
+        foreach ((int number, GeneratedFloor floor) in map.Floors)
         {
-            Dictionary<ObjectLayer, Dictionary<Point, string>> items = PlanItems.Get(plan, floor);
-            LayeredImage full = Draw(items, map);
-            LayeredImage architecture = Draw(
-                new() { [ObjectLayer.Architecture] = items[ObjectLayer.Architecture] }, map);
+            LayeredImage full = Draw(floor, area, (_, _) => true);
+            LayeredImage architecture = Draw(floor, area, (layer, _) => layer == ObjectLayer.Architecture);
 
-            files[$"floor_{floor}_full.ora"] = OraWriter.Write(full);
-            files[$"floor_{floor}_architecture.ora"] = OraWriter.Write(architecture);
-            files[$"floor_{floor}_preview.png"] =
+            files[$"floor_{number}_full.ora"] = OraWriter.Write(full);
+            files[$"floor_{number}_architecture.ora"] = OraWriter.Write(architecture);
+            files[$"floor_{number}_preview.png"] =
                 PngWriter.Write(full.Merged.Resize(map.Width * PreviewScale, map.Height * PreviewScale));
 
-            foreach (PlannedRoom room in plan.Rooms.Where(room => room.Floor == floor))
+            foreach (GeneratedRoom room in floor.Rooms)
             {
-                files[$"floor_{floor}_{room.Name}.ora"] = OraWriter.Write(Draw(Cut(items, room.Squares), room.Bounds));
+                LayeredImage image = Draw(floor, GetBounds(room), (_, square) => room.Squares.Contains(square));
+                files[$"floor_{number}_{room.Name}.ora"] = OraWriter.Write(image);
             }
         }
 
@@ -37,16 +36,17 @@ internal sealed class MapExporter(Dictionary<string, ObjectRules> objects)
     }
 
     /// <summary>Draws every layer, from the bottom to the top. A layer without items stays empty.</summary>
-    /// <param name="area">The part of the map that the image shows. All items are inside it.</param>
-    private LayeredImage Draw(Dictionary<ObjectLayer, Dictionary<Point, string>> items, Rectangle area)
+    /// <param name="area">The part of the map that the image shows. All items that are drawn are inside it.</param>
+    /// <param name="isDrawn">Whether the item on this square of this layer is drawn.</param>
+    private LayeredImage Draw(GeneratedFloor floor, Rectangle area, Func<ObjectLayer, Point, bool> isDrawn)
     {
         LayeredImage image = new([], new PixelImage(area.Width, area.Height));
 
-        foreach (ObjectLayer layer in Enum.GetValues<ObjectLayer>().Where(layer => layer != ObjectLayer.None))
+        foreach (ObjectLayer layer in floor.Layers.Keys.Order())
         {
             PixelImage pixels = new(area.Width, area.Height);
 
-            foreach ((Point square, string item) in items.GetValueOrDefault(layer, []))
+            foreach ((Point square, string item) in floor.Layers[layer].Where(item => isDrawn(layer, item.Key)))
             {
                 // Without the # in front.
                 byte[] color = Convert.FromHexString(objects[item].Color[1..]);
@@ -60,10 +60,8 @@ internal sealed class MapExporter(Dictionary<string, ObjectRules> objects)
         return image;
     }
 
-    /// <summary>Only the items on these squares.</summary>
-    private static Dictionary<ObjectLayer, Dictionary<Point, string>> Cut(
-        Dictionary<ObjectLayer, Dictionary<Point, string>> items, HashSet<Point> squares) =>
-        items.ToDictionary(
-            layer => layer.Key,
-            layer => layer.Value.Where(item => squares.Contains(item.Key)).ToDictionary());
+    /// <summary>The smallest rectangle around a room.</summary>
+    private static Rectangle GetBounds(GeneratedRoom room) => Rectangle.FromLTRB(
+        room.Squares.Min(square => square.X), room.Squares.Min(square => square.Y),
+        room.Squares.Max(square => square.X) + 1, room.Squares.Max(square => square.Y) + 1);
 }

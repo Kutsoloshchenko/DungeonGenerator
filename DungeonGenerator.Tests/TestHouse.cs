@@ -15,6 +15,17 @@ internal sealed record TestHouse(string Name, TypeRules Rules, MapPlan Plan)
 
     public static string Folder => Path.Combine(AppContext.BaseDirectory, "TestHouses");
 
+    /// <summary>The map as the generator returns it, made from the saved plan.</summary>
+    public GeneratedMap GetMap()
+    {
+        LayerFillingService layers = new(Plan);
+        layers.AddPlan();
+        layers.AddWindows();
+        layers.AddFurniture();
+        layers.AddLights();
+        return layers.GetMap();
+    }
+
     /// <summary>Loads every house. Each call gives new objects, so a test can change them.</summary>
     public static List<TestHouse> LoadAll() => Directory.GetFiles(Folder, "*.json").Order().Select(file =>
     {
