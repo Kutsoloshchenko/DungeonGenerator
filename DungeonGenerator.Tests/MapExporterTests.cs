@@ -1,0 +1,199 @@
+using System.Drawing;
+using System.IO.Compression;
+using System.Text;
+
+namespace DungeonGenerator.Tests;
+
+/// <summary>The exported files of the saved houses, read back and compared with their plans.</summary>
+public class MapExporterTests
+{
+    /// <summary>The layers as they are in a file, where the top one is first.</summary>
+    private static readonly string[] LayerNames = ["lighting", "clutter", "furniture", "architecture"];
+
+    private static readonly Dictionary<string, ObjectRules> Shipped = RuleLoader.LoadObjects(RulesFolder.Shipped);
+
+    private static readonly Lazy<List<(MapPlan Plan, Dictionary<string, byte[]> Files)>> Houses = new(() =>
+        TestHouse.LoadAll().Select(house => (house.Plan, new MapExporter(Shipped).Export(house.Plan))).ToList());
+
+    /// <summary>Every floor of every house.</summary>
+    private static IEnumerable<(MapPlan Plan, Dictionary<string, byte[]> Files, int Floor)> Floors =>
+        from house in Houses.Value
+        from floor in Enumerable.Range(house.Plan.BottomFloor, house.Plan.TopFloor - house.Plan.BottomFloor + 1)
+        select (house.Plan, house.Files, floor);
+
+    [Fact]
+    public void Every_floor_and_room_has_its_files() => Assert.All(Houses.Value, house =>
+    {
+        IEnumerable<string> floors = Floors.Where(floor => floor.Plan == house.Plan).SelectMany(floor => new[]
+        {
+            $"floor_{floor.Floor}_full.ora", $"floor_{floor.Floor}_architecture.ora", $"floor_{floor.Floor}_preview.png"
+        });
+        IEnumerable<string> rooms = house.Plan.Rooms.Select(room => $"floor_{room.Floor}_{room.Name}.ora");
+
+        Assert.Equal(floors.Concat(rooms).Order(), house.Files.Keys.Order());
+    });
+
+    [Fact]
+    public void Every_pixel_of_a_floor_matches_the_plan()
+    {
+        // Otherwise empty layers would be enough.
+        Assert.Contains(Houses.Value, house => house.Plan.Rooms.Exists(room => room.Objects.Count > 0 && room.Lights.Count > 0));
+
+        Assert.All(Floors, floor =>
+        {
+            Func<Point, string?>[] expected =
+            [
+                square => FindObject(floor.Plan, floor.Floor, square, room => room.Lights, hallway => hallway.Lights),
+                _ => null,
+                square => FindObject(floor.Plan, floor.Floor, square, room => room.Objects, hallway => hallway.Objects),
+                square => FindArchitecture(floor.Plan, floor.Floor, square)
+            ];
+            byte[] full = floor.Files[$"floor_{floor.Floor}_full.ora"];
+            Size size = new(floor.Plan.Width, floor.Plan.Height);
+            var layers = ImageReader.ReadLayers(full);
+            var architecture = ImageReader.ReadLayers(floor.Files[$"floor_{floor.Floor}_architecture.ora"]);
+
+            for (int i = 0; i < expected.Length; i++)
+            {
+                Assert.Equal(Draw(size, expected[i]), layers[i].Pixels);
+                Assert.Equal(Draw(size, i == 3 ? expected[i] : _ => null), architecture[i].Pixels);
+            }
+
+            string?[,] merged = Draw(size, square => expected.Select(find => find(square)).FirstOrDefault(item => item is not null));
+            Assert.Equal(merged, ImageReader.ReadPng(ImageReader.ReadEntry(full, "mergedimage.png")));
+        });
+    }
+
+    [Fact]
+    public void A_preview_shows_each_square_as_32_by_32_pixels() => Assert.All(Floors.Take(3), floor =>
+    {
+        byte[] full = floor.Files[$"floor_{floor.Floor}_full.ora"];
+        string?[,] merged = ImageReader.ReadPng(ImageReader.ReadEntry(full, "mergedimage.png"));
+        string?[,] preview = ImageReader.ReadPng(floor.Files[$"floor_{floor.Floor}_preview.png"]);
+
+        Assert.Equal((floor.Plan.Width * 32, floor.Plan.Height * 32), (preview.GetLength(0), preview.GetLength(1)));
+
+        for (int y = 0; y < preview.GetLength(1); y++)
+        {
+            for (int x = 0; x < preview.GetLength(0); x++)
+            {
+                Assert.Equal(merged[x / 32, y / 32], preview[x, y]);
+            }
+        }
+    });
+
+    [Fact]
+    public void A_room_file_is_a_cut_out_of_its_floor() => Assert.All(Floors, floor =>
+    {
+        var full = ImageReader.ReadLayers(floor.Files[$"floor_{floor.Floor}_full.ora"]);
+
+        Assert.All(floor.Plan.Rooms.Where(room => room.Floor == floor.Floor), room =>
+        {
+            var layers = ImageReader.ReadLayers(floor.Files[$"floor_{floor.Floor}_{room.Name}.ora"]);
+
+            foreach ((var layer, var whole) in layers.Zip(full))
+            {
+                Assert.Equal(
+                    Draw(room.Bounds.Size, square => room.Squares.Contains(square + (Size)room.Bounds.Location)
+                        ? whole.Pixels[square.X + room.Bounds.X, square.Y + room.Bounds.Y]
+                        : null),
+                    layer.Pixels);
+            }
+        });
+    });
+
+    [Fact]
+    public void Every_ora_file_has_the_parts_of_the_specification() => Assert.All(
+        Houses.Value.SelectMany(house => house.Files).Where(file => file.Key.EndsWith(".ora")), file =>
+        {
+            using ZipArchive zip = new(new MemoryStream(file.Value));
+            Assert.Equal(
+                [
+                    "mimetype", "stack.xml", "data/architecture.png", "data/furniture.png", "data/clutter.png",
+                    "data/lighting.png", "mergedimage.png", "Thumbnails/thumbnail.png"
+                ],
+                zip.Entries.Select(entry => entry.FullName));
+
+            // The first entry starts with 30 bytes about it, and then has its name and its contents.
+            Assert.Equal("mimetypeimage/openraster", Encoding.ASCII.GetString(file.Value, 30, 24));
+            Assert.Equal(LayerNames, ImageReader.ReadLayers(file.Value).Select(layer => layer.Name));
+        });
+
+    [Fact]
+    public void A_thumbnail_is_never_larger_than_256_pixels()
+    {
+        byte[] ora = OraWriter.Write(new LayeredImage([], new PixelImage(512, 100)));
+        string?[,] thumbnail = ImageReader.ReadPng(ImageReader.ReadEntry(ora, "Thumbnails/thumbnail.png"));
+
+        Assert.Equal((256, 50), (thumbnail.GetLength(0), thumbnail.GetLength(1)));
+    }
+
+    [Fact]
+    public void The_same_seed_gives_the_same_files()
+    {
+        Dictionary<string, byte[]> first = Export();
+        Dictionary<string, byte[]> second = Export();
+
+        Assert.Equal(first.Keys, second.Keys);
+        Assert.All(first, file => Assert.True(file.Value.AsSpan().SequenceEqual(second[file.Key]), file.Key));
+
+        static Dictionary<string, byte[]> Export() => new MapExporter(Shipped).Export(
+            RoomGenerator.Generate(21, new GenerationSettings { Type = "Village" }, RulesFolder.Shipped).Plan!);
+    }
+
+    private static string?[,] Draw(Size size, Func<Point, string?> findItem)
+    {
+        string?[,] pixels = new string?[size.Width, size.Height];
+
+        for (int y = 0; y < size.Height; y++)
+        {
+            for (int x = 0; x < size.Width; x++)
+            {
+                pixels[x, y] = findItem(new Point(x, y));
+            }
+        }
+
+        return pixels;
+    }
+
+    /// <summary>The color of the furniture or light on a square. There is never more than one.</summary>
+    private static string? FindObject(MapPlan plan, int floor, Point square,
+        Func<PlannedRoom, List<PlannedObject>> ofRoom, Func<PlannedCorridor, List<PlannedObject>> ofHallway)
+    {
+        PlannedObject? found = plan.Rooms.Where(room => room.Floor == floor).SelectMany(ofRoom)
+            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(ofHallway))
+            .SingleOrDefault(placed => placed.Squares.Contains(square));
+        return found is null ? null : Shipped[found.Item].Color;
+    }
+
+    /// <summary>The color of the architecture on a square. What replaces something else is looked up first.</summary>
+    private static string? FindArchitecture(MapPlan plan, int floor, Point square)
+    {
+        List<PlannedRoom> rooms = plan.Rooms.Where(room => room.Floor == floor).ToList();
+        List<PlannedCorridor> passages = plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor).ToList();
+        List<Rectangle> paddings = plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList();
+
+        string? item = plan.Stairs.Find(stairs => stairs.Floor == floor && stairs.Squares.Contains(square))?.Item
+            ?? rooms.SelectMany(room => room.Windows).Concat(passages.SelectMany(passage => passage.Windows))
+                .FirstOrDefault(window => window.Squares.Contains(square))?.Item
+            ?? rooms.SelectMany(room => room.Connections).Concat(passages.SelectMany(passage => passage.Connections))
+                .FirstOrDefault(door => door.Squares.Contains(square))?.Door;
+
+        if (item is null && (rooms.Exists(room => room.FloorSquares.Contains(square))
+            || passages.Exists(passage => passage.Squares.Contains(square))
+            || paddings.Exists(padding => Rectangle.Inflate(padding, -1, -1).Contains(square))))
+        {
+            item = "solid_floor";
+        }
+
+        if (item is null && (rooms.Exists(room => room.Squares.Contains(square))
+            || SquareGeometry.GetSquaresAround(square).Any(near => passages.Exists(passage => passage.Squares.Contains(near)))
+            || paddings.Exists(padding => padding.Contains(square))
+            || plan.SolidWalls.Exists(wall => wall.Floor == floor && wall.Squares.Contains(square))))
+        {
+            item = "wall";
+        }
+
+        return item is null ? null : Shipped[item].Color;
+    }
+}

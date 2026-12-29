@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DungeonGenerator\DungeonGenerator.csproj" />
+    <ProjectReference Include="..\DungeonGenerator.TestApp\DungeonGenerator.TestApp.csproj" />
   </ItemGroup>
 
 </Project>
