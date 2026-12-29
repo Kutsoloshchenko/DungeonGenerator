@@ -62,7 +62,7 @@ internal sealed class FurniturePlacingService(
 
         for (int count = 0; count < required; count++)
         {
-            if (FindPlace(room, entry, random) is not { } place)
+            if (FindPlace(room, entry, int.MaxValue, random) is not { } place)
             {
                 Warnings.Add($"{name} has {count} instead of {required} {string.Join(" or ", entry.AnyOf)}, "
                     + "because there is no place for more.");
@@ -75,7 +75,7 @@ internal sealed class FurniturePlacingService(
         return required;
     }
 
-    /// <summary>Rolls how full the room gets, and adds objects by weight until the next one would be too much.</summary>
+    /// <summary>Rolls how full the room gets, and adds objects by weight that are small enough for the squares that are left.</summary>
     /// <param name="counts">How many objects of each entry the room has.</param>
     private void AddOptional(FurnishedRoom room, Dictionary<ObjectEntry, int> counts, IntRange fullness, SeededRandom random)
     {
@@ -89,12 +89,12 @@ internal sealed class FurniturePlacingService(
             return;
         }
 
-        int maxSquares = random.NextInt(Math.Max(min, covered), max) * room.FloorSquares / 100;
+        int left = random.NextInt(Math.Max(min, covered), max) * room.FloorSquares / 100 - room.CoveredSquares;
         List<ObjectEntry> entries = counts.Keys.Where(entry => entry.Weight > 0).ToList();
 
-        while (room.CoveredSquares < maxSquares)
+        while (left > 0)
         {
-            entries.RemoveAll(entry => counts[entry] >= entry.Count.Max);
+            entries.RemoveAll(entry => counts[entry] >= entry.Count.Max || GetSmallEnough(entry, left).Count == 0);
 
             if (entries.Count == 0)
             {
@@ -103,19 +103,15 @@ internal sealed class FurniturePlacingService(
 
             ObjectEntry picked = random.PickWeighted(entries, entry => entry.Weight);
 
-            if (FindPlace(room, picked, random) is not { } place)
+            if (FindPlace(room, picked, left, random) is not { } place)
             {
                 entries.Remove(picked);
                 continue;
             }
 
-            if (room.CoveredSquares + place.Squares.Count > maxSquares)
-            {
-                return;
-            }
-
             room.Add(place);
             counts[picked]++;
+            left -= place.Squares.Count;
         }
     }
 
@@ -123,14 +119,21 @@ internal sealed class FurniturePlacingService(
     /// Finds the best place for an object of a rolled kind and size. If it does not fit, smaller sizes are tried first,
     /// and then the other kinds of the entry.
     /// </summary>
-    private static FurniturePlace? FindPlace(FurnishedRoom room, ObjectEntry entry, SeededRandom random)
+    /// <param name="maxSquares">Larger kinds and sizes are not tried. At least one kind has to be small enough.</param>
+    private FurniturePlace? FindPlace(FurnishedRoom room, ObjectEntry entry, int maxSquares, SeededRandom random)
     {
-        string rolled = random.Pick(entry.AnyOf);
+        List<string> items = GetSmallEnough(entry, maxSquares);
+        string rolled = random.Pick(items);
         int smallest = entry.Size.Min ?? 1;
-        int size = random.NextInt(smallest, entry.Size.Max ?? smallest);
+        int size = random.NextInt(smallest, Math.Clamp(maxSquares, smallest, entry.Size.Max ?? smallest));
 
-        return (from item in entry.AnyOf.OrderBy(item => item != rolled)
+        return (from item in items.OrderBy(item => item != rolled)
                 from less in Enumerable.Range(0, size - smallest + 1)
                 select room.FindPlace(item, size - less, random)).FirstOrDefault(place => place is not null);
     }
+
+    /// <summary>The kinds of an entry that can have this many squares or fewer.</summary>
+    private List<string> GetSmallEnough(ObjectEntry entry, int maxSquares) => entry.AnyOf
+        .Where(item => (objects[item].FixedSize is { } size ? size.Width * size.Height : entry.Size.Min ?? 1) <= maxSquares)
+        .ToList();
 }

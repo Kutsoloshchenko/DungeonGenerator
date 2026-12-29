@@ -351,20 +351,36 @@ public class FurniturePlacingServiceTests
     }
 
     [Fact]
-    public void An_object_that_is_too_much_ends_the_room()
+    public void The_last_square_is_filled_with_something_small_enough()
     {
         Dictionary<string, ObjectRules> objects = new()
         {
-            ["large"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(2, 2) },
-            ["small"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
+            ["bed"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(2, 2) },
+            ["bench"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 2) },
+            ["table"] = new() { Layer = ObjectLayer.Furniture },
+            ["chair"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
         };
+        IntRange size = new() { Min = 2, Max = 4 };
 
-        // 24% of the 25 squares is 6. A small object would always fit, but it is not tried after a large one.
-        List<int> covered = PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, new IntRange { Min = 24, Max = 24 },
-                new ObjectEntry { AnyOf = ["large"], Weight = 1 }, new ObjectEntry { AnyOf = ["small"], Weight = 1 })
-            .Select(result => result.Objects.Sum(placed => placed.Squares.Count)).ToList();
+        // 20% of the 25 squares is 5, and the bed takes 4 of them.
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, new IntRange { Min = 20, Max = 20 },
+                MakeEntry(["bed"]), new ObjectEntry { AnyOf = ["bench", "table"], Size = size, Weight = 100 },
+                new ObjectEntry { AnyOf = ["bench", "table", "chair"], Size = size, Weight = 1 }),
+            result => Assert.Equal(["bed", "chair"], result.Objects.Select(placed => placed.Item)));
+    }
 
-        Assert.Equal([3, 4, 5, 6], covered.Distinct().Order());
+    [Fact]
+    public void A_size_is_rolled_from_what_fits_the_squares_that_are_left()
+    {
+        Dictionary<string, ObjectRules> objects = new() { ["box"] = new() { Layer = ObjectLayer.Furniture } };
+
+        // 12% of the 25 squares is 3.
+        List<List<int>> rooms = PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, new IntRange { Min = 12, Max = 12 },
+                new ObjectEntry { AnyOf = ["box"], Size = new IntRange { Min = 1, Max = 9 }, Weight = 1 })
+            .Select(result => result.Objects.Select(placed => placed.Squares.Count).ToList()).ToList();
+
+        Assert.All(rooms, sizes => Assert.Equal(3, sizes.Sum()));
+        Assert.Equal([1, 2, 3], rooms.Select(sizes => sizes[0]).Distinct().Order());
     }
 
     /// <summary>Places one object in a room with 5x5 squares inside its walls, with 50 seeds.</summary>
