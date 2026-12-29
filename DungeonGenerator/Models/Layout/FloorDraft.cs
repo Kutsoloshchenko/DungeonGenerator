@@ -46,7 +46,9 @@ internal sealed class FloorDraft(
     public Size GetNeededSize(params SpaceNeed[] more)
     {
         List<SpaceNeed> needs = [.. Needs, .. more];
-        Size size = new(1, 1);
+
+        // A smaller size can never work.
+        Size size = new(needs.Max(need => need.Size.Width), needs.Max(need => need.Size.Height));
 
         // The width of the floor only changes the width of its parts, and the same goes for the height.
         while (true)

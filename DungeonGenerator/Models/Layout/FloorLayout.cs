@@ -12,6 +12,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     private HashSet<Point>? _built;
     private HashSet<Point>? _virtual;
     private HashSet<Point>? _used;
+    private Rectangle? _bounds;
     private HashSet<Point>? _outside;
 
     // Used by "with". What was found is not copied, because it can be different for the new floor.
@@ -46,6 +47,9 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
 
     /// <summary>Every square of the floor, walls and virtual rooms included.</summary>
     public HashSet<Point> Used => _used ??= [.. Built, .. SpaceSquares, .. Solid];
+
+    /// <summary>The smallest rectangle around the floor.</summary>
+    public Rectangle Bounds => _bounds ??= SquareGeometry.GetBounds(Used);
 
     /// <summary>
     /// The empty squares around the floor. A virtual room counts as outside, so whatever goes in it must leave a place for
@@ -102,11 +106,10 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <summary>The same floor mirrored inside the space it takes up.</summary>
     public FloorLayout Mirror(bool isMirrored, bool isUpsideDown)
     {
-        Rectangle all = SquareGeometry.GetBounds(Used);
         return Move(part => part with
         {
-            X = isMirrored ? all.Left + all.Right - part.Right : part.X,
-            Y = isUpsideDown ? all.Top + all.Bottom - part.Bottom : part.Y
+            X = isMirrored ? Bounds.Left + Bounds.Right - part.Right : part.X,
+            Y = isUpsideDown ? Bounds.Top + Bounds.Bottom - part.Bottom : part.Y
         });
     }
 

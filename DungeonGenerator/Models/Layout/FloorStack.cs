@@ -23,7 +23,7 @@ internal sealed class FloorStack(MapDraft map, Size size)
     {
         get
         {
-            Rectangle used = SquareGeometry.GetBounds(Layouts[map.LargestFloor].Used);
+            Rectangle used = Layouts[map.LargestFloor].Bounds;
             return map.GetGenerator(map.LargestFloor).SharesWalls
                 ? used
                 : Rectangle.Union(new Rectangle(Point.Empty, size), used);
@@ -55,7 +55,7 @@ internal sealed class FloorStack(MapDraft map, Size size)
     public void AddTo(MapPlan plan)
     {
         // A landing of another floor can stand over a part of the largest one that was cut off.
-        Rectangle area = Layouts.Values.Select(layout => SquareGeometry.GetBounds(layout.Used)).Aggregate(Area, Rectangle.Union);
+        Rectangle area = Layouts.Values.Select(layout => layout.Bounds).Aggregate(Area, Rectangle.Union);
         Size toStart = Size.Empty - new Size(area.Location);
         (plan.Width, plan.Height) = (area.Width, area.Height);
         (plan.BottomFloor, plan.TopFloor) = (map.Floors.Min(), map.Floors.Max());

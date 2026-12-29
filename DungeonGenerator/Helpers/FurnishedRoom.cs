@@ -254,10 +254,15 @@ internal sealed class FurnishedRoom
 
     /// <summary>
     /// Whether all open squares are still connected with an object in this place, and whether it and everything before it
-    /// has an open square beside it. Things above the floor do not need one.
+    /// has an open square beside it. Things above the floor do not need one, and cannot block anything.
     /// </summary>
     private bool StaysReachable(ObjectRules rule, FurniturePlace place)
     {
+        if (IsAboveFloor(rule))
+        {
+            return true;
+        }
+
         HashSet<Point> open = rule.BlocksMovement ? [.. _open.Except(place.Squares)] : _open;
 
         return SquareGeometry.GetPieces(open).Count == 1
@@ -265,9 +270,12 @@ internal sealed class FurnishedRoom
             && Objects.Concat(Lights).All(placed => IsReachable(_rules[placed.Item], placed.Squares));
 
         bool IsReachable(ObjectRules placed, List<Point> squares) =>
-            placed.HangsOnWall || placed.HangsFromCeiling || placed.StandsOn is not null
-            || squares.SelectMany(GetBeside).Except(squares).Any(open.Contains);
+            IsAboveFloor(placed) || squares.SelectMany(GetBeside).Except(squares).Any(open.Contains);
     }
+
+    /// <summary>Whether something is on a wall, on the ceiling or on another object.</summary>
+    private static bool IsAboveFloor(ObjectRules rule) =>
+        rule.HangsOnWall || rule.HangsFromCeiling || rule.StandsOn is not null;
 
     private IEnumerable<Point> GetSquaresOf(string item) =>
         Objects.Where(placed => placed.Item == item).SelectMany(placed => placed.Squares);

@@ -76,12 +76,10 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     private bool TryLink(LinkStep step)
     {
         (FloorLayout neighbor, FloorLayout moving) = (stack.Layouts[_neighbor], stack.Layouts[floor]);
-        Rectangle neighborBounds = SquareGeometry.GetBounds(neighbor.Used);
-        Rectangle movingBounds = SquareGeometry.GetBounds(moving.Used);
 
         // A landing goes in a missing corner of the floor if it can.
         List<LinkPlace> neighborPlaces = Shuffle(GetPlaces(step, neighbor, _neighbor))
-            .OrderBy(place => place.Landing is { } landing && !neighborBounds.Contains(landing)).ToList();
+            .OrderBy(place => place.Landing is { } landing && !neighbor.Bounds.Contains(landing)).ToList();
         List<LinkPlace> movingPlaces = neighborPlaces.Count == 0 ? [] : Shuffle(
             from isMirrored in new[] { false, true }
             from isUpsideDown in new[] { false, true }
@@ -94,7 +92,7 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
             {
                 Size move = new Size(neighborPlace.Squares.Location) - new Size(movingPlace.Squares.Location);
 
-                if (movingPlace.Squares.Size == neighborPlace.Squares.Size && stack.Space.Contains(Move(movingBounds, move))
+                if (movingPlace.Squares.Size == neighborPlace.Squares.Size && stack.Space.Contains(Move(moving.Bounds, move))
                     && HasSpaceForLanding(neighborPlace, movingPlace, move)
                     && Works(neighborPlace, _neighbor) && Works(movingPlace, floor))
                 {
@@ -167,7 +165,7 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
     /// <summary>Everywhere a landing could be on a floor or around it.</summary>
     private static IEnumerable<Rectangle> GetPlacesAtEdge(FloorLayout layout, LinkStep step)
     {
-        Rectangle bounds = SquareGeometry.GetBounds(layout.Used);
+        Rectangle bounds = layout.Bounds;
         return from size in GetLandingSizes(step)
                from y in Enumerable.Range(bounds.Top - size.Height + 1, bounds.Height + size.Height - 1)
                from x in Enumerable.Range(bounds.Left - size.Width + 1, bounds.Width + size.Width - 1)
