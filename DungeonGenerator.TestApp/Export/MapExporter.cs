@@ -1,8 +1,10 @@
 using System.Drawing;
+using System.Text;
+using Newtonsoft.Json;
 
 namespace DungeonGenerator;
 
-/// <summary>Draws the floors and rooms of a finished map, and makes the image files.</summary>
+/// <summary>Draws the floors and rooms of a finished map, and makes the image files. Also saves the map itself as JSON.</summary>
 /// <param name="objects">The items of Objects.json, for their colors.</param>
 internal sealed class MapExporter(Dictionary<string, ObjectRules> objects)
 {
@@ -12,7 +14,11 @@ internal sealed class MapExporter(Dictionary<string, ObjectRules> objects)
     /// <returns>The contents of every file, by name.</returns>
     public Dictionary<string, byte[]> Export(GeneratedMap map)
     {
-        Dictionary<string, byte[]> files = [];
+        Dictionary<string, byte[]> files = new()
+        {
+            // The same object that a caller of the library gets, so its model can be seen without running any code.
+            ["dictionary.json"] = Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(map, Formatting.Indented))
+        };
         Rectangle area = new(0, 0, map.Width, map.Height);
 
         foreach ((int number, GeneratedFloor floor) in map.Floors)

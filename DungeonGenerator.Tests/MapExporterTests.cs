@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.IO.Compression;
 using System.Text;
+using Newtonsoft.Json;
 
 namespace DungeonGenerator.Tests;
 
@@ -30,7 +31,26 @@ public class MapExporterTests
         });
         IEnumerable<string> rooms = house.Plan.Rooms.Select(room => $"floor_{room.Floor}_{room.Name}.ora");
 
-        Assert.Equal(floors.Concat(rooms).Order(), house.Files.Keys.Order());
+        Assert.Equal(floors.Concat(rooms).Append("dictionary.json").Order(), house.Files.Keys.Order());
+    });
+
+    [Fact]
+    public void The_dictionary_file_can_be_read_back_as_the_same_map() => Assert.All(TestHouse.LoadAll(), house =>
+    {
+        GeneratedMap map = house.GetMap();
+        string json = Encoding.UTF8.GetString(new MapExporter(Shipped).Export(map)["dictionary.json"]);
+        GeneratedMap read = JsonConvert.DeserializeObject<GeneratedMap>(json)!;
+
+        Assert.Equal((map.Width, map.Height), (read.Width, read.Height));
+        Assert.Equal(map.Floors.Keys, read.Floors.Keys);
+        Assert.All(map.Floors, floor =>
+        {
+            GeneratedFloor other = read.Floors[floor.Key];
+            Assert.Equal(floor.Value.Layers.Keys, other.Layers.Keys);
+            Assert.All(floor.Value.Layers, layer => Assert.Equal(layer.Value.ToHashSet(), other.Layers[layer.Key].ToHashSet()));
+            Assert.Equal(floor.Value.Rooms.Select(room => room.Name), other.Rooms.Select(room => room.Name));
+            Assert.All(floor.Value.Rooms.Zip(other.Rooms), pair => Assert.True(pair.First.Squares.SetEquals(pair.Second.Squares)));
+        });
     });
 
     [Fact]
