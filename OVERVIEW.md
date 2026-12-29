@@ -279,11 +279,11 @@ Proof of concept: real output of the current version, drawn as text by our test 
 
 ```
 Floor 0, 13 x 14
-= Hallway, 2 wide
-A LivingRoom, 8 x 10, LShape
-B Kitchen, 5 x 7, Rectangle
-C DiningRoom, 6 x 6, Rectangle
-E Storage, 4 x 5, Rectangle
+= Hallway1, 2 wide
+A LivingRoom1, 8 x 10, LShape
+B Kitchen1, 5 x 7, Rectangle
+C DiningRoom1, 6 x 6, Rectangle
+E Storage1, 4 x 5, Rectangle
 % Secret padding, 5 x 5
 stairs_up to floor 1
 ##+++###+++##
