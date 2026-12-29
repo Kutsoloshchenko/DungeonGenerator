@@ -252,12 +252,12 @@ public class WindowPlacingServiceTests
     private static List<List<PlannedWindow>> PlaceInRoom(
         int max, List<WindowSize> sizes, IEnumerable<int> top, IEnumerable<int> left, int id = 1)
     {
-        Rectangle bounds = new(0, 0, 20, 20);
         PlannedRoom room = new()
         {
-            Id = id, Purpose = "Den", Bounds = bounds, Shape = RoomShape.Rectangle, Squares = SquareGeometry.GetSquares([bounds]),
+            Id = id, Purpose = "Den",
             OutsideWalls = [.. top.Select(x => new Point(x, 0)), .. left.Select(y => new Point(0, y))]
         };
+        RoomPlace.FromPieces([new Rectangle(0, 0, 20, 20)]).Fill(room);
         TypeRules rules = new()
         {
             Windows = ["window", "battlement"],

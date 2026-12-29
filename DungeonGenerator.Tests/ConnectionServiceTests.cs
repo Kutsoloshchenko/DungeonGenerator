@@ -72,10 +72,11 @@ public class ConnectionServiceTests
     {
         BottomFloor = 0,
         TopFloor = rooms.Max(room => room.Floor),
-        Rooms = rooms.Select((room, index) => new PlannedRoom
+        Rooms = rooms.Select((room, index) =>
         {
-            Id = index + 1, Purpose = "Chamber", Floor = room.Floor, Bounds = room.Bounds,
-            Squares = SquareGeometry.GetSquares([room.Bounds])
+            PlannedRoom planned = new() { Id = index + 1, Purpose = "Chamber", Floor = room.Floor };
+            RoomPlace.FromPieces([room.Bounds]).Fill(planned);
+            return planned;
         }).ToList()
     };
 

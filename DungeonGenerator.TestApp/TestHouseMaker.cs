@@ -8,7 +8,8 @@ internal static class TestHouseMaker
 {
     /// <summary>
     /// Plans every house in a folder again from the seed and settings in its file, and saves the plan there. A house
-    /// without a seed is made by hand, and keeps its plan. It only gets names, and the default value of new properties.
+    /// without a seed is made by hand, and keeps its plan. It only gets names, floor and
+    /// wall squares, and the default value of new properties.
     /// </summary>
     public static void MakeAll(string folder, string rulesPath)
     {
@@ -19,12 +20,20 @@ internal static class TestHouseMaker
             JObject house = JObject.Parse(File.ReadAllText(file));
             MapPlan plan = house["Seed"] is { } seed
                 ? RoomGenerator.Generate((long)seed, house["Settings"]!.ToString(), rulesPath).Plan!
-                : house["Plan"]!.ToObject<MapPlan>(serializer)!;
+                : LoadHandMade(house["Plan"]!, serializer);
 
             plan.SetNames();
             house["Plan"] = JObject.FromObject(plan, serializer);
             File.WriteAllText(file, house.ToString());
             Console.WriteLine($"Saved {file}");
         }
+    }
+
+    private static MapPlan LoadHandMade(JToken saved, JsonSerializer serializer)
+    {
+        MapPlan plan = saved.ToObject<MapPlan>(serializer)!;
+        plan.Rooms.ForEach(room => new RoomPlace(room.Shape, room.Bounds, room.Squares).Fill(room));
+        plan.Hallways.ForEach(hallway => hallway.WallSquares = SquareGeometry.GetWalls(hallway.Squares));
+        return plan;
     }
 }

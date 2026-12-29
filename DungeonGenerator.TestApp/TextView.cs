@@ -53,9 +53,14 @@ internal static class TextView
             string secret = room.IsSecret ? " (secret)" : "";
             text.AppendLine($"{symbol} {room.Name}{secret}, {room.Bounds.Width} x {room.Bounds.Height}, {room.Shape}");
 
-            foreach (Point square in room.Squares)
+            foreach (Point square in room.WallSquares)
             {
-                squares[square.Y][square.X] = IsWall(room, square) ? '#' : symbol;
+                squares[square.Y][square.X] = '#';
+            }
+
+            foreach (Point square in room.FloorSquares)
+            {
+                squares[square.Y][square.X] = symbol;
             }
         }
 
@@ -119,7 +124,7 @@ internal static class TextView
             .ToList();
 
         foreach (Point square in plan.Rooms.Where(room => room.Floor == floor)
-            .SelectMany(room => SquareGeometry.GetFloor(room.Squares))
+            .SelectMany(room => room.FloorSquares)
             .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Squares))
             .Except(plan.GetStairsSquares(floor)))
         {
@@ -149,10 +154,6 @@ internal static class TextView
             text.AppendLine(new string(row));
         }
     }
-
-    /// <summary>A square is a wall if any of the eight squares around it is not part of the room.</summary>
-    private static bool IsWall(PlannedRoom room, Point square) =>
-        GetSquaresAround(square).Any(other => !room.Squares.Contains(other));
 
     /// <summary>The square itself and the eight around it.</summary>
     private static IEnumerable<Point> GetSquaresAround(Point square) =>

@@ -494,7 +494,15 @@ public class FurniturePlacingServiceTests
     {
         Dictionary<string, ObjectRules> objects = new() { ["thing"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) } };
         HashSet<Point> squares = SquareGeometry.GetSquares([new(1, 1, 5, 5)]);
-        MapPlan plan = new() { Hallways = [new PlannedCorridor { Squares = squares }, new PlannedCorridor { Squares = squares }] };
+        HashSet<Point> walls = SquareGeometry.GetWalls(squares);
+        MapPlan plan = new()
+        {
+            Hallways =
+            [
+                new PlannedCorridor { Squares = squares, WallSquares = walls },
+                new PlannedCorridor { Squares = squares, WallSquares = walls }
+            ]
+        };
 
         // With the same numbers, the thing would always be in the same place in both.
         int same = PlaceInPlan(plan, objects, new IntRange(), MakeEntry(["thing"])).Count(result =>
@@ -566,8 +574,12 @@ public class FurniturePlacingServiceTests
 
     private static ObjectEntry MakeEntry(List<string> anyOf) => new() { AnyOf = anyOf, Count = new IntRange { Min = 1, Max = 1 } };
 
-    private static PlannedRoom MakeRoom(Rectangle bounds) =>
-        new() { Id = 1, Name = "Den1", Purpose = "Den", Bounds = bounds, Shape = RoomShape.Rectangle, Squares = SquareGeometry.GetSquares([bounds]) };
+    private static PlannedRoom MakeRoom(Rectangle bounds)
+    {
+        PlannedRoom room = new() { Id = 1, Name = "Den1", Purpose = "Den" };
+        RoomPlace.FromPieces([bounds]).Fill(room);
+        return room;
+    }
 
     private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(
         PlannedRoom room, Dictionary<string, ObjectRules> objects, params ObjectEntry[] entries) =>

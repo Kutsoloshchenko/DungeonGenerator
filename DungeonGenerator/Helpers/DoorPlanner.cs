@@ -31,7 +31,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
             List<string> doors = rule.Doors.Count > 0 ? rule.Doors : rules.Doors;
             bool isOpen = rules.IsOpen(room, plan.Rooms.Where(other => other.Floor == floor));
             return new DoorArea(ConnectionTarget.Room, room, isOpen, doors,
-                GetFree(plan, floor, SquareGeometry.GetFloor(room.Squares), keepsStairsFree), room.Connections);
+                GetFree(plan, floor, room.FloorSquares, keepsStairsFree), room.Connections);
         }),
         .. plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway =>
         {
@@ -110,7 +110,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         // Windows would give a secret room away.
         foreach (PlannedRoom room in plan.Rooms.Where(room => room.Floor == floor && !room.IsSecret))
         {
-            room.OutsideWalls = GetOutsideWalls(SquareGeometry.GetFloor(room.Squares), room.Connections);
+            room.OutsideWalls = GetOutsideWalls(room.FloorSquares, room.Connections);
         }
 
         foreach (PlannedCorridor hallway in plan.Hallways.Where(hallway => hallway.Floor == floor))
