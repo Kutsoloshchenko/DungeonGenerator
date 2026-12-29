@@ -224,6 +224,8 @@ Each generation step adds its own items when it is finished:
 | Lights | lighting |
 | Clutter (later) | clutter |
 
+The console app also saves the map as `dictionary.json` next to the images, so the consumer can see the model and write code for it. It can be read back into the same classes with Newtonsoft.Json. A position is written as `"x, y"`.
+
 The map plan stays internal. The steps still need it, because it knows more, such as which squares belong to the same table.
 
 ### Drawing

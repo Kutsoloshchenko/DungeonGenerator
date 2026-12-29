@@ -256,6 +256,49 @@ foreach (GeneratedRoom room in floor.Rooms)
 - **Rooms:** their squares include the walls, so two rooms that share a wall both list it. Secret rooms are listed too. Hallways and decoys are only in the layers.
 - **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item.
 
+### The model
+
+These are all the classes of the map. They are in the namespace `DungeonGenerator`:
+
+```csharp
+public sealed record GeneratedMap(int Width, int Height, IReadOnlyDictionary<int, GeneratedFloor> Floors);
+
+public sealed record GeneratedFloor(
+    IReadOnlyDictionary<ObjectLayer, IReadOnlyDictionary<Point, string>> Layers, IReadOnlyList<GeneratedRoom> Rooms);
+
+public sealed record GeneratedRoom(string Name, HashSet<Point> Squares);
+
+public enum ObjectLayer { None, Architecture, Furniture, Clutter, Lighting }
+```
+
+**`dictionary.json`** is this same object, saved by the test app next to the images of each map. Shortened, it looks like this:
+
+```json
+{
+  "Width": 17,
+  "Height": 11,
+  "Floors": {
+    "0": {
+      "Layers": {
+        "Architecture": { "5, 0": "wall", "7, 0": "door", "8, 0": "window" },
+        "Furniture": { "7, 2": "standing_surface" },
+        "Clutter": {},
+        "Lighting": { "9, 1": "standing_light" }
+      },
+      "Rooms": [ { "Name": "LivingRoom1", "Squares": [ "5, 0", "6, 0" ] } ]
+    }
+  }
+}
+```
+
+A position is `"x, y"`. So you can already write code for the model, without the library: copy the classes above, and load the file with Newtonsoft.Json.
+
+```csharp
+GeneratedMap map = JsonConvert.DeserializeObject<GeneratedMap>(File.ReadAllText("dictionary.json"))!;
+```
+
+Later, `result.Map` gives you the same object directly. If another model suits your game better, tell us now, while it is easy to change.
+
 ### As files
 
 For now, the library only returns the two settings files, and the test app makes the images from the `Map`. Whether the library will make them too depends on what suits your game better. All files are in memory, and your game decides whether to save them.
@@ -266,6 +309,7 @@ For now, the library only returns the two settings files, and the test app makes
 | `floor_0_architecture.ora` | The same floor with only walls, floors, doors, windows and stairs |
 | `floor_0_Bedroom1.ora`, ... | One file for each room, walls included. Hallways and decoys are only on the floor images |
 | `floor_0_preview.png` | The whole floor, enlarged, only for people to look at |
+| `dictionary.json` | The map as JSON, exactly the object you get in code. Only the test app writes it |
 | `manifest.json` (not built yet) | What pixels cannot show: room purposes, positions, what doors and stairs lead to |
 | `GenerationSettings.input.json` | Your settings, exactly as you passed them in |
 | `GenerationSettings.resolved.json` | Your settings with every rolled value filled in. With the same seed, they give the same map again |
