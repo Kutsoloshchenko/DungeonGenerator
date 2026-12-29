@@ -309,26 +309,25 @@ The living room (A) is L-shaped around the kitchen, with the way in at the top l
 The same floor with its furniture. Here each letter is a kind of object, and the list says how many there are:
 
 ```
-A blocking_decoration, 2
-C passable_decoration, 2
-E single_sitting_spot, 4
-F standing_surface, 3
-G storage, 2
-H wall_decoration, 2
-I work_spot, 1
+A blocking_decoration, 1
+C single_sitting_spot, 3
+E standing_surface, 3
+F storage, 2
+G wall_decoration, 1
+H work_spot, 1
 ##+++###+++##
-D      # EE #
-# FFFE O FF +
-+ E##### FF +
-+ H#C  O HH #
-+AH#CF ####+#
-+A O F ####..
-#  #CF O A+..
-# G#C I#UU#..
+D      # CC #
+# EEE  O EE +
++ C##### EE +
++ G#   O    #
++AG# E ####+#
++A O E ####..
+#  # E O  +..
+# F#  H#UU#..
 #D#########..
-# G#%%%#.....
-# G#%%%#.....
-# G#%%%#.....
+# F#%%%#.....
+# F#%%%#.....
+# F#%%%#.....
 ########.....
 ```
 
