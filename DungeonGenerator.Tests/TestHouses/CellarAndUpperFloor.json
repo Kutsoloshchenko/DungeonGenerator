@@ -200,15 +200,15 @@
         ],
         "Lights": [
           {
-            "Item": "ceiling_light",
+            "Item": "standing_light",
             "Squares": [
-              "12, 4"
+              "14, 4"
             ]
           },
           {
-            "Item": "surface_light",
+            "Item": "wall_light",
             "Squares": [
-              "9, 8"
+              "10, 8"
             ]
           }
         ]
@@ -329,9 +329,9 @@
         ],
         "Lights": [
           {
-            "Item": "ceiling_light",
+            "Item": "surface_light",
             "Squares": [
-              "13, 8"
+              "12, 7"
             ]
           }
         ]
@@ -913,15 +913,15 @@
         ],
         "Lights": [
           {
-            "Item": "surface_light",
+            "Item": "wall_light",
             "Squares": [
-              "6, 8"
+              "7, 7"
             ]
           },
           {
-            "Item": "ceiling_light",
+            "Item": "surface_light",
             "Squares": [
-              "7, 6"
+              "6, 5"
             ]
           }
         ]

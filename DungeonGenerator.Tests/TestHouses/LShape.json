@@ -297,9 +297,9 @@
         ],
         "Lights": [
           {
-            "Item": "ceiling_light",
+            "Item": "wall_light",
             "Squares": [
-              "2, 6"
+              "2, 8"
             ]
           },
           {
@@ -453,9 +453,9 @@
         ],
         "Lights": [
           {
-            "Item": "surface_light",
+            "Item": "wall_light",
             "Squares": [
-              "1, 11"
+              "4, 12"
             ]
           }
         ]
@@ -743,15 +743,15 @@
         ],
         "Lights": [
           {
-            "Item": "surface_light",
+            "Item": "wall_light",
             "Squares": [
-              "3, 16"
+              "2, 15"
             ]
           },
           {
-            "Item": "wall_light",
+            "Item": "surface_light",
             "Squares": [
-              "4, 18"
+              "3, 17"
             ]
           }
         ]

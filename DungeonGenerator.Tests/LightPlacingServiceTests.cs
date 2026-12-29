@@ -233,6 +233,19 @@ public class LightPlacingServiceTests
     }
 
     [Fact]
+    public void A_ceiling_light_is_directly_above_what_it_likes()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["table"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["wall"] = -1 } },
+            ["lamp"] = MakeLight(new() { HangsFromCeiling = true, Likes = { ["table"] = 2 } })
+        };
+
+        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, 1, ["table"]), result =>
+            Assert.Equal(Assert.Single(result.Objects).Squares, Assert.Single(result.Lights).Squares));
+    }
+
+    [Fact]
     public void A_warning_names_a_room_without_any_light()
     {
         Dictionary<string, ObjectRules> objects = new()
@@ -270,7 +283,7 @@ public class LightPlacingServiceTests
     /// <param name="objects">Everything in the lighting layer can be used as a light.</param>
     /// <param name="coverage">Always this many percent.</param>
     /// <param name="furniture">One of each is required.</param>
-    private static List<(List<PlannedObject> Lights, List<string> Warnings)> PlaceInRoom(
+    private static List<(List<PlannedObject> Objects, List<PlannedObject> Lights, List<string> Warnings)> PlaceInRoom(
         PlannedRoom room, Dictionary<string, ObjectRules> objects, int coverage, List<string> furniture)
     {
         TypeRules rules = new()
@@ -291,7 +304,7 @@ public class LightPlacingServiceTests
         return Enumerable.Range(1, 50).Select(seed =>
         {
             List<string> warnings = PlaceAll(seed, rules, objects, new MapPlan { Rooms = [room] });
-            return (room.Lights, warnings);
+            return (room.Objects, room.Lights, warnings);
         }).ToList();
     }
 

@@ -202,7 +202,10 @@ internal sealed class FurnishedRoom
     private double GetPoints(ObjectRules rule, List<Point> squares, HashSet<Point> possible) =>
         rule.Likes.Sum(like => like.Value * Count(like.Key, squares, possible));
 
-    /// <summary>How often something is near the squares. An object with one square in between counts half.</summary>
+    /// <summary>
+    /// How often something is near the squares. An object with one square in between counts half, and one directly below
+    /// counts double.
+    /// </summary>
     /// <param name="name">A name from the likes in Objects.json.</param>
     /// <param name="possible">All squares where the object could be.</param>
     private double Count(string name, List<Point> squares, HashSet<Point> possible)
@@ -223,7 +226,8 @@ internal sealed class FurnishedRoom
                 List<Point> others = GetSquaresOf(name).ToList();
                 return squares.Sum(square => others.Select(other => SquareGeometry.GetDistance(square, other)).DefaultIfEmpty(int.MaxValue).Min() switch
                 {
-                    0 or 1 => 1, // 0 is a light above it.
+                    0 => 2, // Directly above it, such as a ceiling light above a table.
+                    1 => 1,
                     2 => 0.5,
                     _ => 0
                 });

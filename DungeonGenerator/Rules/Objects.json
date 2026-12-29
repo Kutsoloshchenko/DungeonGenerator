@@ -12,6 +12,7 @@
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
   //                  "wall_middle" counts 1 in the middle of a free stretch of wall, and less towards its ends.
   //                  The ID of another object counts for each square beside it, and half for each square two steps away.
+  //                  Directly above it, such as a ceiling light above a table, counts double.
 
   "single_sleeping_spot": {
     "Layer": "Furniture", "Color": "#2ECC40", "FixedSize": "1, 2", "BlocksMovement": true,
