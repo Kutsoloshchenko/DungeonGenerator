@@ -349,16 +349,16 @@ F storage, 2
 G wall_decoration, 1
 H work_spot, 1
 1 standing_light, 1
-2 surface_light, 2
-3 wall_light, 2
+2 surface_light, 1
+3 wall_light, 3
 ##+++###+++##
 D      # CC #
 # EEE  O EE +
 + C##### 2E +
 + G#   O    #
 +AG# E ####+#
-+A O E ####..
-#3 # 2 O 1+..
++A O E3####..
+#3 # E O 1+..
 # F#  H#UU#..
 #D#########..
 # F#%%%#.....
@@ -509,7 +509,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["surface_light"], "Weight": 3 },
         { "AnyOf": ["standing_light"], "Weight": 3 },
         { "AnyOf": ["wall_light"], "Weight": 2 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 2 }
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 }
     },
@@ -540,8 +540,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
         { "AnyOf": ["surface_light"], "Weight": 3 },
-        { "AnyOf": ["wall_light"], "Weight": 4 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+        { "AnyOf": ["wall_light"], "Weight": 4 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 }
     },
@@ -608,7 +607,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["surface_light"], "Weight": 4 },
         { "AnyOf": ["standing_light"], "Weight": 1 },
         { "AnyOf": ["wall_light"], "Weight": 2 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 3 }
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 }
     },
@@ -663,8 +662,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       ],
       "Fullness": { "Min": 15, "Max": 35 },
       "Lights": [
-        { "AnyOf": ["standing_light"], "Weight": 3 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+        { "AnyOf": ["standing_light"], "Weight": 3 }
       ],
       "LightCoverage": { "Min": 0, "Max": 4 }
     },
@@ -726,7 +724,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "AnyOf": ["surface_light"], "Weight": 1 },
         { "AnyOf": ["standing_light"], "Weight": 2 },
         { "AnyOf": ["wall_light"], "Weight": 4 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 3 }
+        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 }
     },
