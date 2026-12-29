@@ -412,7 +412,7 @@ D      # CC #
 | Secret rooms and decoys | Works |
 | Furniture in rooms and hallways | Works, the numbers will still be tuned |
 | Lights in rooms and hallways | Works, the numbers will still be tuned |
-| Clutter | Comes after your feedback on the images |
+| Clutter | Comes next |
 | The map as objects in code | Works |
 | Images (`.ora` and previews) | Work in the test app, not in the library yet |
 | Manifest | Not started. Tell us what you need that the images do not show |
