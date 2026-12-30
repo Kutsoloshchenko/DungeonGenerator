@@ -94,10 +94,12 @@ internal sealed class FurnishedRoom
 
     /// <summary>The place that an object likes best. Between equal places, chance decides. Null if it fits nowhere.</summary>
     /// <param name="size">How many squares it has, if its size is not fixed.</param>
-    public FurniturePlace? FindPlace(string item, int size, SeededRandom random)
+    /// <param name="parent">The squares of its parent. Every square of a child is beside one of them.</param>
+    public FurniturePlace? FindPlace(string item, int size, SeededRandom random, List<Point>? parent = null)
     {
         ObjectRules rule = _rules[item];
-        List<FurniturePlace> places = GetPlaces(item, rule, size, _ordered).ToList();
+        IEnumerable<Point> zone = parent is null ? _ordered : SquareGeometry.GetBeside(_ordered.Except(parent), [.. parent]);
+        List<FurniturePlace> places = GetPlaces(item, rule, size, zone).ToList();
         HashSet<Point> possible = [.. places.SelectMany(place => place.Squares)];
 
         // Whether an object is in the way is slow to check, so that is done last.
@@ -166,9 +168,9 @@ internal sealed class FurnishedRoom
             return [.. _ordered.Except(_stairs)];
         }
 
-        if (rule.StandsOn is { } support)
+        if (rule.StandsOn.Count > 0)
         {
-            return [.. GetSquaresOf(support)];
+            return [.. rule.StandsOn.SelectMany(GetSquaresOf)];
         }
 
         // The same object right beside it would look like one larger object, unless both can only be 1x1.
@@ -296,7 +298,7 @@ internal sealed class FurnishedRoom
 
     /// <summary>Whether something is on a wall, on the ceiling or on another object.</summary>
     private static bool IsAboveFloor(ObjectRules rule) =>
-        rule.HangsOnWall || rule.HangsFromCeiling || rule.StandsOn is not null;
+        rule.HangsOnWall || rule.HangsFromCeiling || rule.StandsOn.Count > 0;
 
     private IEnumerable<Point> GetSquaresOf(string item) =>
         Objects.Where(placed => placed.Item == item).SelectMany(placed => placed.Squares);

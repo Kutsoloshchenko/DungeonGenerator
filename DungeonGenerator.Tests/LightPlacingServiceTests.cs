@@ -67,7 +67,8 @@ public class LightPlacingServiceTests
         Assert.All(Places.Value, place => Assert.All(place.Lights, light =>
         {
             Point square = Assert.Single(light.Squares);
-            bool isOnTable = place.Objects.Exists(placed => placed.Item == "standing_surface" && placed.Squares.Contains(square));
+            bool isOnTable = place.Objects.Exists(placed =>
+                placed.Item is "standing_surface" or "bedside_surface" && placed.Squares.Contains(square));
             bool isOnEmptyFloor = !place.GetSquares(rule => rule.Layer == ObjectLayer.Furniture)
                     .Contains(square)
                 && !place.Doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares).Contains(square);
@@ -279,7 +280,7 @@ public class LightPlacingServiceTests
     public void A_room_without_a_place_gives_no_warning_if_it_can_have_no_light()
     {
         // There is no table to stand on.
-        Dictionary<string, ObjectRules> objects = new() { ["candle"] = MakeLight(new() { StandsOn = "table" }) };
+        Dictionary<string, ObjectRules> objects = new() { ["candle"] = MakeLight(new() { StandsOn = ["table"] }) };
         TypeRules rules = MakeRules(objects, new IntRange { Min = 0, Max = 100 }, []);
 
         Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 3, 3)), objects, rules), result =>
@@ -287,6 +288,18 @@ public class LightPlacingServiceTests
             Assert.Empty(result.Lights);
             Assert.Empty(result.Warnings);
         });
+    }
+
+    [Fact]
+    public void A_surface_light_can_stand_on_a_bedside_table()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["bedside_surface"] = Shipped["bedside_surface"], ["surface_light"] = Shipped["surface_light"]
+        };
+
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 3, 3)), objects, 5, ["bedside_surface"]), result =>
+            Assert.Equal(Assert.Single(result.Objects).Squares, Assert.Single(result.Lights).Squares));
     }
 
     /// <summary>The hallway has 30 squares.</summary>

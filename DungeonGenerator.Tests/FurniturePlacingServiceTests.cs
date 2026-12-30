@@ -224,11 +224,22 @@ public class FurniturePlacingServiceTests
     [Fact]
     public void Only_required_objects_can_pass_the_fullness() => Assert.All(Places.Value, place =>
     {
-        int required = place.Entries.Sum(entry => entry.Count.Min ?? 0);
+        // The children of required objects count as required.
+        int required = place.Entries.Sum(entry =>
+            (entry.Count.Min ?? 0) * (1 + entry.Children.Sum(child => child.Count.Max ?? child.Count.Min ?? 0)));
         int covered = place.Objects.Sum(placed => placed.Squares.Count);
 
         Assert.True(place.Objects.Count <= required || covered * 100 <= place.Fullness.Max * place.Squares.Count, place.Name);
     });
+
+    [Fact]
+    public void A_bedside_table_touches_a_bed()
+    {
+        Assert.Contains(Places.Value, place => place.Objects.Exists(placed => placed.Item == "bedside_surface"));
+        Assert.All(Places.Value, place => Assert.All(place.Objects.Where(placed => placed.Item == "bedside_surface"), table =>
+            Assert.Contains(place.Objects, placed => placed.Item is "single_sleeping_spot" or "double_sleeping_spot"
+                && placed.Squares.Intersect(GetBeside(table.Squares[0])).Any())));
+    }
 
     [Fact]
     public void The_same_seed_gives_the_same_furniture()
@@ -319,6 +330,59 @@ public class FurniturePlacingServiceTests
             Assert.All(spots, spot => Assert.True(GetBeside(spot).Intersect(result.Objects[0].Squares).Any()));
             Assert.DoesNotContain(spots[0], GetBeside(spots[1]));
         });
+    }
+
+    /// <summary>The table has 4 squares, and the benches can only stand along it.</summary>
+    [Theory]
+    [InlineData(1, 3, new[] { 1, 2, 3 })]
+    [InlineData(2, null, new[] { 2 })] // No Max is the same as the Min.
+    public void Children_stand_fully_beside_their_parent_and_within_their_count(int min, int? max, int[] expected)
+    {
+        ObjectEntry table = MakeEntry(["standing_surface"]);
+        table.Size = new IntRange { Min = 4, Max = 4 };
+        table.Children = [new() { AnyOf = ["double_sitting_spot"], Count = new IntRange { Min = min, Max = max } }];
+
+        List<List<PlannedObject>> rooms = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 10)), Shipped, table)
+            .Select(result => result.Objects).ToList();
+
+        Assert.All(rooms, placed => Assert.All(placed.Skip(1).SelectMany(bench => bench.Squares), square =>
+            Assert.Contains(square, placed[0].Squares.SelectMany(GetBeside))));
+        Assert.Equal(expected, rooms.Select(placed => placed.Count - 1).Distinct().Order());
+    }
+
+    /// <summary>The optional table takes 2 squares, and has one required chair and up to 3 more.</summary>
+    [Theory]
+    [InlineData(8, 0)] // 2 of the 25 squares are not enough for the table and its chair.
+    [InlineData(12, 2)]
+    [InlineData(16, 3)]
+    public void Children_of_optional_objects_stay_within_the_fullness(int fullness, int mostObjects)
+    {
+        ObjectEntry table = new()
+        {
+            AnyOf = ["standing_surface"], Count = new IntRange { Max = 1 }, Weight = 1, Size = new IntRange { Min = 2, Max = 2 },
+            Children = [new() { AnyOf = ["single_sitting_spot"], Count = new IntRange { Min = 1, Max = 4 } }]
+        };
+
+        List<int> counts = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), Shipped, new IntRange { Min = fullness, Max = fullness }, table)
+            .Select(result => result.Objects.Count).ToList();
+
+        Assert.Equal((Math.Min(mostObjects, 2), mostObjects), (counts.Min(), counts.Max()));
+    }
+
+    /// <summary>Two squares, and one of them has to stay open.</summary>
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(0, false)]
+    public void Only_required_children_without_a_place_give_a_warning(int min, bool hasWarning)
+    {
+        ObjectEntry table = MakeEntry(["standing_surface"]);
+        table.Children = [new() { AnyOf = ["single_sitting_spot"], Count = new IntRange { Min = min, Max = 2 } }];
+
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 2, 1)), Shipped, table), result => Assert.Equal(
+            hasWarning
+                ? ["Den1 on floor 0 has a standing_surface with 0 instead of 2 single_sitting_spot, because there is no place for more."]
+                : [],
+            result.Warnings));
     }
 
     [Fact]

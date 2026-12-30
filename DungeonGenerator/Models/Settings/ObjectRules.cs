@@ -29,8 +29,8 @@ public sealed class ObjectRules
     /// <summary>Whether it can be above anything in the room, apart from stairs and ladders.</summary>
     public bool HangsFromCeiling { get; set; }
 
-    /// <summary>The ID of the object it stands on. Null means the floor.</summary>
-    public string? StandsOn { get; set; }
+    /// <summary>The IDs of the objects it can stand on. Empty means the floor.</summary>
+    public List<string> StandsOn { get; set; } = [];
 
     /// <summary>Whether this is furniture that counts as a light.</summary>
     public bool GivesLight { get; set; }

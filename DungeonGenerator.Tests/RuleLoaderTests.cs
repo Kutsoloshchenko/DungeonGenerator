@@ -36,6 +36,8 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal((25, 45), (bedroom.Fullness.Min, bedroom.Fullness.Max));
         Assert.Equal(["single_sleeping_spot", "double_sleeping_spot"], bedroom.Objects[0].AnyOf);
         Assert.Equal((1, 2), (bedroom.Objects[0].Count.Min, bedroom.Objects[0].Count.Max));
+        Assert.Equal(["bedside_surface"], Assert.Single(bedroom.Objects[0].Children).AnyOf);
+        Assert.Empty(bedroom.Objects[1].Children);
         Assert.Equal((0, 30), (rules.HallwayFullness.Min, rules.HallwayFullness.Max));
         Assert.Equal(6, rules.HallwayObjects.Count);
         Assert.Equal([("surface_light", 5), ("standing_light", 4), ("wall_light", 1)],
@@ -58,14 +60,14 @@ public sealed class RuleLoaderTests : IDisposable
     {
         Dictionary<string, ObjectRules> objects = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
-        Assert.Equal(46, objects.Count);
+        Assert.Equal(47, objects.Count);
         Assert.Equal(objects.Count, objects.Values.Select(rule => rule.Color).Distinct().Count());
         Assert.DoesNotContain(objects.Values, rule => rule.Layer == ObjectLayer.None);
         Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);
         Assert.Null(objects["storage"].FixedSize);
         Assert.True(objects["storage"] is { BlocksMovement: true, HasOpenFront: true, HangsOnWall: false });
         Assert.Equal("hearth", Assert.Single(objects, item => item.Value.GivesLight).Key);
-        Assert.Equal("standing_surface", objects["surface_light"].StandsOn);
+        Assert.Equal(["standing_surface", "bedside_surface"], objects["surface_light"].StandsOn);
         Assert.True(objects["ceiling_light"].HangsFromCeiling);
         Assert.Equal("secret_door", Assert.Single(objects, item => item.Value.LooksLikeWall).Key);
         Assert.Equal((100, -1), (objects["storage"].Likes["wall"], objects["storage"].Likes["window"]));
@@ -75,6 +77,7 @@ public sealed class RuleLoaderTests : IDisposable
             .Select(type => RuleLoader.Load(1, type, RulesFolder.Shipped).Rules)
             .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects.Concat(room.Lights))
                 .Concat(rules.HallwayObjects).Concat(rules.HallwayLights))
+            .SelectMany(entry => entry.Children.Prepend(entry))
             .SelectMany(entry => entry.AnyOf);
         Assert.Empty(used.Except(objects.Keys));
     }

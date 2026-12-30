@@ -5,7 +5,7 @@
   //   HasOpenFront   The squares in front of it, away from its wall, stay open.
   //   HangsOnWall    Always on a wall square, never in a corner or at a window. Furniture can stand below it.
   //   HangsFromCeiling  Above anything in the room, apart from stairs and ladders.
-  //   StandsOn       The ID of the object it stands on. Left out: it stands on the floor.
+  //   StandsOn       The IDs of the objects it can stand on. Left out: it stands on the floor.
   //   GivesLight     For furniture. It counts as a light.
   //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be on its squares.
   //   Likes          Points for each place it could stand. The place with the most points wins.
@@ -48,6 +48,10 @@
     "Likes": {
       "single_sleeping_spot": 3, "double_sleeping_spot": 3, "giant_sleeping_spot": 3, "work_spot": 2, "wall": -1
     }
+  },
+  "bedside_surface": {
+    "Layer": "Furniture", "Color": "#9C5FFF", "FixedSize": "1, 1", "BlocksMovement": true,
+    "Likes": { "wall": 1 }
   },
   "storage": {
     "Layer": "Furniture", "Color": "#FFC107", "BlocksMovement": true, "HasOpenFront": true,
@@ -93,7 +97,7 @@
     }
   },
   "surface_light": {
-    "Layer": "Lighting", "Color": "#FFF59D", "FixedSize": "1, 1", "StandsOn": "standing_surface",
+    "Layer": "Lighting", "Color": "#FFF59D", "FixedSize": "1, 1", "StandsOn": ["standing_surface", "bedside_surface"],
     "Likes": { "single_sleeping_spot": 2, "double_sleeping_spot": 2, "giant_sleeping_spot": 2, "work_spot": 2 }
   },
   "wall_light": {

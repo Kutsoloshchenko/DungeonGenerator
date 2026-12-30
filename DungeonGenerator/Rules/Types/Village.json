@@ -1,5 +1,6 @@
 {
   // All sizes are in squares, without walls.
+  // Children are placed beside each object of their entry, such as the chairs of a table. Their Count is for each of them.
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [
@@ -74,8 +75,8 @@
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 } },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 1, "Max": 4 }, "Weight": 4 },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
+          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 1, "Max": 4 } } ] },
         { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 3 },
         { "AnyOf": ["double_sitting_spot"], "Count": { "Max": 2 }, "Weight": 2 },
         { "AnyOf": ["storage"], "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
@@ -113,8 +114,8 @@
       ],
       "Objects": [
         { "AnyOf": ["work_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2 },
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Max": 3 }, "Weight": 3 },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
+          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 0, "Max": 2 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
         { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["food_clutter"], "Weight": 3 },
@@ -144,8 +145,8 @@
         { "Size": 3, "Weight": 15 }
       ],
       "Objects": [
-        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 2 }, "Weight": 3 },
+        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1,
+          "Children": [ { "AnyOf": ["bedside_surface"], "Count": { "Min": 0, "Max": 1 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
@@ -176,8 +177,8 @@
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 } },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 6 }, "Weight": 6 },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
+          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 6 } } ] },
         { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 2 },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["wall_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
