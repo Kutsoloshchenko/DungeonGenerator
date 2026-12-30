@@ -13,3 +13,6 @@ Samples/
 
 # Test results
 TestResults/
+
+# Saved houses of the tests, see TestHouse.cs
+DungeonGenerator.Tests/TestHouses/
