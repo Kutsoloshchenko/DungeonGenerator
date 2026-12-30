@@ -14,7 +14,8 @@ internal static class TextView
     /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
     /// % is the floor of a secret padding. + is a window.
     /// Below it is the same floor with its furniture. There, a letter is an object, a digit is a light, and empty
-    /// floor away from the walls is blank. Furniture hides the wall or window it stands at, and a light hides both.
+    /// floor away from the walls is blank. Furniture hides the wall or window it stands at. A light or a wall decoration
+    /// also hides the furniture below it.
     /// </summary>
     public static string Draw(MapPlan plan, int floor)
     {

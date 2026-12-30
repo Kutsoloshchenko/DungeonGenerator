@@ -68,7 +68,7 @@ public class LightPlacingServiceTests
         {
             Point square = Assert.Single(light.Squares);
             bool isOnTable = place.Objects.Exists(placed => placed.Item == "standing_surface" && placed.Squares.Contains(square));
-            bool isOnEmptyFloor = !place.GetSquares(rule => !rule.HangsOnWall && !rule.HangsFromCeiling && rule.Layer == ObjectLayer.Furniture)
+            bool isOnEmptyFloor = !place.GetSquares(rule => rule.Layer == ObjectLayer.Furniture)
                     .Contains(square)
                 && !place.Doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares).Contains(square);
             List<Point> outside = GetBeside(square).Except(place.Squares).ToList();

@@ -58,7 +58,7 @@ public sealed class RuleLoaderTests : IDisposable
     {
         Dictionary<string, ObjectRules> objects = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
-        Assert.Equal(45, objects.Count);
+        Assert.Equal(46, objects.Count);
         Assert.Equal(objects.Count, objects.Values.Select(rule => rule.Color).Distinct().Count());
         Assert.DoesNotContain(objects.Values, rule => rule.Layer == ObjectLayer.None);
         Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);

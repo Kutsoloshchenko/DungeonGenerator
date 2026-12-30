@@ -71,7 +71,7 @@ public class FurniturePlacingServiceTests
             plan.Stairs.Where(end => end.Floor == floor && squares.Overlaps(end.Squares)).ToList();
 
         static List<ObjectEntry> GetFurniture(List<ObjectEntry> entries) =>
-            entries.Where(entry => Shipped[entry.AnyOf[0]].Layer == ObjectLayer.Furniture).ToList();
+            entries.Where(entry => Shipped[entry.AnyOf[0]].Layer is ObjectLayer.Furniture or ObjectLayer.WallItems).ToList();
     }
 
     private static void ClearFurniture(MapPlan plan)

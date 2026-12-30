@@ -54,7 +54,7 @@ public static class RoomGenerator
 
         MapPlannerService planner = new(seed, resolved, rules);
         MapPlan plan = planner.Plan();
-        LayerFillingService layers = new(plan);
+        LayerFillingService layers = new(plan, objects);
         layers.AddPlan();
 
         new WindowPlacingService(seed, rules, plan).PlaceWindows();

@@ -75,7 +75,7 @@
     "Layer": "Furniture", "Color": "#008B8B", "BlocksMovement": true,
     "Likes": { "corner": 2, "wall": 1, "window": -1 }
   },
-  "wall_decoration": { "Layer": "Furniture", "Color": "#7FFFD4", "HangsOnWall": true },
+  "wall_decoration": { "Layer": "WallItems", "Color": "#7FFFD4", "HangsOnWall": true },
 
   // How clutter is placed is still open, so it only has a layer and a color.
   "general_clutter": { "Layer": "Clutter", "Color": "#B8C480" },
@@ -105,12 +105,13 @@
     "Likes": { "standing_surface": 2, "wall": -2 }
   },
 
-  "wall": { "Layer": "Architecture", "Color": "#3C3C3C" },
+  "outside_wall": { "Layer": "Architecture", "Color": "#3C3C3C" },
+  "inside_wall": { "Layer": "Architecture", "Color": "#6E6E6E" },
   "solid_floor": { "Layer": "Architecture", "Color": "#A8A8A8" },
   "difficult_floor": { "Layer": "Architecture", "Color": "#8B6B4A" },
-  "window": { "Layer": "Architecture", "Color": "#5AC8FA" },
-  "broken_window": { "Layer": "Architecture", "Color": "#2F7FA8" },
-  "battlement": { "Layer": "Architecture", "Color": "#A39BD0" },
+  "window": { "Layer": "WallItems", "Color": "#5AC8FA" },
+  "broken_window": { "Layer": "WallItems", "Color": "#2F7FA8" },
+  "battlement": { "Layer": "WallItems", "Color": "#A39BD0" },
   "door": { "Layer": "Architecture", "Color": "#FF8C00" },
   "double_door": { "Layer": "Architecture", "Color": "#C65D00" },
   "gate": { "Layer": "Architecture", "Color": "#7A3300" },

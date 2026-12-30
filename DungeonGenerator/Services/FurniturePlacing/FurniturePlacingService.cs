@@ -52,7 +52,7 @@ internal sealed class FurniturePlacingService(
 
         // Clutter has its own step after the furniture.
         foreach (ObjectEntry entry in entries.Where(entry =>
-            entry.AnyOf.TrueForAll(item => objects[item].Layer == ObjectLayer.Furniture)))
+            entry.AnyOf.TrueForAll(item => objects[item].Layer is ObjectLayer.Furniture or ObjectLayer.WallItems)))
         {
             counts[entry] = PlaceRequired(room, entry, random);
         }

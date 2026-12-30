@@ -18,7 +18,7 @@ internal sealed record TestHouse(string Name, TypeRules Rules, MapPlan Plan)
     /// <summary>The map as the generator returns it, made from the saved plan.</summary>
     public GeneratedMap GetMap()
     {
-        LayerFillingService layers = new(Plan);
+        LayerFillingService layers = new(Plan, RuleLoader.LoadObjects(RulesFolder.Shipped));
         layers.AddPlan();
         layers.AddWindows();
         layers.AddFurniture();

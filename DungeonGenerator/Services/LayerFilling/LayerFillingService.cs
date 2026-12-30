@@ -6,9 +6,11 @@ namespace DungeonGenerator;
 /// Fills the layers of every floor from the plan, one step at a time. Each generation step has its own method here, which
 /// is called when that step is finished. A later item replaces an earlier one on the same square of a layer.
 /// </summary>
-internal sealed class LayerFillingService(MapPlan plan)
+/// <param name="objects">The items of Objects.json, for their layers.</param>
+internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, ObjectRules> objects)
 {
-    private const string Wall = "wall";
+    private const string OutsideWall = "outside_wall";
+    private const string InsideWall = "inside_wall";
     private const string Floor = "solid_floor";
 
     /// <summary>The item ID on each square, by floor and layer.</summary>
@@ -20,22 +22,21 @@ internal sealed class LayerFillingService(MapPlan plan)
     {
         List<PlannedCorridor> passages = [.. plan.Hallways, .. plan.Corridors];
 
-        plan.Rooms.ForEach(room => AddArchitecture(room.Floor, Wall, room.WallSquares));
-        passages.ForEach(passage => AddArchitecture(passage.Floor, Wall, passage.WallSquares));
-        plan.Paddings.ForEach(padding => AddArchitecture(padding.Floor, Wall, SquareGeometry.GetSquares([padding.Bounds])));
-        plan.SolidWalls.ForEach(wall => AddArchitecture(wall.Floor, Wall, wall.Squares));
+        foreach (int floor in _floors.Keys)
+        {
+            AddWalls(floor);
+        }
 
-        plan.Rooms.ForEach(room => AddArchitecture(room.Floor, Floor, room.FloorSquares));
-        passages.ForEach(passage => AddArchitecture(passage.Floor, Floor, passage.Squares.Except(passage.WallSquares)));
-        plan.Paddings.ForEach(padding => AddArchitecture(
+        plan.Rooms.ForEach(room => Add(room.Floor, Floor, room.FloorSquares));
+        passages.ForEach(passage => Add(passage.Floor, Floor, passage.Squares.Except(passage.WallSquares)));
+        plan.Paddings.ForEach(padding => Add(
             padding.Floor, Floor, SquareGeometry.GetSquares([Rectangle.Inflate(padding.Bounds, -1, -1)])));
 
         plan.Rooms.ForEach(room => AddDoors(room.Floor, room.Connections));
         passages.ForEach(passage => AddDoors(passage.Floor, passage.Connections));
-        plan.Stairs.ForEach(stairs => AddArchitecture(stairs.Floor, stairs.Item, stairs.Squares));
+        plan.Stairs.ForEach(stairs => Add(stairs.Floor, stairs.Item, stairs.Squares));
     }
 
-    /// <summary>Replaces the walls that got a window.</summary>
     public void AddWindows()
     {
         plan.Rooms.ForEach(room => AddWindows(room.Floor, room.Windows));
@@ -44,14 +45,14 @@ internal sealed class LayerFillingService(MapPlan plan)
 
     public void AddFurniture()
     {
-        plan.Rooms.ForEach(room => AddObjects(room.Floor, ObjectLayer.Furniture, room.Objects));
-        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, ObjectLayer.Furniture, hallway.Objects));
+        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Objects));
+        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Objects));
     }
 
     public void AddLights()
     {
-        plan.Rooms.ForEach(room => AddObjects(room.Floor, ObjectLayer.Lighting, room.Lights));
-        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, ObjectLayer.Lighting, hallway.Lights));
+        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Lights));
+        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Lights));
     }
 
     /// <summary>The map with everything that was added.</summary>
@@ -59,29 +60,41 @@ internal sealed class LayerFillingService(MapPlan plan)
         floor => floor.Key,
         floor => new GeneratedFloor(
             floor.Value.ToDictionary(layer => layer.Key, layer => (IReadOnlyDictionary<Point, string>)layer.Value),
-            [.. plan.Rooms.Where(room => room.Floor == floor.Key).Select(room => new GeneratedRoom(room.Name, room.Squares))])));
+            [
+                .. plan.Rooms.Where(room => room.Floor == floor.Key).Select(room => new GeneratedRoom(room.Name, room.Squares)),
+                .. plan.Hallways.Where(hallway => hallway.Floor == floor.Key)
+                    .Select(hallway => new GeneratedRoom(hallway.Name, hallway.Squares))
+            ])));
 
     private static Dictionary<ObjectLayer, Dictionary<Point, string>> MakeLayers() =>
         Enum.GetValues<ObjectLayer>().Where(layer => layer != ObjectLayer.None)
             .ToDictionary(layer => layer, _ => new Dictionary<Point, string>());
 
+    /// <summary>Makes every used square a wall. The floors replace the ones that are not.</summary>
+    private void AddWalls(int floor)
+    {
+        HashSet<Point> used = plan.GetUsedSquares(floor);
+        HashSet<Point> outside = SquareGeometry.GetOutside(used);
+
+        Add(floor, InsideWall, used);
+        Add(floor, OutsideWall, used.Where(square => SquareGeometry.Directions.Any(step => outside.Contains(square + step))));
+    }
+
     private void AddDoors(int floor, List<PlannedConnection> doors) =>
-        doors.ForEach(door => AddArchitecture(floor, door.Door, door.Squares));
+        doors.ForEach(door => Add(floor, door.Door, door.Squares));
 
     private void AddWindows(int floor, List<PlannedWindow> windows) =>
-        windows.ForEach(window => AddArchitecture(floor, window.Item, window.Squares));
+        windows.ForEach(window => Add(floor, window.Item, window.Squares));
 
-    private void AddObjects(int floor, ObjectLayer layer, List<PlannedObject> objects) =>
-        objects.ForEach(placed => Add(floor, layer, placed.Item, placed.Squares));
+    private void AddObjects(int floor, List<PlannedObject> placed) =>
+        placed.ForEach(item => Add(floor, item.Item, item.Squares));
 
-    private void AddArchitecture(int floor, string item, IEnumerable<Point> squares) =>
-        Add(floor, ObjectLayer.Architecture, item, squares);
-
-    private void Add(int floor, ObjectLayer layer, string item, IEnumerable<Point> squares)
+    /// <summary>Puts an item on its own layer.</summary>
+    private void Add(int floor, string item, IEnumerable<Point> squares)
     {
         foreach (Point square in squares)
         {
-            _floors[floor][layer][square] = item;
+            _floors[floor][objects[item].Layer][square] = item;
         }
     }
 }

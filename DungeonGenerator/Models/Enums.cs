@@ -44,6 +44,7 @@ public enum ObjectLayer
 {
     None,
     Architecture,
+    WallItems,
     Furniture,
     Clutter,
     Lighting

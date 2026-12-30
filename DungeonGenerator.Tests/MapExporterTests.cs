@@ -9,7 +9,7 @@ namespace DungeonGenerator.Tests;
 public class MapExporterTests
 {
     /// <summary>The layers as they are in a file, where the top one is first.</summary>
-    private static readonly string[] LayerNames = ["lighting", "clutter", "furniture", "architecture"];
+    private static readonly string[] LayerNames = ["lighting", "clutter", "furniture", "wallitems", "architecture"];
 
     private static readonly Dictionary<string, ObjectRules> Shipped = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
@@ -29,7 +29,8 @@ public class MapExporterTests
         {
             $"floor_{floor.Floor}_full.ora", $"floor_{floor.Floor}_architecture.ora", $"floor_{floor.Floor}_preview.png"
         });
-        IEnumerable<string> rooms = house.Plan.Rooms.Select(room => $"floor_{room.Floor}_{room.Name}.ora");
+        IEnumerable<string> rooms = house.Plan.Rooms.Select(room => $"floor_{room.Floor}_{room.Name}.ora")
+            .Concat(house.Plan.Hallways.Select(hallway => $"floor_{hallway.Floor}_{hallway.Name}.ora"));
 
         Assert.Equal(floors.Concat(rooms).Append("dictionary.json").Order(), house.Files.Keys.Order());
     });
@@ -63,9 +64,10 @@ public class MapExporterTests
         {
             Func<Point, string?>[] expected =
             [
-                square => FindObject(floor.Plan, floor.Floor, square, room => room.Lights, hallway => hallway.Lights),
+                square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Lighting),
                 _ => null,
-                square => FindObject(floor.Plan, floor.Floor, square, room => room.Objects, hallway => hallway.Objects),
+                square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Furniture),
+                square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.WallItems),
                 square => FindArchitecture(floor.Plan, floor.Floor, square)
             ];
             byte[] full = floor.Files[$"floor_{floor.Floor}_full.ora"];
@@ -76,7 +78,7 @@ public class MapExporterTests
             for (int i = 0; i < expected.Length; i++)
             {
                 Assert.Equal(Draw(size, expected[i]), layers[i].Pixels);
-                Assert.Equal(Draw(size, i == 3 ? expected[i] : _ => null), architecture[i].Pixels);
+                Assert.Equal(Draw(size, i >= 3 ? expected[i] : _ => null), architecture[i].Pixels);
             }
 
             string?[,] merged = Draw(size, square => expected.Select(find => find(square)).FirstOrDefault(item => item is not null));
@@ -107,15 +109,22 @@ public class MapExporterTests
     {
         var full = ImageReader.ReadLayers(floor.Files[$"floor_{floor.Floor}_full.ora"]);
 
-        Assert.All(floor.Plan.Rooms.Where(room => room.Floor == floor.Floor), room =>
+        IEnumerable<(string Name, HashSet<Point> Squares)> rooms =
+        [
+            .. floor.Plan.Rooms.Where(room => room.Floor == floor.Floor).Select(room => (room.Name, room.Squares)),
+            .. floor.Plan.Hallways.Where(hallway => hallway.Floor == floor.Floor).Select(hallway => (hallway.Name, hallway.Squares))
+        ];
+
+        Assert.All(rooms, room =>
         {
+            Rectangle bounds = SquareGeometry.GetBounds(room.Squares);
             var layers = ImageReader.ReadLayers(floor.Files[$"floor_{floor.Floor}_{room.Name}.ora"]);
 
             foreach ((var layer, var whole) in layers.Zip(full))
             {
                 Assert.Equal(
-                    Draw(room.Bounds.Size, square => room.Squares.Contains(square + (Size)room.Bounds.Location)
-                        ? whole.Pixels[square.X + room.Bounds.X, square.Y + room.Bounds.Y]
+                    Draw(bounds.Size, square => room.Squares.Contains(square + (Size)bounds.Location)
+                        ? whole.Pixels[square.X + bounds.X, square.Y + bounds.Y]
                         : null),
                     layer.Pixels);
             }
@@ -129,8 +138,8 @@ public class MapExporterTests
             using ZipArchive zip = new(new MemoryStream(file.Value));
             Assert.Equal(
                 [
-                    "mimetype", "stack.xml", "data/architecture.png", "data/furniture.png", "data/clutter.png",
-                    "data/lighting.png", "mergedimage.png", "Thumbnails/thumbnail.png"
+                    "mimetype", "stack.xml", "data/architecture.png", "data/wallitems.png", "data/furniture.png",
+                    "data/clutter.png", "data/lighting.png", "mergedimage.png", "Thumbnails/thumbnail.png"
                 ],
                 zip.Entries.Select(entry => entry.FullName));
 
@@ -176,14 +185,20 @@ public class MapExporterTests
         return pixels;
     }
 
-    /// <summary>The color of the furniture or light on a square. The last one is on top.</summary>
-    private static string? FindObject(MapPlan plan, int floor, Point square,
-        Func<PlannedRoom, List<PlannedObject>> ofRoom, Func<PlannedCorridor, List<PlannedObject>> ofHallway)
+    /// <summary>The color of the window, furniture or light on a square. There is never more than one in a layer.</summary>
+    private static string? FindObject(MapPlan plan, int floor, Point square, ObjectLayer layer)
     {
-        PlannedObject? found = plan.Rooms.Where(room => room.Floor == floor).SelectMany(ofRoom)
-            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(ofHallway))
-            .LastOrDefault(placed => placed.Squares.Contains(square));
-        return found is null ? null : Shipped[found.Item].Color;
+        List<PlannedRoom> rooms = plan.Rooms.Where(room => room.Floor == floor).ToList();
+        List<PlannedCorridor> hallways = plan.Hallways.Where(hallway => hallway.Floor == floor).ToList();
+        IEnumerable<PlannedObject> objects = rooms.SelectMany(room => room.Objects.Concat(room.Lights))
+            .Concat(hallways.SelectMany(hallway => hallway.Objects.Concat(hallway.Lights)));
+        IEnumerable<PlannedWindow> windows = rooms.SelectMany(room => room.Windows)
+            .Concat(hallways.SelectMany(hallway => hallway.Windows));
+
+        string? item = objects.Select(placed => (placed.Item, placed.Squares))
+            .Concat(windows.Select(window => (window.Item, window.Squares)))
+            .SingleOrDefault(placed => Shipped[placed.Item].Layer == layer && placed.Squares.Contains(square)).Item;
+        return item is null ? null : Shipped[item].Color;
     }
 
     /// <summary>The color of the architecture on a square. What replaces something else is looked up first.</summary>
@@ -194,8 +209,7 @@ public class MapExporterTests
         List<Rectangle> paddings = plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList();
 
         string? item = plan.Stairs.Find(stairs => stairs.Floor == floor && stairs.Squares.Contains(square))?.Item
-            ?? rooms.SelectMany(room => room.Windows).Concat(passages.SelectMany(passage => passage.Windows))
-                .FirstOrDefault(window => window.Squares.Contains(square))?.Item
+
             ?? rooms.SelectMany(room => room.Connections).Concat(passages.SelectMany(passage => passage.Connections))
                 .FirstOrDefault(door => door.Squares.Contains(square))?.Door;
 
@@ -206,12 +220,12 @@ public class MapExporterTests
             item = "solid_floor";
         }
 
-        if (item is null && (rooms.Exists(room => room.Squares.Contains(square))
-            || passages.Exists(passage => passage.Squares.Contains(square))
-            || paddings.Exists(padding => padding.Contains(square))
-            || plan.SolidWalls.Exists(wall => wall.Floor == floor && wall.Squares.Contains(square))))
+        HashSet<Point> used = plan.GetUsedSquares(floor);
+
+        if (item is null && used.Contains(square))
         {
-            item = "wall";
+            HashSet<Point> outside = SquareGeometry.GetOutside(used);
+            item = SquareGeometry.Directions.Any(step => outside.Contains(square + step)) ? "outside_wall" : "inside_wall";
         }
 
         return item is null ? null : Shipped[item].Color;

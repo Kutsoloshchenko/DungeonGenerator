@@ -13,22 +13,22 @@ public class GeneratedMapTests
     private static MapPlan Plan => Village.Value.Plan!;
 
     [Fact]
-    public void Every_floor_has_all_four_layers()
+    public void Every_floor_has_all_five_layers()
     {
         Assert.Equal((Plan.Width, Plan.Height), (Map.Width, Map.Height));
         Assert.Equal(Enumerable.Range(Plan.BottomFloor, Plan.TopFloor - Plan.BottomFloor + 1), Map.Floors.Keys.Order());
         Assert.All(Map.Floors.Values, floor => Assert.Equal(
-            [ObjectLayer.Architecture, ObjectLayer.Furniture, ObjectLayer.Clutter, ObjectLayer.Lighting],
+            [ObjectLayer.Architecture, ObjectLayer.WallItems, ObjectLayer.Furniture, ObjectLayer.Clutter, ObjectLayer.Lighting],
             floor.Layers.Keys.Order()));
     }
 
     [Fact]
     public void Every_step_adds_its_items() => Assert.All(
-        [ObjectLayer.Architecture, ObjectLayer.Furniture, ObjectLayer.Lighting],
+        [ObjectLayer.Architecture, ObjectLayer.WallItems, ObjectLayer.Furniture, ObjectLayer.Lighting],
         layer => Assert.Contains(Map.Floors.Values, floor => floor.Layers[layer].Count > 0));
 
     [Fact]
-    public void A_door_or_window_replaces_the_wall()
+    public void A_door_replaces_the_wall_and_a_window_is_above_it()
     {
         List<(int Floor, string Item, Point Square)> doors =
         [
@@ -47,18 +47,59 @@ public class GeneratedMapTests
 
         Assert.NotEmpty(doors);
         Assert.NotEmpty(windows);
-        Assert.All(doors.Concat(windows), placed => Assert.Equal(
-            placed.Item, Map.Floors[placed.Floor].Layers[ObjectLayer.Architecture][placed.Square]));
+        Assert.All(doors, door => Assert.Equal(
+            door.Item, Map.Floors[door.Floor].Layers[ObjectLayer.Architecture][door.Square]));
+        Assert.All(windows, window =>
+        {
+            Assert.Equal(window.Item, Map.Floors[window.Floor].Layers[ObjectLayer.WallItems][window.Square]);
+            Assert.Equal("outside_wall", Map.Floors[window.Floor].Layers[ObjectLayer.Architecture][window.Square]);
+        });
     }
 
     [Fact]
-    public void Every_room_is_listed_with_its_squares()
+    public void A_wall_is_outside_if_the_empty_space_around_the_floor_is_beside_it()
     {
-        Assert.Equal(Plan.Rooms.Count, Map.Floors.Values.Sum(floor => floor.Rooms.Count));
-        Assert.All(Plan.Rooms, planned =>
+        // Two rooms side by side, and a third one below that leaves a corner of the map empty.
+        MapPlan plan = new() { Width = 10, Height = 10 };
+        plan.Rooms.AddRange([
+            TestRooms.MakeRoom(new Rectangle(0, 0, 5, 5)), TestRooms.MakeRoom(new Rectangle(5, 0, 5, 5)),
+            TestRooms.MakeRoom(new Rectangle(0, 5, 5, 5))
+        ]);
+        LayerFillingService layers = new(plan, RuleLoader.LoadObjects(RulesFolder.Shipped));
+        layers.AddPlan();
+        IReadOnlyDictionary<Point, string> architecture = layers.GetMap().Floors[0].Layers[ObjectLayer.Architecture];
+
+        Assert.All(new Point[] { new(0, 0), new(2, 0), new(0, 4), new(9, 4), new(7, 4), new(4, 7) },
+            square => Assert.Equal("outside_wall", architecture[square]));
+
+        // The last one only touches the empty corner diagonally.
+        Assert.All(new Point[] { new(4, 2), new(5, 2), new(2, 4), new(2, 5), new(4, 4) },
+            square => Assert.Equal("inside_wall", architecture[square]));
+        Assert.Equal("solid_floor", architecture[new Point(2, 2)]);
+        Assert.DoesNotContain(new Point(7, 7), architecture.Keys);
+    }
+
+    [Fact]
+    public void Every_room_and_hallway_is_listed_with_its_squares()
+    {
+        List<TestHouse> houses = TestHouse.LoadAll();
+        Assert.Contains(houses, house => house.Plan.Hallways.Count > 0);
+
+        Assert.All(houses, house =>
         {
-            GeneratedRoom room = Assert.Single(Map.Floors[planned.Floor].Rooms, room => room.Name == planned.Name);
-            Assert.True(room.Squares.SetEquals(planned.Squares));
+            GeneratedMap map = house.GetMap();
+            List<(int Floor, string Name, HashSet<Point> Squares)> planned =
+            [
+                .. house.Plan.Rooms.Select(room => (room.Floor, room.Name, room.Squares)),
+                .. house.Plan.Hallways.Select(hallway => (hallway.Floor, hallway.Name, hallway.Squares))
+            ];
+
+            Assert.Equal(planned.Count, map.Floors.Values.Sum(floor => floor.Rooms.Count));
+            Assert.All(planned, place =>
+            {
+                GeneratedRoom room = Assert.Single(map.Floors[place.Floor].Rooms, room => room.Name == place.Name);
+                Assert.True(room.Squares.SetEquals(place.Squares));
+            });
         });
     }
 
