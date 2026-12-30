@@ -176,7 +176,8 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | furniture | giant_sleeping_spot | `#0F6B1E` | king's bed |
 | furniture | single_sitting_spot | `#FF69B4` | chair, stool, log |
 | furniture | double_sitting_spot | `#C2337F` | bench, couch, pew |
-| furniture | standing_surface | `#B5482A` | nightstand, table, shop counter |
+| furniture | standing_surface | `#B5482A` | table, shop counter |
+| furniture | bedside_surface | `#9C5FFF` | nightstand |
 | furniture | storage | `#FFC107` | chest, wardrobe, barrels |
 | furniture | work_spot | `#78303C` | stove, anvil, loom |
 | furniture | hearth | `#FF3B1F` | fireplace |
@@ -278,7 +279,7 @@ Holds only what pixels cannot show:
 ### Shapes
 
 - **Fixed:** the item always has the listed size and may be rotated by 90°.
-- **Continuous:** all pixels of one color that touch side by side are one object, in any shape. One pixel of `standing_surface` is a nightstand, two are always a table, and an L-shape can be a shop counter. Diagonal contact does not count. The type file sets how many pixels an object may have.
+- **Continuous:** all pixels of one color that touch side by side are one object, in any shape. One pixel of `standing_surface` is a small table, two are always one table, and an L-shape can be a shop counter. Diagonal contact does not count. The type file sets how many pixels an object may have.
 
 ### Architecture
 
@@ -305,6 +306,7 @@ Holds only what pixels cannot show:
 | single_sitting_spot | 1×1 | standing_surface 4, hearth 2, single_sitting_spot -1 | no | yes |
 | double_sitting_spot | 1×2 | hearth 3, standing_surface 2, centerpiece 2 | no | yes |
 | standing_surface | continuous | all sleeping spots 3, work_spot 2, wall -1 | no | yes |
+| bedside_surface | 1×1 | wall 1. Placed as a child of a bed (section 9) | no | yes |
 | storage | continuous | wall 100, storage 2, corner 1, window -1 | yes | yes |
 | work_spot | 1×1 | wall 100, standing_surface 2, hearth 2, window 1 | yes | yes |
 | hearth | 1×1 | wall 100, window -3, all sleeping spots -2 | yes | yes |
@@ -334,14 +336,14 @@ The numbers are a first guess, to be tuned with real rooms.
 
 ### Clutter
 
-All clutter is continuous and never blocks movement. On a `standing_surface` it is on top of it; anywhere else it is on the floor. The generator places each piece either fully on one standing surface or fully on empty floor.
+All clutter is continuous and never blocks movement. On a `standing_surface` or `bedside_surface` it is on top of it; anywhere else it is on the floor. The generator places each piece either fully on one standing surface or fully on empty floor.
 
 ### Lights
 
 | ID | Shape | Placed on | Likes and dislikes | Blocks movement |
 |---|---|---|---|---|
 | standing_light | 1×1 | empty floor | corner 2, all sleeping spots 1, both sitting spots 1 | yes |
-| surface_light | 1×1 | standing_surface | all sleeping spots 2, work_spot 2 | no |
+| surface_light | 1×1 | standing_surface or bedside_surface | all sleeping spots 2, work_spot 2 | no |
 | wall_light | 1×1 | wall square, also above furniture, never in a corner or at a window | wall_middle 2 | no |
 | ceiling_light | 1×1 | above anything inside the room, except stairs and ladders | standing_surface 2, wall -2 | no |
 
@@ -469,6 +471,11 @@ Each entry of `Objects` has these fields. They work like the ones of rooms:
 | `Count` | How many a room has. `Min` is 0 if left out: the object is optional. No `Max` means no limit, which suits decorations |
 | `Weight` | How often it is picked while the room is filled up. 0 if left out: only the `Min` is placed |
 | `Size` | The number of pixels in one continuous object, 1 if left out |
+| `Children` | Objects that stand beside this one, below. Left out: none |
+
+**Children:** objects that belong to another one, such as the chairs of a table. The object with the list is their parent. They are placed right after it, only on squares beside it, and their numbers count for each parent, not for the room. An entry in `Children` uses `AnyOf`, `Count` and `Size`. A missing `Max` of its `Count` means the same as its `Min`. `Weight` is not used, and children have no children of their own. The type file holds this list and not `Objects.json`, because a dining table needs more chairs than a kitchen table. An object can also be listed on its own, and then stands anywhere in the room.
+
+**Pillow:** the images do not say where the head of a bed is. With a bedside table, the head is at the end of the bed beside that table.
 
 `Objects` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built. An entry has only furniture or only clutter in its `AnyOf`.
 
@@ -533,8 +540,8 @@ A shortened `Village.json` with one room:
         { "Size": 3, "Weight": 15 }
       ],
       "Objects": [
-        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 2 }, "Weight": 3 },
+        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1,
+          "Children": [ { "AnyOf": ["bedside_surface"], "Count": { "Min": 0, "Max": 1 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
@@ -590,10 +597,10 @@ Windows by room, with the weights of each size:
 
 | Purpose | Per map | On floors | Size | Required | Optional | Fullness | Light coverage |
 |---|---|---|---|---|---|---|---|
-| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface, single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration, general_clutter, scientific_clutter, food_clutter | 25–40 | 4–8 |
-| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface | single_sitting_spot, storage, passable_decoration, food_clutter, general_clutter | 25–45 | 4–8 |
-| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot | standing_surface, storage, passable_decoration, scientific_clutter | 25–45 | 3–6 |
-| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface, single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 30–45 | 4–8 |
+| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface with 1–4 single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration, general_clutter, scientific_clutter, food_clutter | 25–40 | 4–8 |
+| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface with 0–2 single_sitting_spot | storage, passable_decoration, food_clutter, general_clutter | 25–45 | 4–8 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot, with 0–1 bedside_surface | storage, passable_decoration, scientific_clutter | 25–45 | 3–6 |
+| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface with 2–6 single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 30–45 | 4–8 |
 | Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 30–50 | 0–4 |
 | Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 25–45 | 0–4 |
 | Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–4 |
@@ -996,11 +1003,11 @@ Furniture is placed after the windows, one room at a time. Like the windows, thi
 **Steps for each room or hallway:**
 
 1. Mark the squares.
-2. Place the `Min` of every entry in `Objects`, in the order of the file. So a table comes before its chairs.
-3. Calculate how much of the floor is covered now. Roll the fullness between that and the `Max` of `Fullness`, or between its `Min` and `Max` if less than the `Min` is covered. If the `Max` is already reached, the room is finished. The rolled fullness, rounded down to whole squares, gives the number of squares that are left for more objects.
-4. Pick an entry by weight that is below its `Max` and has an object small enough for the squares that are left. Only such objects and sizes are rolled: with one square left, that can be a chair or a storage of one square, but not a bench. Place the object, and subtract its squares. Repeat until no square is left or no entry can be picked. An entry that finds no place in the room is not picked again. Clutter is left out here, because it is placed after the furniture.
+2. Place the `Min` of every entry in `Objects`, in the order of the file. Each object gets its children right after it is placed, before the next object.
+3. Calculate how much of the floor is covered now, children included. Roll the fullness between that and the `Max` of `Fullness`, or between its `Min` and `Max` if less than the `Min` is covered. If the `Max` is already reached, the room is finished. The rolled fullness, rounded down to whole squares, gives the number of squares that are left for more objects.
+4. Pick an entry by weight that is below its `Max` and has an object small enough for the squares that are left. Only such objects and sizes are rolled: with one square left, that can be a chair or a storage of one square, but not a bench. An entry with children is only picked if the object and the `Min` of its children are small enough together. Place the object and its children, and subtract their squares. Children above their `Min` are only added while there are squares left. Repeat until no square is left or no entry can be picked. An entry that finds no place in the room is not picked again. Clutter is left out here, because it is placed after the furniture.
 
-So only required objects can take a room over its `Max`. A room can end below its `Min` when nothing small enough is left to pick or finds a place.
+So only required objects and their children can take a room over its `Max`. A room can end below its `Min` when nothing small enough is left to pick or finds a place.
 
 **Placing one object:**
 
@@ -1010,6 +1017,8 @@ So only required objects can take a room over its `Max`. A room can end below it
 4. Pick the place with the highest sum of likes and dislikes. Between equal places, chance decides.
 
 If an object fits nowhere, smaller sizes are tried first, then the other IDs of its entry. If none fits, it is left out, with a warning if it was required.
+
+**Placing the children of an object:** for each entry in `Children`, roll a number between its `Min` and `Max`. Place that many in the same way as other objects, with one more rule: every square of a child shares a side with its parent. So a bench stands along a table, never with one end to it. If there is no place for the `Min`, there is a warning. If there is no place for more than that, the rest is left out without a warning.
 
 Stairs and ladders do not count as open squares, so nobody has to cross them to get past.
 
