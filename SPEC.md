@@ -7,8 +7,8 @@ Items marked **(proposed)** have not been discussed yet and are open to change.
 ## 1. Core rules
 
 - One pixel is one 5×5 ft grid square.
-- All dimensions include walls. A 7×9 room is a 7×9 image.
-- **Every room and hallway has its own walls.** Its outermost squares are its wall squares. The wall itself is only a thin line on their outer edge, so there is still space to stand on them, and a 7×9 room has 7×9 usable squares. Two rooms side by side have two wall squares between them, and the wall is the line where these meet.
+- **All sizes are without walls.** A size only counts usable squares, and a wall is a line with no width of its own. This is true for rooms, hallways, corridors and the whole map. A 7×9 room has 7×9 usable squares and is a 7×9 image, and two rooms that are 6 wide fit side by side in a map that is 12 wide.
+- **Every room and hallway has its own walls.** Its outermost squares are its wall squares. The wall itself is only a thin line on their outer edge, so these squares are usable and count in the size. Two rooms side by side have two wall squares between them, and the wall is the line where these meet.
 - Doors are in the wall squares too. A door between two rooms takes one square in each of them.
 - One item has one flat color. There is no shading, blending or facing information.
 - The image must be readable on its own, because artists may draw the same files by hand. The manifest (section 7) is an optional extra.
@@ -63,8 +63,8 @@ If a value is present, it is used. If it is not set, it takes the fixed default 
 | `NumberOfRooms` | 1 or more, for all floors together | rolled by type | Map |
 | `NumberOfSecretRooms` | 0 or more, on top of `NumberOfRooms` | rolled by type | Map |
 | `NumberOfSecretPaddings` | 0 or more. The map can get extra ones (section 10) | rolled by type | Map |
-| `MapHorizontalSize` | the most the map may be wide; it can come out smaller | worked out from the rooms (section 10) | Map |
-| `MapVerticalSize` | the most the map may be high; it can come out smaller | worked out the same way | Map |
+| `MapHorizontalSize` | the most the map may be wide, without walls; it can come out smaller | worked out from the rooms (section 10) | Map |
+| `MapVerticalSize` | the most the map may be high, without walls; it can come out smaller | worked out the same way | Map |
 | `ConnectionType` | Corridor, Adjacent | rolled from the types the type file lists | Map |
 | `MaxCorridorWidth` | 1 or more; takes the place of the `Max` of `CorridorWidth`, and lowers its `Min` if needed | taken from the type file | Map, on floors with Corridor |
 | `FloorShape` | Rectangle, LShape, TShape, UShape | rolled | Map, on floors with Adjacent |
@@ -215,7 +215,7 @@ Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`
 Each floor of the result has:
 
 - **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all five layers, even when one is empty.
-- **Rooms:** the name and the squares of each room and hallway, walls included. Secret rooms are listed too, paddings are not. No square is in two rooms.
+- **Rooms:** the name and all squares of each room and hallway, wall squares too. Secret rooms are listed too, paddings are not. No square is in two rooms.
 
 Each generation step adds its own items when it is finished:
 
@@ -415,8 +415,8 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `Scopes` | Scopes this type supports |
 | `NumberOfRooms` | Groups of room counts, each with a `Weight`, `Min` and `Max`. A group is picked by weight, then a count inside it |
 | `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. If left out or empty, the standard chances are used (section 10, "Secret rooms and padding"). For none, use a group from 0 to 0 |
-| `CorridorWidth` | Range for how wide corridors are, walls not included. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
-| `HallwayWidth` | Range for how wide hallways are, their own walls included, like rooms. At least 2, and stairs need 3. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
+| `CorridorWidth` | Range for how wide corridors are, without walls. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
+| `HallwayWidth` | Range for how wide hallways are, without walls. At least 2, and stairs need 3. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
 | `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall; left out means room count alone never adds one. Dead ends can still require one (section 10) |
 | `BottomFloor`, `TopFloor` | Ranges for the floor numbers |
@@ -450,9 +450,9 @@ Each entry in `Rooms`:
 | `PassThrough` | Whether a route to another room can lead through it; `false` makes it a dead end |
 | `HasEntrance` | Whether the map entrance is placed here |
 | `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. It only counts together with `PassThrough`: a dead end never gets stairs, even if this is `true`. Ladders do not need it (section 10, "Stairs between floors") |
-| `ShortSide`, `LongSide` | Size ranges, walls included |
+| `ShortSide`, `LongSide` | Size ranges, without walls |
 | `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
-| `MinArmWidth` | How wide each arm of an LShape room is at least, walls included. 2 if left out |
+| `MinArmWidth` | How wide each arm of an LShape room is at least, without walls. 2 if left out |
 | `Doors` | Door IDs this room allows, for a secret room `secret_door`. If left out or empty, the `Doors` of the type is used |
 | `MaxWindows` | How many wall squares of this room can be windows, all together. 0 means none, left out means no limit |
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
@@ -931,7 +931,7 @@ Planning returns a `MapPlan`:
 | Room field | Meaning |
 |---|---|
 | ID, purpose, floor, secret or not | Which room it is |
-| Position, size, shape | Where it is on the map, walls included |
+| Position, size, shape | Where it is on the map, with its wall squares |
 | Floor squares | The squares that are not at a wall |
 | Wall squares | The other squares of the room, with corners, doors and windows. Things can stand on them, except on doors |
 | Connections | One per door: position, door kind, and whether it leads to a room, a corridor, a hallway or outside |
