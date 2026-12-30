@@ -10,6 +10,15 @@ The short version:
 - **You add** your own place types as JSON files, without rebuilding the library.
 - **You get back** the item on every square, layer by layer, which can also be saved as plain, color-coded pictures. It says what each square is for, and your game decides what it looks like.
 
+**Changed on 2026-12-30, if you used an earlier version:**
+
+- Every room has its own walls, so there are two wall squares between two rooms, and furniture can stand on them. [Walls](#walls) shows how to draw them.
+- `wall` is now `outside_wall` or `inside_wall`. The outside wall keeps the old color.
+- Windows and wall decorations moved to the new layer `wallitems`.
+- Hallways are now in the list of rooms, and have their own files.
+- In your own type files, raise `HallwayWidth` and `MinArmWidth` by 1. Leave the other sizes as they are: the rooms get more usable space.
+- A map size you set yourself should be a bit larger than before, because rooms no longer overlap at their walls.
+
 ## What you send
 
 **1. A seed:** a 64-bit integer (`long`). The library never makes up its own. The same seed, settings, type files and library version always give the same map.
@@ -84,7 +93,7 @@ All settings, with their "not set" values:
 }
 ```
 
-- One square is 5×5 ft, and all sizes are in squares with walls included. Corridor and hallway widths are the exception: they do not include walls.
+- One square is 5×5 ft, and all sizes are in squares, **without walls**. A wall is a line with no width of its own, so a 7×9 room has 7×9 usable squares. This is true for rooms, hallways, corridors and the whole map (see [Walls](#walls)).
 - `NumberOfRooms` is for all floors together. Floor 0 is the ground floor, and negative floors are underground.
 - `HiddenFloors` lists floors that only hold a secret room, such as a secret cellar. They are the floor just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none.
 - If no type file has the name in `Type`, one of the existing types is rolled instead. There is no warning, so check the spelling.
@@ -116,7 +125,7 @@ A small type that works with today's version:
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [{ "Weight": 1, "Min": 4, "Max": 7 }],
-  "HallwayWidth": { "Min": 2, "Max": 2 },
+  "HallwayWidth": { "Min": 3, "Max": 3 },
   "PreferHallways": true,
   "BottomFloor": { "Min": 0, "Max": 0 },
   "TopFloor": { "Min": 0, "Max": 1 },
@@ -179,7 +188,7 @@ A small type that works with today's version:
 |---|---|
 | `NumberOfRooms` | Groups of room counts. A group is picked by weight, then a number inside it |
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
-| `HallwayWidth`, `PreferHallways` | How wide hallways are, and whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
+| `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2, or 3 if stairs should fit. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
 | `Windows` | The kinds of windows this type uses. Empty means none |
 | `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` below, for each hallway |
 | `Count` | How many of this room a map has. No `Max` means no limit |
@@ -191,14 +200,15 @@ A small type that works with today's version:
 | `IsHall` | A large room with no special use. A floor that needs a way through can get one |
 | `MaxPerFloor`, `TopFloorOnly` | Limits for where a room can be |
 | `IsSecret` | The secret room of this type. Its size is also used for decoys |
-| `ShortSide`, `LongSide` | The size range, walls included |
+| `ShortSide`, `LongSide` | The size range, without walls |
+| `MinArmWidth` | How wide each arm of an L-shaped room is at least, without walls |
 | `MaxWindows` | How many wall squares of the room can be windows. 0 means none, left out means no limit |
 | `WindowSizes` | How often windows of 1, 2, 3 or 4 squares are picked. If left out, all are equally likely |
 | `Objects` | The furniture and clutter of the room. For each object, one ID from `AnyOf` is picked. `Count.Min` is what the room always has, and `Count.Max` the most it can have. `Weight` is how often the object is picked to fill the room up, and `Size` is how many squares it has, for objects without a fixed size |
-| `Fullness` | How much of the floor is covered, in percent. What a room always has is placed first, and the rest is rolled up to `Max` |
+| `Fullness` | How many of the squares of the room are covered, in percent. Wall squares count too. What a room always has is placed first, and the rest is rolled up to `Max` |
 | `HallwayObjects`, `HallwayFullness` | The same for each hallway. If left out, hallways stay empty |
 | `Lights` | The kinds of lights, how often each is picked, and the most a room can have of it (`Count.Max`) |
-| `LightCoverage` | How many lights a room gets, in percent of its floor squares and rounded up. With 5%, a room with 30 floor squares gets 2 |
+| `LightCoverage` | How many lights a room gets, in percent of its squares and rounded up. With 5%, a room with 30 squares gets 2 |
 | `HallwayLights`, `HallwayLightCoverage` | The same for each hallway. If left out, hallways have no lights |
 
 **Easy to miss**
@@ -210,10 +220,10 @@ A small type that works with today's version:
 - If you give an object a `Size`, give it a `Min` and a `Max`. Without a `Size`, it has 1 square.
 - If a room has no place for something it must have, the room stays, and you get a warning. This mostly happens with chairs in narrow dining rooms.
 - A table light needs a table in the room, so also list another kind of light. Very small rooms can have no place for any light.
-- Every room needs at least 4 free squares inside its walls, so 4×4 or 3×6 is the smallest. If a type allows less, the room is made larger, with a warning.
+- The smallest room is 3×3. If a type allows less, the room is made larger, with a warning.
 - Give at least one room a `Weight` and no `Count.Max`. Otherwise larger maps run out of rooms to pick, which is an error.
 - Adding a file can change which type a seed rolls if `Type` is not set.
-- Types with `Adjacent` floors work better with hallways, so give them a `HallwayWidth`. Without one, a floor can get more dead ends than its open rooms can connect, and the map fails. In a test, this happened to 167 of 1,000 maps of `Village` without its hallway.
+- Types with `Adjacent` floors work better with hallways, so give them a `HallwayWidth`. Without one, a floor can get more dead ends than its open rooms can connect, and the map fails. In an older test, this happened to 167 of 1,000 maps of `Village` without its hallway.
 
 **`Objects.json`** has the color of every ID, and says how furniture is placed: its size, whether it blocks the way, whether its front stays free, and what it likes to stand near. A chair, for example:
 
@@ -251,10 +261,27 @@ foreach (GeneratedRoom room in floor.Rooms)
 }
 ```
 
-- **Layers:** `Architecture`, `Furniture`, `Clutter` and `Lighting`. Every floor has all four, and `Clutter` is still empty. A square has at most one item in each layer.
+- **Layers:** `Architecture`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all five, and `Clutter` is still empty. A square has at most one item in each layer.
 - **Positions:** 0,0 is the top left square of the map, on every floor. `Point` is `System.Drawing.Point`, which is part of .NET and works on every system.
-- **Rooms:** their squares include the walls, so two rooms that share a wall both list it. Secret rooms are listed too. Hallways and decoys are only in the layers.
+- **Rooms:** every room and hallway with all its squares, wall squares too. No square is in two rooms. Secret rooms are listed too. Decoys are only in the layers.
 - **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item.
+
+### Walls
+
+Every room and hallway has its own walls. Its outermost squares are its **wall squares**, and the wall is a thin line on their outer edge:
+
+```
+ room A   room B
+. . # # | # # . .      # wall square    . floor
+. . # # | # # . .      | the wall
+```
+
+- **Where to draw a wall:** on every edge between a wall square and a square that is not in the same room. Between two rooms that is one line, in the middle of the two wall squares. `Rooms` tells you which room a square belongs to.
+- **Wall squares are normal space.** A bed or a wardrobe can stand on them, and nothing has to be shifted.
+- **Two kinds:** `outside_wall` borders the empty space around the house, and `inside_wall` is every other wall. If a square borders both, it is an `outside_wall`.
+- **Doors** have squares on both sides of the wall, one or more in each room. The door itself is on the line between them. Only the way in from outside has squares on one side. Nothing stands on the squares of a door, except things that hide a secret door.
+- **Windows and wall decorations** are on the layer `WallItems`, on a wall square. The wall is still on `Architecture` below them, and furniture can stand on the same square.
+- **Wall squares that belong to no room** are decoys or solid wall. Fill them in, because nobody can stand there.
 
 ### The model
 
@@ -268,7 +295,7 @@ public sealed record GeneratedFloor(
 
 public sealed record GeneratedRoom(string Name, HashSet<Point> Squares);
 
-public enum ObjectLayer { None, Architecture, Furniture, Clutter, Lighting }
+public enum ObjectLayer { None, Architecture, WallItems, Furniture, Clutter, Lighting }
 ```
 
 **`dictionary.json`** is this same object, saved by the test app next to the images of each map. Shortened, it looks like this:
@@ -276,16 +303,17 @@ public enum ObjectLayer { None, Architecture, Furniture, Clutter, Lighting }
 ```json
 {
   "Width": 17,
-  "Height": 11,
+  "Height": 13,
   "Floors": {
     "0": {
       "Layers": {
-        "Architecture": { "5, 0": "wall", "7, 0": "door", "8, 0": "window" },
-        "Furniture": { "7, 2": "standing_surface" },
+        "Architecture": { "0, 0": "outside_wall", "1, 0": "door", "2, 3": "inside_wall", "1, 1": "solid_floor" },
+        "WallItems": { "0, 2": "window" },
+        "Furniture": { "3, 2": "standing_surface" },
         "Clutter": {},
-        "Lighting": { "9, 1": "standing_light" }
+        "Lighting": { "3, 5": "wall_light" }
       },
-      "Rooms": [ { "Name": "LivingRoom1", "Squares": [ "5, 0", "6, 0" ] } ]
+      "Rooms": [ { "Name": "LivingRoom1", "Squares": [ "0, 0", "1, 0" ] } ]
     }
   }
 }
@@ -306,19 +334,19 @@ For now, the library only returns the two settings files, and the test app makes
 | File | Content |
 |---|---|
 | `floor_0_full.ora` | A whole floor with everything in it |
-| `floor_0_architecture.ora` | The same floor with only walls, floors, doors, windows and stairs |
-| `floor_0_Bedroom1.ora`, ... | One file for each room, walls included. Hallways and decoys are only on the floor images |
+| `floor_0_architecture.ora` | The same floor with only walls, floors, doors and stairs, and what is on the walls |
+| `floor_0_Bedroom1.ora`, ... | One file for each room and hallway, with its wall squares. Decoys are only on the floor images |
 | `floor_0_preview.png` | The whole floor, enlarged, only for people to look at |
 | `dictionary.json` | The map as JSON, exactly the object you get in code. Only the test app writes it |
 | `manifest.json` (not built yet) | What pixels cannot show: room purposes, positions, what doors and stairs lead to |
 | `GenerationSettings.input.json` | Your settings, exactly as you passed them in |
 | `GenerationSettings.resolved.json` | Your settings with every rolled value filled in. With the same seed, they give the same map again |
 
-`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has four layers: `architecture`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
+`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has five layers: `architecture`, `wallitems`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
 
 - **Floors:** all floors of a map have the same image size, so they lie exactly on top of each other. A smaller floor has transparent space around it. The first floor below the ground is `floor_-1`.
-- **Room files:** they are only as large as the room. Two rooms that share a wall both have it, with its doors.
-- **Reading a file:** use the separate layers, because in the merged image and the preview a light hides its table. The `clutter` layer is always there, but still empty.
+- **Room files:** they are only as large as the room. Each has its own walls, and its own side of the doors.
+- **Reading a file:** use the separate layers, because in the merged image and the preview a light hides its table, and furniture hides the wall and the window behind it. The `clutter` layer is always there, but still empty.
 
 ### The pictures are ambiguous on purpose
 
@@ -339,7 +367,7 @@ To prepare, your game needs:
 - **A reader for the layers,** if you use the images. Colors are flat and unique, so match the exact RGB value.
 - **Tolerance for unknown layers.** `traps`, `enemies` and `loot` are planned for later.
 
-**Which way furniture faces** is not in the picture, but your game can work it out for `storage`, `work_spot` and `hearth`. Their back is the longest side that lies fully against a wall, and the front is the side opposite. The library keeps the squares in front of them free of anything that blocks the way. A square object in a corner has two possible backs. Use the one whose front is free, and if both are, either is fine. Without a wall behind it, use a side that is free. For other furniture, your game decides.
+**Which way furniture faces** is not in the picture, but your game can work it out for `storage`, `work_spot` and `hearth`. Their back is the longest side that lies fully on the edge of the room, and the front is the side opposite. The library keeps the squares in front of them free of anything that blocks the way. A square object in a corner has two possible backs. Use the one whose front is free, and if both are, either is fine. Without a wall behind it, use a side that is free. For other furniture, your game decides.
 
 **Lights are only places.** A pixel does not say how bright a light is, so a candle and a table lamp look the same. Your game decides that, and which lights are on. A `surface_light` is drawn above its table, and a `ceiling_light` can be above anything, both on the `lighting` layer. A `hearth` counts as a light too.
 
@@ -357,7 +385,7 @@ The library goes from the big decisions to the small ones:
 6. **Leftover space:** turn it into decoys, cut it off, or make it solid wall.
 7. **Connections:** add doors and the way in.
 8. **Windows:** add them to the outside walls, from floor 0 up. All windows in one wall of a room have the same size and are spread evenly. Secret rooms and decoys never have any.
-9. **Furniture:** place what each room and hallway must have, then more until it is as full as wanted. Each object goes to the place it likes best, such as beds at a wall and chairs at a table. Everything can be reached, and the squares in front of doors stay empty.
+9. **Furniture:** place what each room and hallway must have, then more until it is as full as wanted. Each object goes to the place it likes best, such as beds at a wall and chairs at a table. Everything can be reached, and the squares of doors stay empty.
 10. **Lights:** divide each room into as many zones as it should have lights, and give each zone one, in a place that suits it. A table light goes on a table, and a torch in the middle of a free wall.
 11. **Clutter** (not built yet).
 
@@ -366,17 +394,17 @@ There are two kinds of layout. One map can use both, such as a house with caves 
 | | `Adjacent` | `Corridor` |
 |---|---|---|
 | Good for | places that were built, such as houses, cellars and crypts | caves and other wild places |
-| Rooms | share walls and fill the floor | stand apart, joined by corridors |
+| Rooms | stand wall to wall and fill the floor | stand apart, joined by corridors |
 | Dead ends | sit along the edge, so they never block the way | each has its own door to a corridor |
 | Room shapes | rectangles and L-shapes | also round rooms and caves |
 
 `Corridor` will be replaced by a new layout for wild places, with a new name. Please do not build on its details yet.
 
-**If the rooms do not fit,** you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. In a test with maps of at most 14 x 12 squares, this happened to 158 of 1,000 villages. Leave the size out if you do not need a certain one.
+**If the rooms do not fit,** you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. In a test with maps of at most 13 x 12 squares and only stairs, this happened to 79 of 300 villages. At 11 x 10, it was 148. Leave the size out if you do not need a certain one.
 
 On `Adjacent` floors:
 
-- **Room sizes:** a normal room can come out up to 2 squares larger on a side than its type allows, because neighbors share walls.
+- **Room sizes:** a normal room can come out up to 2 squares larger on a side than its type allows, so that no gaps are left between neighbors.
 - **Stairs** go in a hallway, a hall or another room with `AllowStairs`. If there is no place, the floor gets a landing, a small extra hallway at its edge. It can stick out of the house like a small tower.
 - **Ladders** are used if stairs do not fit, and some are rolled. If the only place left is a dead end, you get a warning.
 - **Irregular shapes:** if a part of a floor is cut off, you get a warning, because the outline of that floor can be irregular.
@@ -386,60 +414,59 @@ On `Adjacent` floors:
 Proof of concept: real output of the current version, drawn as text by our test app. This is the ground floor of a village house with seed 9. The same seed may give a different map in later versions.
 
 ```
-Floor 0, 13 x 14
-= Hallway1, 2 wide
-A LivingRoom1, 8 x 10, LShape
-B Kitchen1, 5 x 7, Rectangle
-C DiningRoom1, 6 x 6, Rectangle
-E Storage1, 4 x 5, Rectangle
+Floor 0, 17 x 13
+= Hallway1, 3 wide
+A LivingRoom1, 10 x 8, LShape
+B Kitchen1, 7 x 5, Rectangle
+C DiningRoom1, 7 x 5, Rectangle
+E Storage1, 5 x 5, Rectangle
 % Secret padding, 5 x 5
 stairs_up to floor 1
-##+++###+++##
-DAAAAAA#CCCC#
-#AAAAAAOCCCC+
-+AA#####CCCC+
-+AA#BBBOCCCC#
-+AA#BBB####+#
-+AAOBBB####..
-#AA#BBBO==+..
-#AA#BBB#UU#..
-#D#########..
-#EE#%%%#.....
-#EE#%%%#.....
-#EE#%%%#.....
-########.....
+#D##+++#####+++##
+#AAAAAAAAOOCCCCC#
++AA########CCCCC+
++A#########CCCCC#
++AOOBBBBBOO##++##
++A##BBBBB####....
+#A##BBBBBOOUU....
+###D#######+#....
+###D######.......
+#EEE##%%%#.......
+#EEE##%%%#.......
+#EEE##%%%#.......
+##########.......
 ```
 
-`#` wall, `D` door, `O` open doorway, `+` window, `U` stairs up, `=` hallway, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
+`#` wall square, `D` door, `O` open doorway, `+` window, `U` stairs up, `=` hallway, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
 
-The living room (A) is L-shaped around the kitchen, with the way in at the top left. The stairs stand in a small hallway that sticks out on the right. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
+The living room (A) is L-shaped around the kitchen, with the way in at the top left. The walls between two rooms are two squares thick, one for each room, and so are the doors. The stairs stand in a small hallway that sticks out on the right. It is so small that nearly all its squares are wall squares. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
-The same floor with its furniture and lights. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light on a table hides the letter of the table:
+The same floor with its furniture and lights. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`:
 
 ```
-A blocking_decoration, 1
-C single_sitting_spot, 3
-E standing_surface, 3
-F storage, 2
-G wall_decoration, 1
-H work_spot, 1
-1 standing_light, 1
-2 surface_light, 1
-3 wall_light, 3
-##+++###+++##
-D      # CC #
-# EEE  O EE +
-+ C##### 2E +
-+ G#   O    #
-+AG# E ####+#
-+A O E3####..
-#3 # E O 1+..
-# F#  H#UU#..
-#D#########..
-# F#%%%#.....
-#3F#%%%#.....
-# F#%%%#.....
-########.....
+A double_sitting_spot, 1
+C hearth, 1
+E passable_decoration, 3
+F single_sitting_spot, 10
+G standing_surface, 4
+H storage, 8
+I wall_decoration, 3
+J work_spot, 2
+2 surface_light, 2
+3 wall_light, 5
+CDIIFF+###H#+++##
+AE FGGGF OO     #
+A  ###3####FF FF+
++ I#######I2GG2G#
++ OO  EE OO##FF##
++ ##E  G 3#3#....
+# #3 G G OOUU....
+H#HDJGJGHH#+#....
+H#HD######.......
+H   ##%%%#.......
+H   3#%%%#.......
+#   H#%%%#.......
+H###H#####.......
 ```
 
 ## What works today
@@ -473,7 +500,7 @@ RoomGenerator.Generate(long seed, GenerationSettings settings, string rulesPath)
 - **`rulesPath`** is the `Rules` folder with your type files, and you always have to pass it. If it does not exist, you get an error and nothing is generated.
 - **The result** is a `GenerationResult` with the `Map`, `Files` (names and bytes) and `Warnings`. For now, the files are only the two settings files.
 - **Your settings object** is never changed, so you can use it again for the next seed.
-- **Errors:** wrong settings give an `ArgumentException`. A missing `Objects.json` gives a `FileNotFoundException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In a test with 1,000 villages for each size, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
+- **Errors:** wrong settings give an `ArgumentException`. A missing `Objects.json` gives a `FileNotFoundException`. A map that cannot be planned gives a `MapPlanningException`, which names the step that failed. The library does not try again on its own, so call it again with a new seed. In an older test with 1,000 villages for each number of rooms, none with up to 12 rooms failed, and 15 with 15 rooms did. The [known issues](KNOWN_ISSUES.md) list what makes a map more likely to fail. A single room gives a `NotSupportedException`, because it is not built yet.
 
 **To try it,** run the test app from the main folder of the project. It saves the images in `Output`, in a folder named after the seed, next to the built app (`DungeonGenerator.TestApp/bin/Debug/net10.0`). It also draws every floor as text, first the rooms and then the furniture with its lights, and lists the warnings. The number is the seed, and without it a random one is used. The settings are in `DungeonGenerator.TestApp/MapSettings.json`.
 
@@ -494,6 +521,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
 
 ```json
 {
+  // All sizes are in squares, without walls.
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [
@@ -512,7 +540,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     { "Weight": 15, "Min": 2, "Max": 2 }
   ],
   "CorridorWidth": { "Min": 1, "Max": 3 },
-  "HallwayWidth": { "Min": 2, "Max": 2 },
+  "HallwayWidth": { "Min": 3, "Max": 3 },
   "PreferHallways": true,
   "MinRoomsForHallway": 5,
   "BottomFloor": { "Min": -1, "Max": 0 },
@@ -558,7 +586,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "ShortSide": { "Min": 6, "Max": 8 },
       "LongSide": { "Min": 6, "Max": 10 },
       "Shapes": ["Rectangle", "LShape"],
-      "MinArmWidth": 2,
+      "MinArmWidth": 3,
       "Doors": ["open_doorway"],
       "MaxWindows": 8,
       "WindowSizes": [

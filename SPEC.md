@@ -795,7 +795,7 @@ The extra decoys and rooms come on top of the numbers that were set or rolled, a
 
 **Hallways and halls:**
 
-- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, has no purpose, and gets no file of its own, just like a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
+- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, and has no purpose. It does get a name, a place in the list of rooms and a file of its own, unlike a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
 - A **hall** is a large room with no special use. It counts as a room, and the type file defines it like any other, with `IsHall`.
 
 An `Adjacent` floor needs one of them in either of these cases:

@@ -1,13 +1,13 @@
 # Known issues
 
-Problems that are known and left as they are for now. Most were found in the two reviews of `Adjacent` floors on 2026-12-28. The seeds are for whole maps with `ConnectionType` `Adjacent`, unless a point says otherwise. A later version can give other maps for the same seeds.
+Problems that are known and left as they are for now. Most were found in the two reviews of `Adjacent` floors on 2026-12-28. The seeds are for whole maps with `ConnectionType` `Adjacent`, unless a point says otherwise. A later version can give other maps for the same seeds. The numbers and seeds are from before every room got its own walls on 2026-12-30, unless a point says otherwise.
 
 ## Maps that fail
 
 A map that cannot be planned gives a `MapPlanningException`. The library does not try again on its own. This is by design: the caller passes a new seed.
 
 - **Types without hallways:** more dead ends can be rolled than the open rooms on a floor can connect, if no hall is allowed there either. `Village` without its hallway failed in 167 of 1,000 maps, for example with seeds 3 and 35. Until this is fixed, give types with `Adjacent` floors a `HallwayWidth`. A possible fix is to never roll more dead ends than a floor can connect.
-- **Small map sizes:** with at most 14x12 squares, 158 of 1,000 maps of `Village` failed. Before its hallways were always 2 wide, it was 115.
+- **Small map sizes:** with at most 14x12 squares, 158 of 1,000 maps of `Village` failed. Since every room has its own walls, rooms need more space, so small sizes fail more often. Measured with stairs only, for 300 maps each: 12x11 went from 72 to 106 failed maps, and 11x10 from 105 to 148. 13x12 now fails 79 times. Without a set size, none of 1,000 failed.
 - **Large maps:** `Village` with 15 rooms failed in 39 of 2,000 maps, for example with seeds 16, 28 and 92. With default settings, or with 6, 9 or 12 rooms, it did not fail.
 - **Other settings, rarely:** 1 of 2,000 maps of `Village` failed in each of these cases:
   - the floors are set (seed 1770)
@@ -26,6 +26,7 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
   - **Fix:** it goes away when `Corridor` is replaced.
 - **Landings that stick out:** a landing for stairs or a ladder can look like a small tower beside the house. About 37% of default `Village` maps have a landing, and most landings stick out.
 - **Irregular floors:** leftover space that is cut off can leave a floor with an odd outline, with a warning. This happens in about 6% of default `Village` maps, and in about 20% with a UShape.
+- **Doors beside doors:** if a wall has no other place, a door can be beside another one, or even share a square with it. This happened on 4 of 2,879 floors, all of a type made for the tests. Measured with own walls.
 
 ## Type files are not checked
 
