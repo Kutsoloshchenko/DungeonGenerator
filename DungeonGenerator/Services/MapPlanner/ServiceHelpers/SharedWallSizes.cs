@@ -22,7 +22,8 @@ internal static class SharedWallSizes
         TypeRules larger = rules.Copy();
         larger.CorridorWidth = Add(new IntRange { Min = rules.CorridorWidth.Min ?? 1, Max = rules.CorridorWidth.Max }, 1);
 
-        // The layout counts these two without their walls, so 1 larger with both walls is 1 smaller without them.
+        // In the layout, walls take up squares, and these two only count the squares between them. A finished hallway of 3
+        // is 4 squares across in the layout. Two of those are walls, so 2 are left, which is 1 smaller.
         larger.HallwayWidth = Add(rules.HallwayWidth, -1);
         larger.Rooms = rules.Rooms.Select(room =>
         {

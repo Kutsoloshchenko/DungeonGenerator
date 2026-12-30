@@ -10,7 +10,7 @@ internal sealed class PlannedCorridor
 
     public int Floor { get; set; }
 
-    /// <summary>Every square, walls included. In the layout, where walls are shared, it is only the floor inside them.</summary>
+    /// <summary>Every square, wall squares too. In the layout, where walls are shared, it is only the floor inside them.</summary>
     public HashSet<Point> Squares { get; set; } = [];
 
     /// <summary>
@@ -19,7 +19,7 @@ internal sealed class PlannedCorridor
     /// </summary>
     public HashSet<Point> WallSquares { get; set; } = [];
 
-    /// <summary>With the walls for a hallway, and without them for a corridor, like in the type file.</summary>
+    /// <summary>Without walls, like in the type file. In the layout, a hallway is 1 narrower and a corridor 1 wider.</summary>
     public int Width { get; set; }
 
     /// <summary>Whether this is a landing: a small hallway for stairs or a ladder at the edge of a floor.</summary>

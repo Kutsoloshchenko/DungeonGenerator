@@ -19,13 +19,13 @@ internal sealed class PlannedRoom
     /// <summary>Whether this is a sealed decoy. It is planned like a secret room, and then listed as a padding.</summary>
     public bool IsPadding { get; set; }
 
-    /// <summary>Position and size, walls included.</summary>
+    /// <summary>Position and size, with its wall squares.</summary>
     public Rectangle Bounds { get; set; }
 
     /// <summary>The shape it should get. Once it has its place, the shape it has there.</summary>
     public RoomShape Shape { get; set; }
 
-    /// <summary>Every square of the room, walls included. In the layout, neighbors share the squares of a wall.</summary>
+    /// <summary>Every square of the room, wall squares too. In the layout, neighbors share the squares of a wall.</summary>
     // Not in the spec's table. Position, size and shape do not say which corner an LShape is missing.
     public HashSet<Point> Squares { get; set; } = [];
 

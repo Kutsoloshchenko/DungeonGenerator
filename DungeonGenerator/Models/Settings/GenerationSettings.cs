@@ -2,7 +2,7 @@ namespace DungeonGenerator;
 
 /// <summary>
 /// Says what to generate. Values that are not set are rolled from the seed or take a fixed default.
-/// All sizes are in grid squares (1 pixel = 5x5 ft) and include walls.
+/// All sizes are in grid squares (1 pixel = 5x5 ft), without walls: a wall is a line with no width of its own.
 /// </summary>
 public sealed class GenerationSettings
 {
@@ -19,10 +19,10 @@ public sealed class GenerationSettings
     /// <summary>Room scope only.</summary>
     public RoomShape Shape { get; set; } = RoomShape.None;
 
-    /// <summary>Room width. Room scope only.</summary>
+    /// <summary>Room width, without walls. Room scope only.</summary>
     public int? HorizontalSize { get; set; }
 
-    /// <summary>Room height. Room scope only.</summary>
+    /// <summary>Room height, without walls. Room scope only.</summary>
     public int? VerticalSize { get; set; }
 
     /// <summary>Total rooms on all floors. Halls count, hallways do not. Map scope only.</summary>
@@ -34,16 +34,16 @@ public sealed class GenerationSettings
     /// <summary>Sealed decoy spaces that look like secret rooms. Null means roll, 0 means none. Map scope only.</summary>
     public int? NumberOfSecretPaddings { get; set; }
 
-    /// <summary>The largest width of the map. It can come out smaller. Null means the rooms decide. Map scope only.</summary>
+    /// <summary>The largest width of the map, without walls. It can come out smaller. Null means the rooms decide. Map scope only.</summary>
     public int? MapHorizontalSize { get; set; }
 
-    /// <summary>The largest height of the map. It can come out smaller. Null means the rooms decide. Map scope only.</summary>
+    /// <summary>The largest height of the map, without walls. It can come out smaller. Null means the rooms decide. Map scope only.</summary>
     public int? MapVerticalSize { get; set; }
 
     /// <summary>How rooms are connected on floor 0 and up. Map scope only.</summary>
     public ConnectionType ConnectionType { get; set; } = ConnectionType.None;
 
-    /// <summary>The widest a corridor can be, walls not included. Null means the type file decides. Map scope only.</summary>
+    /// <summary>The widest a corridor can be, without walls. Null means the type file decides. Map scope only.</summary>
     public int? MaxCorridorWidth { get; set; }
 
     /// <summary>Outline of the largest floor. Map scope with adjacent rooms only.</summary>

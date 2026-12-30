@@ -1,4 +1,5 @@
 {
+  // All sizes are in squares, without walls.
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [

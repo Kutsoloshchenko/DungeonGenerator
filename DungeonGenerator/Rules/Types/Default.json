@@ -1,4 +1,6 @@
 {
+  // All sizes are in squares, without walls.
+
   // The starter table in the spec does not give the scopes, floor links, room shape, weights
   // or light kinds. The ones here are a choice.
   "Generator": "Rooms",

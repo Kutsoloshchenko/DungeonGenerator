@@ -30,11 +30,11 @@ public sealed class TypeRules
     public List<RoomCountGroup> NumberOfSecretPaddings { get; set; } = [];
 
     /// <summary>
-    /// How wide corridors are, walls not included. A missing Min means 1, and a missing Max means the same as Min.
+    /// How wide corridors are, without walls. A missing Min means 1, and a missing Max means the same as Min.
     /// </summary>
     public IntRange CorridorWidth { get; set; } = new();
 
-    /// <summary>How wide hallways are, walls included. At least 2, and stairs need 3. Empty means no hallways.</summary>
+    /// <summary>How wide hallways are, without walls. At least 2, and stairs need 3. Empty means no hallways.</summary>
     public IntRange HallwayWidth { get; set; } = new();
 
     /// <summary>

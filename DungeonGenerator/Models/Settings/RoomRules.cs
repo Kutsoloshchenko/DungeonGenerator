@@ -51,16 +51,16 @@ public sealed class RoomRules
     /// </summary>
     public bool AllowStairs { get; set; }
 
-    /// <summary>Length of the shorter side, walls included.</summary>
+    /// <summary>Length of the shorter side, without walls.</summary>
     public IntRange ShortSide { get; set; } = new();
 
-    /// <summary>Length of the longer side, walls included.</summary>
+    /// <summary>Length of the longer side, without walls.</summary>
     public IntRange LongSide { get; set; } = new();
 
     /// <summary>Allowed shapes. Round and Cave are not used on adjacent floors. Empty means a rectangle.</summary>
     public List<RoomShape> Shapes { get; set; } = [];
 
-    /// <summary>How wide each arm is at least if this room is an LShape, walls included.</summary>
+    /// <summary>How wide each arm is at least if this room is an LShape, without walls.</summary>
     public int MinArmWidth { get; set; } = 2;
 
     /// <summary>
