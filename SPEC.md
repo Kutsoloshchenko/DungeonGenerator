@@ -7,8 +7,9 @@ Items marked **(proposed)** have not been discussed yet and are open to change.
 ## 1. Core rules
 
 - One pixel is one 5×5 ft grid square.
-- All dimensions include walls. A 7×9 room is a 7×9 image with 5×7 squares inside the walls.
-- Walls, doors and windows are each one full pixel thick.
+- All dimensions include walls. A 7×9 room is a 7×9 image.
+- **Every room and hallway has its own walls.** Its outermost squares are its wall squares. The wall itself is only a thin line on their outer edge, so there is still space to stand on them, and a 7×9 room has 7×9 usable squares. Two rooms side by side have two wall squares between them, and the wall is the line where these meet.
+- Doors are in the wall squares too. A door between two rooms takes one square in each of them.
 - One item has one flat color. There is no shading, blending or facing information.
 - The image must be readable on its own, because artists may draw the same files by hand. The manifest (section 7) is an optional extra.
 - The same seed, settings, rule files and library version always give identical pixels.
@@ -124,11 +125,12 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 
 ## 4. Layers
 
-Bottom to top. All four exist in every file, even when empty.
+Bottom to top. All five exist in every file, even when empty.
 
 | Layer | Contains |
 |---|---|
-| `architecture` | Floors, walls, doors, windows, stairs and terrain. Each square is exactly one of these |
+| `architecture` | Floors, walls, doors, stairs and terrain. Each square is exactly one of these |
+| `wallitems` | What is on a wall: windows and wall decorations. The wall is on the layer below, and furniture can stand on the same square |
 | `furniture` | Everything placed in a room, including decorations |
 | `clutter` | Small items on a surface or on the floor |
 | `lighting` | Light sources |
@@ -147,12 +149,13 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 
 | Layer | ID | Color | Examples |
 |---|---|---|---|
-| architecture | wall | `#3C3C3C` | |
+| architecture | outside_wall | `#3C3C3C` | wall that borders the empty space around the floor |
+| architecture | inside_wall | `#6E6E6E` | every other wall |
 | architecture | solid_floor | `#A8A8A8` | planks, stone tiles |
 | architecture | difficult_floor | `#8B6B4A` | mud, broken tiles; slows movement |
-| architecture | window | `#5AC8FA` | |
-| architecture | broken_window | `#2F7FA8` | |
-| architecture | battlement | `#A39BD0` | opening in a wall for shooting through |
+| wallitems | window | `#5AC8FA` | |
+| wallitems | broken_window | `#2F7FA8` | |
+| wallitems | battlement | `#A39BD0` | opening in a wall for shooting through |
 | architecture | door | `#FF8C00` | |
 | architecture | double_door | `#C65D00` | |
 | architecture | gate | `#7A3300` | |
@@ -181,7 +184,7 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | furniture | burial_spot | `#6A1B9A` | coffin, sarcophagus |
 | furniture | passable_decoration | `#00FFFF` | rug, buckets |
 | furniture | blocking_decoration | `#008B8B` | spinning wheel, broken column |
-| furniture | wall_decoration | `#7FFFD4` | painting, banner, animal hide |
+| wallitems | wall_decoration | `#7FFFD4` | painting, banner, animal hide |
 | clutter | general_clutter | `#B8C480` | plates, tools, vases |
 | clutter | weapon_clutter | `#8FA3B8` | knives, swords |
 | clutter | scientific_clutter | `#1976D2` | scrolls, books |
@@ -211,16 +214,16 @@ Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`
 
 Each floor of the result has:
 
-- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all four layers, even when one is empty.
-- **Rooms:** the name and the squares of each room, walls included. Secret rooms are listed too, hallways and paddings are not.
+- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all five layers, even when one is empty.
+- **Rooms:** the name and the squares of each room and hallway, walls included. Secret rooms are listed too, paddings are not. No square is in two rooms.
 
 Each generation step adds its own items when it is finished:
 
 | Step | Adds |
 |---|---|
 | Map plan | architecture: walls, then floors, then doors, stairs and ladders |
-| Windows | architecture: a window replaces the wall on its square |
-| Furniture | furniture |
+| Windows | wallitems: the windows. The wall below them stays |
+| Furniture | furniture, and the wall decorations on wallitems |
 | Lights | lighting |
 | Clutter (later) | clutter |
 
@@ -241,20 +244,20 @@ The exporter is in the console app for now, and uses only the result and `Object
 | Scope | Files |
 |---|---|
 | Room | `room.ora` |
-| Map | For every floor: `floor_0_full.ora`, `floor_0_architecture.ora`, `floor_0_preview.png`, and one file for each room with its name (section 10, "Room names"): `floor_0_Bedroom1.ora`, `floor_0_Kitchen1.ora`, ... |
+| Map | For every floor: `floor_0_full.ora`, `floor_0_architecture.ora`, `floor_0_preview.png`, and one file for each room and hallway with its name (section 10, "Room names"): `floor_0_Bedroom1.ora`, `floor_0_Kitchen1.ora`, ... |
 
 The number after `floor_` is the floor number, so the first underground floor is `floor_-1_full.ora`. The names are the same when there is only one floor.
 
 Every run also returns `manifest.json` and two settings files: `GenerationSettings.input.json`, exactly as passed in by the caller, and `GenerationSettings.resolved.json`, with every field filled in.
 
 - **Full map:** all layers filled in.
-- **Architecture map:** the same map with only the `architecture` layer filled in. The other layers exist but are empty.
+- **Architecture map:** the same map with only the `architecture` and `wallitems` layers filled in, because the windows are on `wallitems`. The other layers exist but are empty.
 
 Both are always generated, and the consumer decides which to use.
 
 **Preview:** the whole floor as a normal PNG with all layers on top of each other, and each square enlarged to 32×32 pixels. It is only for people to look at.
 
-Each room file is an exact cut-out of its floor's full map. Pixels belonging to a neighboring room are left transparent. Corridors, hallways and secret padding appear only on the two floor maps. Secret rooms get their own file like any other room.
+Each room file is an exact cut-out of its floor's full map. Pixels belonging to a neighboring room are left transparent. Corridors and secret padding appear only on the two floor maps. Secret rooms and hallways get their own file like any other room.
 
 ## 7. Manifest
 
@@ -282,7 +285,7 @@ Holds only what pixels cannot show:
 | ID | Shape | Can be walked on |
 |---|---|---|
 | solid_floor, difficult_floor | any area | yes |
-| wall, water, chasm | any area | no |
+| outside_wall, inside_wall, water, chasm | any area | no |
 | bridge | any area; does not have to touch walls or other floors | yes |
 | window, broken_window, battlement | 1×1 to 1×4, in line with the wall | no |
 | door, open_doorway, secret_door | 1×1, in a wall | yes |
@@ -315,13 +318,13 @@ Holds only what pixels cannot show:
 
 | Name | Counts |
 |---|---|
-| `wall` | for each square beside a wall |
-| `touches_wall` | once, if any square is beside a wall. Beds use this, so that they can also stand with only the head at the wall |
-| `corner` | for each square where two walls meet |
-| `window` | for each square in front of a window. A window is also part of its wall |
+| `wall` | for each wall square it stands on |
+| `touches_wall` | once, if any square is a wall square. Beds use this, so that they can also stand with only the head at the wall |
+| `corner` | for each wall square where two walls meet |
+| `window` | for each square with a window. It is also a wall square |
 | an object ID | for each square near such an object: all points directly beside it, half two steps away, so with one square in between or diagonally, none further away |
 
-"Beside" means sharing a side, never diagonal, and always inside the same room. A door is not a wall, but a secret door counts as one, because it has `LooksLikeWall` in `Objects.json`. A square counts once for each kind of object, however many of that kind are near it.
+"Beside" means sharing a side, never diagonal, and always inside the same room. A door square is not a wall, but a secret door counts as one, because it has `LooksLikeWall` in `Objects.json`. A square counts once for each kind of object, however many of that kind are near it.
 
 There is no separate "must": 100 is large enough to win whenever there is such a place. If there is none, the object stands somewhere else, which is rare and looks like a quirk of the people who live there. Only objects that hang on a wall have a fixed rule: without a place on a wall, they are left out.
 
@@ -339,7 +342,7 @@ All clutter is continuous and never blocks movement. On a `standing_surface` it 
 |---|---|---|---|---|
 | standing_light | 1×1 | empty floor | corner 2, all sleeping spots 1, both sitting spots 1 | yes |
 | surface_light | 1×1 | standing_surface | all sleeping spots 2, work_spot 2 | no |
-| wall_light | 1×1 | empty floor pixel next to a wall, never in a corner or at a window | wall_middle 2 | no |
+| wall_light | 1×1 | wall square, also above furniture, never in a corner or at a window | wall_middle 2 | no |
 | ceiling_light | 1×1 | above anything inside the room, except stairs and ladders | standing_surface 2, wall -2 | no |
 
 The likes work like those of furniture, with one more name. `wall_middle` counts 1 in the middle of a free stretch of wall, and less in even steps towards its ends. A stretch is a row of squares along one wall, inside one zone (section 10, "Placing lights"), where a wall light can go. So corners, doors, windows and everything a wall light cannot share a square with end it. If a stretch has two middle squares, both count 1.
@@ -348,18 +351,18 @@ For a ceiling light, being directly above an object counts double, so 2 instead 
 
 The library does not know how bright a light is: a candle and a lamp are both a `surface_light`. The consumer decides that, and which lights are on.
 
-Wall lights and wall decorations are drawn on the floor pixel beside their wall, so it is clear which room they belong to.
+Wall lights and wall decorations are on a wall square of their own room, so it is clear which room they belong to. They hang above the floor, so the marks for furniture (section 10) do not matter for them, and they do not change any: furniture can stand below them. A wall square holds only one thing that hangs there: a window, a wall decoration or a wall light. They never hang at a door, except a secret one.
 
 ### Rules
 
-1. Every floor pixel directly in front of a door, double door, gate or open doorway stays empty. In front of a secret door, passable decorations, wall decorations, wall lights and clutter are allowed, so they can hide it. One square beside each staircase and ladder also stays empty.
+1. Every square of a door, double door, gate or open doorway stays empty. The squares next to it can be used. On a secret door, passable decorations, wall decorations, wall lights and clutter are allowed, so they can hide it. One square beside each staircase and ladder also stays empty.
 2. Every door, staircase and ladder, secret ones included, can be reached from every other one on the same floor without crossing anything that blocks movement. Movement is in four directions.
 3. All open squares of a room are connected, and every piece of furniture has at least one of them beside it. Things that hang on a wall or the ceiling do not need one.
 4. Two separate objects of the same ID never touch side by side, except fixed 1×1 items such as single sitting spots. This keeps the image readable without shading.
 5. Clutter and a surface light never share a pixel.
-6. Furniture, clutter and lights are only placed on `solid_floor` or `difficult_floor`.
+6. Furniture, clutter and lights are only placed on `solid_floor`, `difficult_floor` and wall squares. Solid wall that belongs to no room is never used.
 7. The number of lights depends on the size of the room and its `LightCoverage` (section 9). A hearth counts as a light, because it has `GivesLight` in `Objects.json`. Two lights are never less than 3 squares apart.
-8. Doors and windows are never in corners, and doors of any kind are never directly next to each other.
+8. Windows are never in corners. A door is only in a corner if there is no other place for it, and doors of any kind are never directly next to each other.
 9. A single room has at least one door. Windows appear only in types that allow them, and never underground.
 10. A door on a full map that borders empty space or the edge of the image leads outside. There is no separate entrance color.
 11. A closed area of floor with no door, stairs or ladder of any kind is secret padding.
@@ -413,7 +416,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `NumberOfRooms` | Groups of room counts, each with a `Weight`, `Min` and `Max`. A group is picked by weight, then a count inside it |
 | `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. If left out or empty, the standard chances are used (section 10, "Secret rooms and padding"). For none, use a group from 0 to 0 |
 | `CorridorWidth` | Range for how wide corridors are, walls not included. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
-| `HallwayWidth` | Range for how wide hallways are, walls not included. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
+| `HallwayWidth` | Range for how wide hallways are, their own walls included, like rooms. At least 2, and stairs need 3. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
 | `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall; left out means room count alone never adds one. Dead ends can still require one (section 10) |
 | `BottomFloor`, `TopFloor` | Ranges for the floor numbers |
@@ -449,12 +452,12 @@ Each entry in `Rooms`:
 | `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. It only counts together with `PassThrough`: a dead end never gets stairs, even if this is `true`. Ladders do not need it (section 10, "Stairs between floors") |
 | `ShortSide`, `LongSide` | Size ranges, walls included |
 | `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
-| `MinArmWidth` | How wide each arm of an LShape room is at least, walls not included. 1 if left out |
+| `MinArmWidth` | How wide each arm of an LShape room is at least, walls included. 2 if left out |
 | `Doors` | Door IDs this room allows, for a secret room `secret_door`. If left out or empty, the `Doors` of the type is used |
 | `MaxWindows` | How many wall squares of this room can be windows, all together. 0 means none, left out means no limit |
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
 | `Objects` | The furniture and clutter of the room, below |
-| `Fullness` | How much of the floor inside the walls is covered by objects, in percent. Only required objects can go over `Max` |
+| `Fullness` | How many of the squares of the room are covered by objects, in percent. Wall squares count too. Only required objects can go over `Max` |
 | `Lights` | The kinds of lights, a list with the fields of `Objects`. Only `AnyOf`, `Weight` and `Count.Max` are used |
 | `LightCoverage` | How many light pixels the room has, in percent of its floor squares. If left out, the room has no lights |
 
@@ -554,7 +557,7 @@ Sizes are short side × long side. "Required" objects have a `Count.Min` of 1 or
 
 #### Village
 
-Always `Adjacent` unless the settings ask for `Corridor`; cellars are always `Adjacent`, because they are built too. `BottomFloor` -1 to 0, `TopFloor` 0 to 2. Uses `door` and `window`. Prefers hallways, always 2 wide so that stairs fit in them, from 5 rooms on a floor, or fewer if dead ends would block it. Floor 0 is the largest. Maps are up to 2 times longer than wide, and rooms cover 40–70% of a corridor map. Corridors are 1–3 wide. The arms of an LShape LivingRoom are at least 2 wide.
+Always `Adjacent` unless the settings ask for `Corridor`; cellars are always `Adjacent`, because they are built too. `BottomFloor` -1 to 0, `TopFloor` 0 to 2. Uses `door` and `window`. Prefers hallways, always 3 wide so that stairs fit in them, from 5 rooms on a floor, or fewer if dead ends would block it. Floor 0 is the largest. Maps are up to 2 times longer than wide, and rooms cover 40–70% of a corridor map. Corridors are 1–3 wide. The arms of an LShape LivingRoom are at least 3 wide.
 
 Doors by room:
 
@@ -713,7 +716,7 @@ An additional floor is only added if a room can go there, and if there are enoug
 
 **Floors for secret rooms:** a floor that was added for a secret room gets a normal room if one can go there. If not, it becomes a hidden floor. If the caller set the floors and none of them can have the secret room, a rolled secret room is left out with a warning, and the resolved settings hold the lower number. One that the caller asked for is an error.
 
-**Smallest room:** every room has at least 4 free squares inside its walls, so it is at least 4×4 or 3×6. This is a rule of the code, not a setting. It is also true for secret rooms and paddings. If the range of a room allows less, that is a mistake in the type file. There is a warning, and the room starts at 3×6 if its range allows that, or at 4×4 if not, even if that is over its largest size.
+**Smallest room:** every room is at least 3×3. This is a rule of the code, not a setting. It is also true for secret rooms and paddings. If the range of a room allows less, that is a mistake in the type file. There is a warning, and the room is made larger.
 
 **Order of the rooms:** rooms are put on floors in this order, and in the same order when a floor cannot hold all of its rooms:
 
@@ -728,6 +731,12 @@ An additional floor is only added if a room can go there, and if there are enoug
 The largest floor gets the rooms its floor shape needs right after group 1, before any other floor gets a room from group 2 or 3. They are taken in the order above, and one of them must have `PassThrough`. If there are not enough rooms for this and for every floor, additional floors are left out, and then a rolled `NumberOfRooms` is raised.
 
 Then each floor that is still empty gets a room from group 2, or from group 3 if none can go there. Secret rooms and paddings do not fill a floor. The largest floor gets the most rooms; other floors only get more if there is no other place.
+
+**Own walls:** the rooms are laid out with shared walls: neighbors overlap by one square, as if the walls were drawn through the middle of these squares. Afterwards, one step splits every shared wall, so that each room and hallway gets its own. A room of the layout then becomes 1 smaller in each direction, and the rooms cover the same area without overlapping. So the layout works with every size 1 larger than in the settings and the type file, map sizes included. Every description of the layout in this section means shared walls. Everything after the split, such as doors, windows, furniture and the finished map, means own walls.
+
+A square belongs to a room after the split if it and the squares to its right, below it and diagonally between those were all part of the room before. This works for every shape. Stairs stay on their squares.
+
+A wall square of a room is a square that has a square of something else beside it. In an L-shaped room, the square at the inner corner only touches the outside diagonally, so it is a normal floor square.
 
 **Two workflows:** `Adjacent` and `Corridor` floors are built by separate workflows. The workflow is chosen once for each floor, and the steps inside it do not check the connection type again. Whatever both need is shared code.
 
@@ -923,13 +932,15 @@ Planning returns a `MapPlan`:
 |---|---|
 | ID, purpose, floor, secret or not | Which room it is |
 | Position, size, shape | Where it is on the map, walls included |
-| Floor squares | The squares inside the walls |
-| Wall squares | The other squares of the room: its walls with their corners, doors and windows |
+| Floor squares | The squares that are not at a wall |
+| Wall squares | The other squares of the room, with corners, doors and windows. Things can stand on them, except on doors |
 | Connections | One per door: position, door kind, and whether it leads to a room, a corridor, a hallway or outside |
 | Outside wall squares | Outside walls without the doors in them. Empty means the room has no outside wall |
 | Windows | Kind and squares of each window |
 
-Two rooms can share a wall without being connected.
+Two rooms can lie side by side without being connected. A door between two rooms has squares in both, and each room lists the ones in its own walls.
+
+**Outside and inside walls:** a wall square is an `outside_wall` if the empty space around the floor is beside it, and an `inside_wall` if not. A square that borders both is an `outside_wall`. The same rule is used for rooms, hallways, paddings and solid wall, on every floor, also underground.
 
 **Calculated once:** the floor and wall squares of a room or hallway are set when it gets its final place, and do not change after that. Every later step uses them and never works them out again. A door or window does not remove a square from the wall squares. The squares of doors and windows are listed on their own, so the plain wall is the wall squares without those.
 
@@ -939,7 +950,7 @@ Windows are added once the map plan is finished, and before anything is placed i
 
 **Which rooms:** every room and hallway on floor 0 and up that has an outside wall, unless its maximum is 0. Secret rooms and paddings never have windows. If `Windows` of the type is empty, there are none at all.
 
-**Free squares:** outside wall squares that are not a door and have no stairs or ladder directly inside. A corner of a room is never free. Furniture in front of windows is part of the furniture rules.
+**Free squares:** outside wall squares that are not a door and have no stairs or ladder on them. A corner of a room is never free. Furniture in front of windows is part of the furniture rules.
 
 **Steps for each room or hallway:**
 
@@ -974,13 +985,13 @@ Every room and hallway has a name that is unique on the map: its purpose and a n
 
 Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways are filled in the same way as rooms, with `HallwayObjects` and `HallwayFullness`. Corridors and paddings get no furniture.
 
-**Marks:** every floor square has one of three marks. A mark can only get stricter.
+**Marks:** every square of the room, wall squares included, has one of three marks. A mark can only get stricter.
 
 | Mark | What can go there | Squares |
 |---|---|---|
-| Closed | nothing | in front of all other doors, on stairs and ladders, on one square beside each staircase and ladder, and where something already stands |
-| Walkable | only things that do not block movement | in front of a door with `LooksLikeWall`, so a secret door, and the open front of an object |
-| Free | everything | the rest, also in front of windows |
+| Closed | nothing | on all other doors, on stairs and ladders, on one square beside each staircase and ladder, and where something already stands |
+| Walkable | only things that do not block movement | on a door with `LooksLikeWall`, so a secret door, and the open front of an object |
+| Free | everything | the rest, also at windows |
 
 **Steps for each room or hallway:**
 
@@ -1010,7 +1021,7 @@ The goal is lights in logical places, of kinds that suit the room, and roughly a
 
 **Steps for each room or hallway:**
 
-1. Roll the coverage from `LightCoverage`. That percentage of all floor squares, rounded up, is the number of lights the room should have. Furniture and windows make no difference.
+1. Roll the coverage from `LightCoverage`. That percentage of all squares of the room, rounded up, is the number of lights the room should have. Furniture and windows make no difference.
 2. Divide the floor squares into that many zones, as described below.
 3. Go through the zones in random order. A zone with an object that has `GivesLight`, such as a hearth, already has its light. Every other zone gets one light.
 4. If the `Min` of `LightCoverage` is above 0 and the room has no light at all, not even a hearth, there is a warning. If only some zones have none, there is no warning.
@@ -1019,7 +1030,7 @@ The goal is lights in logical places, of kinds that suit the room, and roughly a
 
 **Placing the light of a zone:**
 
-1. List every place in the zone for each entry of `Lights` that is below its `Max` (section 8). Standing and wall lights follow the marks and rules of furniture. Surface lights stand on furniture, and ceiling lights hang above it, so the marks do not matter for them, and they do not change any.
+1. List every place in the zone for each entry of `Lights` that is below its `Max` (section 8). Standing lights follow the marks and rules of furniture. Surface lights stand on furniture, and wall and ceiling lights hang above the floor, so the marks do not matter for them, and they do not change any.
 2. Drop each place that is less than 3 squares from another light, also from one in another zone or an object with `GivesLight`. The distance is counted in steps to the side, up or down, never diagonally.
 3. Pick one of the entries that still have a place, by weight. If there is none, the zone stays dark.
 4. The place with the highest sum of likes and dislikes wins. Between equal places, chance decides.
@@ -1050,7 +1061,7 @@ The new floor can be moved and mirrored, as long as it stays inside the largest 
 
 If a ladder was rolled, it starts at step 3. The only normal room on a floor counts as open, with or without a landing, so a landing can touch it and a ladder there needs no warning. It gets no stairs inside it unless it has both `PassThrough` and `AllowStairs`. Hidden floors keep their own rule for secret ladders.
 
-- **Landing:** a small hallway, not a room. It does not count towards `NumberOfRooms`. For stairs it has the stairs and the same space next to them to stand on, and is at least 2 wide, so the smallest one is 4×4 with its walls. For a ladder it has the ladder and one free square, so 3×4 with its walls. One landing can hold the stairs up and the stairs down.
+- **Landing:** a small hallway, not a room. It does not count towards `NumberOfRooms`. For stairs it has the stairs and the same space next to them to stand on, and is at least 2 wide, so the smallest one is 3×3 after the walls are split. For a ladder it has the ladder and one free square, so 2×3. One landing can hold the stairs up and the stairs down.
 - **Free squares:** stairs and ladders never split the free squares around them, so nobody has to cross them to get past. In a hallway 1 wide, a ladder stands at an end.
 - **Doors:** no door opens onto stairs or a ladder, on either floor. This includes the secret ladders of hidden floors, secret doors and the way into the map.
 
