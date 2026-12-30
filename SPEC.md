@@ -473,7 +473,7 @@ Each entry of `Objects` has these fields. They work like the ones of rooms:
 | `Size` | The number of pixels in one continuous object, 1 if left out |
 | `Children` | Objects that stand beside this one, below. Left out: none |
 
-**Children:** objects that belong to another one, such as the chairs of a table. The object with the list is their parent. They are placed right after it, only on squares beside it, and their numbers count for each parent, not for the room. An entry in `Children` uses `AnyOf`, `Count` and `Size`. A missing `Max` of its `Count` means the same as its `Min`. `Weight` is not used, and children have no children of their own. The type file holds this list and not `Objects.json`, because a dining table needs more chairs than a kitchen table. An object can also be listed on its own, and then stands anywhere in the room.
+**Children:** objects that belong to another one, such as the chairs of a table. The object with the list is their parent. They are placed right after it, only on squares beside it, and their numbers count for each parent, not for the room. An entry in `Children` uses `AnyOf`, `Count` and `Size`. A missing `Max` of its `Count` means the same as its `Min`. `Weight` is not used, and children have no children of their own. For now, only furniture can be a child, not clutter. The type file holds this list and not `Objects.json`, because a dining table needs more chairs than a kitchen table. An object can also be listed on its own, and then stands anywhere in the room.
 
 `Objects` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built. An entry has only furniture or only clutter in its `AnyOf`.
 

@@ -18,6 +18,9 @@ The short version:
 - Hallways are now in the list of rooms, and have their own files.
 - In your own type files, raise `HallwayWidth` and `MinArmWidth` by 1. Leave the other sizes as they are: the rooms get more usable space.
 - A map size you set yourself should be a bit larger than before, because rooms no longer overlap at their walls.
+- Objects can have `Children`, such as the chairs of a table. They always stand right beside it. Your own type files work without it.
+- New ID `bedside_surface` with the color `#9C5FFF`, for the small table beside a bed. Before, this was a `standing_surface` of one square.
+- If you have your own `Objects.json`, add `bedside_surface` to it, and make `StandsOn` a list: `["standing_surface", "bedside_surface"]`.
 
 ## What you send
 
@@ -146,8 +149,8 @@ A small type that works with today's version:
       "LongSide": { "Min": 9, "Max": 14 },
       "Shapes": ["Rectangle"],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 2, "Max": 4 }, "Weight": 1, "Size": { "Min": 2, "Max": 4 } },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 4, "Max": 8 }, "Weight": 3 },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 2, "Max": 4 }, "Weight": 1, "Size": { "Min": 2, "Max": 4 },
+          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 4 } } ] },
         { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 2 },
         { "AnyOf": ["wall_decoration"], "Weight": 1 }
       ],
@@ -205,7 +208,8 @@ A small type that works with today's version:
 | `MaxWindows` | How many wall squares of the room can be windows. 0 means none, left out means no limit |
 | `WindowSizes` | How often windows of 1, 2, 3 or 4 squares are picked. If left out, all are equally likely |
 | `Objects` | The furniture and clutter of the room. For each object, one ID from `AnyOf` is picked. `Count.Min` is what the room always has, and `Count.Max` the most it can have. `Weight` is how often the object is picked to fill the room up, and `Size` is how many squares it has, for objects without a fixed size |
-| `Fullness` | How many of the squares of the room are covered, in percent. Wall squares count too. What a room always has is placed first, and the rest is rolled up to `Max` |
+| `Children` | Part of an entry in `Objects`: furniture that belongs to it, such as the chairs of a table. It is placed right after its table, and every square of it touches the side of the table. `Count` is for each table, not for the room. Without a `Max`, it is the same as the `Min`. `Weight` is not used, and children cannot have children |
+| `Fullness` | How many of the squares of the room are covered, in percent. Wall squares count too. What a room always has is placed first, together with its children, and the rest is rolled up to `Max` |
 | `HallwayObjects`, `HallwayFullness` | The same for each hallway. If left out, hallways stay empty |
 | `Lights` | The kinds of lights, how often each is picked, and the most a room can have of it (`Count.Max`) |
 | `LightCoverage` | How many lights a room gets, in percent of its squares and rounded up. With 5%, a room with 30 squares gets 2 |
@@ -218,8 +222,8 @@ A small type that works with today's version:
 - Give at least one room `HasEntrance`, with a `Count.Min` of 1 and floor 0 in its `OnFloors`. If no such room is on floor 0, another room gets the way in, with a warning.
 - Clutter in `Objects` is skipped for now, and so are `pillar` and `difficult_floor`. You can already list them.
 - If you give an object a `Size`, give it a `Min` and a `Max`. Without a `Size`, it has 1 square.
-- If a room has no place for something it must have, the room stays, and you get a warning. This mostly happens with chairs in narrow dining rooms.
-- A table light needs a table in the room, so also list another kind of light. Very small rooms can have no place for any light.
+- If a room has no place for something it must have, the room stays, and you get a warning. The same goes for the `Min` of its children. This mostly happens with chairs in narrow dining rooms.
+- A table light needs a table or a bedside table in the room, so also list another kind of light. Very small rooms can have no place for any light.
 - The smallest room is 3×3. If a type allows less, the room is made larger, with a warning.
 - Give at least one room a `Weight` and no `Count.Max`. Otherwise larger maps run out of rooms to pick, which is an error.
 - Adding a file can change which type a seed rolls if `Type` is not set.
@@ -234,7 +238,7 @@ A small type that works with today's version:
 }
 ```
 
-It goes to tables first, then to a hearth, and keeps a little away from other chairs. You can change these numbers, or add your own furniture with a new ID and color. Your game then has to know the new color too. Every ID in a type file must be in `Objects.json`.
+It goes to tables first, then to a hearth, and keeps a little away from other chairs. As a child, it uses the same numbers to pick the best square beside its parent. You can change these numbers, or add your own furniture with a new ID and color. Your game then has to know the new color too. Every ID in a type file must be in `Objects.json`.
 
 All fields are in section 9 of the [spec](SPEC.md). The complete `Village.json` is [at the end](#full-example-villagejson).
 
@@ -444,24 +448,23 @@ The living room (A) is L-shaped around the kitchen, with the way in at the top l
 The same floor with its furniture and lights. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`:
 
 ```
-A double_sitting_spot, 1
 C hearth, 1
-E passable_decoration, 3
+E passable_decoration, 2
 F single_sitting_spot, 10
-G standing_surface, 4
-H storage, 8
-I wall_decoration, 3
-J work_spot, 2
+G standing_surface, 3
+H storage, 9
+I wall_decoration, 1
+J work_spot, 1
 2 surface_light, 2
 3 wall_light, 5
-CDIIFF+###H#+++##
-AE FGGGF OO     #
-A  ###3####FF FF+
-+ I#######I2GG2G#
-+ OO  EE OO##FF##
-+ ##E  G 3#3#....
-# #3 G G OOUU....
-H#HDJGJGHH#+#....
+#D##+++##H##+++##
+# EFGGGF OO     #
++  ##3F##H#F FFF+
++ #####HHH#2GG2G#
++ OO     OO##+FF#
++EI#     3#3#....
+# I3FG   OOUU....
+###D#GJ#HH#+#....
 H#HD######.......
 H   ##%%%#.......
 H   3#%%%#.......
@@ -522,6 +525,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
 ```json
 {
   // All sizes are in squares, without walls.
+  // Children are placed beside each object of their entry, such as the chairs of a table. Their Count is for each of them.
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [
@@ -596,8 +600,8 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 } },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 1, "Max": 4 }, "Weight": 4 },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
+          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 1, "Max": 4 } } ] },
         { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 3 },
         { "AnyOf": ["double_sitting_spot"], "Count": { "Max": 2 }, "Weight": 2 },
         { "AnyOf": ["storage"], "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
@@ -635,8 +639,8 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       ],
       "Objects": [
         { "AnyOf": ["work_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2 },
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Max": 3 }, "Weight": 3 },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
+          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 0, "Max": 2 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
         { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["food_clutter"], "Weight": 3 },
@@ -666,8 +670,8 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 3, "Weight": 15 }
       ],
       "Objects": [
-        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 2 }, "Weight": 3 },
+        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1,
+          "Children": [ { "AnyOf": ["bedside_surface"], "Count": { "Min": 0, "Max": 1 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "AnyOf": ["scientific_clutter"], "Weight": 1 }
@@ -698,8 +702,8 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 } },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 6 }, "Weight": 6 },
+        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
+          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 6 } } ] },
         { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 2 },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["wall_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
