@@ -32,8 +32,14 @@ internal static class TestHouseMaker
     private static MapPlan LoadHandMade(JToken saved, JsonSerializer serializer)
     {
         MapPlan plan = saved.ToObject<MapPlan>(serializer)!;
-        plan.Rooms.ForEach(room => new RoomPlace(room.Shape, room.Bounds, room.Squares).Fill(room));
-        plan.Hallways.ForEach(hallway => hallway.WallSquares = SquareGeometry.GetWalls(hallway.Squares));
+
+        foreach (PlannedRoom room in plan.Rooms)
+        {
+            room.WallSquares = SquareGeometry.GetWallSquares(room.Squares);
+            room.FloorSquares = [.. room.Squares.Except(room.WallSquares)];
+        }
+
+        plan.Hallways.ForEach(hallway => hallway.WallSquares = SquareGeometry.GetWallSquares(hallway.Squares));
         return plan;
     }
 }

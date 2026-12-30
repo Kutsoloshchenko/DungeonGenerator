@@ -68,6 +68,24 @@ public class ConnectionServiceTests
         Assert.Equal([2, 3], doors.Distinct().Order());
     }
 
+    [Fact]
+    public void A_door_is_only_in_a_corner_without_another_place()
+    {
+        // The long wall between the first two rooms is 7 squares, corners included. The third room only touches a corner.
+        for (long seed = 0; seed < 50; seed++)
+        {
+            MapPlan plan = MakePlan((0, new Rectangle(0, 0, 6, 8)), (0, new Rectangle(5, 0, 6, 8)), (0, new Rectangle(9, 7, 6, 6)));
+            Connect(TestFloors.MadeUpRules(), plan, largest: 0, seed);
+
+            Assert.All(GetDoors(plan.Rooms[0], to: 2), square => Assert.InRange(square.Y, 1, 5));
+            Assert.Equal([new Point(9, 6)], GetDoors(plan.Rooms[1], to: 3));
+        }
+
+        static List<Point> GetDoors(PlannedRoom room, int to) =>
+            Assert.Single(room.Connections, door => door.RoomId == to).Squares;
+    }
+
+    /// <summary>Neighbors share a wall, as they do before the walls are split.</summary>
     private static MapPlan MakePlan(params (int Floor, Rectangle Bounds)[] rooms) => new()
     {
         BottomFloor = 0,
@@ -84,8 +102,9 @@ public class ConnectionServiceTests
     private static List<string> Connect(TypeRules rules, MapPlan plan, int largest, long seed = 1)
     {
         GenerationSettings settings = new() { ConnectionType = ConnectionType.Adjacent };
-        ConnectionService connections = new(seed, largest, rules, FloorGenerators.Choose(seed, settings, rules), plan);
-        connections.AddStairs();
+        new StairsService(seed, largest, rules, plan).AddStairs();
+        WallSplitter.Split(plan);
+        ConnectionService connections = new(seed, rules, FloorGenerators.Choose(seed, settings, rules), plan);
         connections.AddDoors();
         connections.ShortenCorridors();
         connections.FinishOutside();

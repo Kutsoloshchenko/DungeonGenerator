@@ -8,6 +8,9 @@ namespace DungeonGenerator;
 /// </summary>
 public sealed class TypeRules
 {
+    /// <summary>The shortest side that a room can have.</summary>
+    private const int SmallestSide = 3;
+
     /// <summary>The algorithm that builds this type.</summary>
     public GeneratorKind Generator { get; set; } = GeneratorKind.None;
 
@@ -31,7 +34,7 @@ public sealed class TypeRules
     /// </summary>
     public IntRange CorridorWidth { get; set; } = new();
 
-    /// <summary>How wide hallways are, walls not included. Empty means no hallways.</summary>
+    /// <summary>How wide hallways are, walls included. At least 2, and stairs need 3. Empty means no hallways.</summary>
     public IntRange HallwayWidth { get; set; } = new();
 
     /// <summary>
@@ -124,11 +127,13 @@ public sealed class TypeRules
     }
 
     /// <summary>How many squares a map is too long or too short for LengthToWidth. 0 means it fits.</summary>
+    /// <param name="size">With shared walls.</param>
     // The spec only keeps the proportions where possible. If the rooms do not allow them, the closest ones are used.
     internal int GetLengthMiss(Size size)
     {
-        int shortSide = Math.Min(size.Width, size.Height);
-        int longSide = Math.Max(size.Width, size.Height);
+        // The finished map is 1 smaller in each direction, because the walls are split after the layout.
+        int shortSide = Math.Min(size.Width, size.Height) - 1;
+        int longSide = Math.Max(size.Width, size.Height) - 1;
         int tooShort = (LengthToWidth.Min * shortSide - longSide) ?? 0;
         int tooLong = (longSide - LengthToWidth.Max * shortSide) ?? 0;
         return Math.Max(0, Math.Max(tooShort, tooLong));
@@ -142,11 +147,12 @@ public sealed class TypeRules
     internal bool IsOpen(PlannedRoom room, IEnumerable<PlannedRoom> onFloor) => !room.IsSecret
         && (GetRoom(room.Purpose).PassThrough || onFloor.All(other => other == room || other.IsSecret));
 
+    internal TypeRules Copy() => (TypeRules)MemberwiseClone();
+
     internal RoomRules GetRoom(string purpose) => Rooms.First(room => room.Purpose == purpose);
 
     /// <summary>
-    /// Makes sure that every room has at least 4 free squares inside its walls. A smaller range is a mistake in the type
-    /// file, so it is raised to 3x6 if it allows that, and to 4x4 if not.
+    /// Makes sure that every room is at least 3x3. A range that allows less is a mistake in the type file, so it is raised.
     /// </summary>
     /// <returns>A warning for each room that was raised.</returns>
     internal List<string> EnlargeSmallRooms()
@@ -158,13 +164,12 @@ public sealed class TypeRules
             Size smallest = RoomPiece.GetSmallest(rule);
             Size largest = RoomPiece.GetLargest(rule);
 
-            if (smallest.Width > 2 && (smallest.Width - 2) * (smallest.Height - 2) >= 4)
+            if (smallest.Width >= SmallestSide)
             {
                 continue;
             }
 
-            Size needed = largest is { Width: >= 3, Height: >= 6 } ? new Size(3, 6) : new Size(4, 4);
-            smallest = new Size(Math.Max(smallest.Width, needed.Width), Math.Max(smallest.Height, needed.Height));
+            smallest = new Size(SmallestSide, Math.Max(smallest.Height, SmallestSide));
             rule.ShortSide = new IntRange { Min = smallest.Width, Max = Math.Max(largest.Width, smallest.Width) };
             rule.LongSide = new IntRange { Min = smallest.Height, Max = Math.Max(largest.Height, smallest.Height) };
             warnings.Add($"{rule.Purpose} can be too small in the type file. It is at least {smallest.Width} x {smallest.Height} instead.");

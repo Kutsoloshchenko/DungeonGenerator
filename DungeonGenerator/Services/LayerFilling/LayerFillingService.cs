@@ -20,15 +20,13 @@ internal sealed class LayerFillingService(MapPlan plan)
     {
         List<PlannedCorridor> passages = [.. plan.Hallways, .. plan.Corridors];
 
-        // All walls come before all floors, because the walls around a corridor can be on the floor of another one.
         plan.Rooms.ForEach(room => AddArchitecture(room.Floor, Wall, room.WallSquares));
-        plan.Hallways.ForEach(hallway => AddArchitecture(hallway.Floor, Wall, hallway.WallSquares));
-        plan.Corridors.ForEach(corridor => AddArchitecture(corridor.Floor, Wall, SquareGeometry.GetWalls(corridor.Squares)));
+        passages.ForEach(passage => AddArchitecture(passage.Floor, Wall, passage.WallSquares));
         plan.Paddings.ForEach(padding => AddArchitecture(padding.Floor, Wall, SquareGeometry.GetSquares([padding.Bounds])));
         plan.SolidWalls.ForEach(wall => AddArchitecture(wall.Floor, Wall, wall.Squares));
 
         plan.Rooms.ForEach(room => AddArchitecture(room.Floor, Floor, room.FloorSquares));
-        passages.ForEach(passage => AddArchitecture(passage.Floor, Floor, passage.Squares));
+        passages.ForEach(passage => AddArchitecture(passage.Floor, Floor, passage.Squares.Except(passage.WallSquares)));
         plan.Paddings.ForEach(padding => AddArchitecture(
             padding.Floor, Floor, SquareGeometry.GetSquares([Rectangle.Inflate(padding.Bounds, -1, -1)])));
 

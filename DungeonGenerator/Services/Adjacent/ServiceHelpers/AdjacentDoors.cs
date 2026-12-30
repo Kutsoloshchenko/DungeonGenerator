@@ -1,15 +1,14 @@
 namespace DungeonGenerator;
 
-/// <summary>Links the rooms and the hallways of one floor with doors in their shared walls. Planning step 14.</summary>
+/// <summary>Links the rooms and the hallways of one floor with doors in the walls between them. Planning step 14.</summary>
 internal sealed class AdjacentDoors(TypeRules rules, DoorPlanner doors)
 {
-    // Neighbors without a door between them. Doors of different pairs are never next to each other, because
-    // there is always the end of another wall between them. So one door per pair needs no check for that.
+    /// <summary>Neighbors without a door between them.</summary>
     private readonly List<(DoorArea First, DoorArea Second)> _neighbors =
     [
         .. from first in doors.Areas
            from second in doors.Areas.Skip(doors.Areas.IndexOf(first) + 1)
-           where DoorPlanner.AreNeighbors(first, second)
+           where doors.AreNeighbors(first, second)
            select (first, second)
     ];
 
@@ -51,7 +50,7 @@ internal sealed class AdjacentDoors(TypeRules rules, DoorPlanner doors)
         foreach ((DoorArea first, DoorArea second) in _neighbors)
         {
             if (first is { IsOpen: true, Room: not null } && second is { IsOpen: true, Room: not null }
-                && doors.Random.NextInt(0, 1) == 0)
+                && doors.HasFreePlace(first, second) && doors.Random.NextInt(0, 1) == 0)
             {
                 doors.Add(first, second, GetKinds(first, second));
             }
@@ -60,7 +59,11 @@ internal sealed class AdjacentDoors(TypeRules rules, DoorPlanner doors)
 
     private (DoorArea First, DoorArea Second) AddDoorToOne(IEnumerable<(DoorArea First, DoorArea Second)> options)
     {
-        (DoorArea First, DoorArea Second) pair = doors.Random.Pick(options.ToList());
+        List<(DoorArea First, DoorArea Second)> pairs = options.ToList();
+
+        // Doors are not beside each other as long as any pair has another place.
+        List<(DoorArea First, DoorArea Second)> free = pairs.Where(pair => doors.HasFreePlace(pair.First, pair.Second)).ToList();
+        (DoorArea First, DoorArea Second) pair = doors.Random.Pick(free.Count > 0 ? free : pairs);
         doors.Add(pair.First, pair.Second, GetKinds(pair.First, pair.Second));
         _neighbors.Remove(pair);
         return pair;

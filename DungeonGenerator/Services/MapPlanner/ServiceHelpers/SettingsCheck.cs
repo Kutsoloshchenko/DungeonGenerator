@@ -156,11 +156,10 @@ internal static class SettingsCheck
             return;
         }
 
-        // Counted with shared walls, because that is the least space rooms can take.
-        int mapArea = RoomPiece.GetArea(new Size(width, height));
+        long mapArea = (long)width * height;
         int floors = possible.Floors.Count();
 
-        if (GetArea(required) > (long)mapArea * floors)
+        if (GetArea(required) > mapArea * floors)
         {
             throw new ArgumentException(
                 $"The required rooms of {settings.Type} do not fit on {floors} floors of {width} x {height}.");
@@ -178,6 +177,6 @@ internal static class SettingsCheck
         }
 
         static long GetArea(List<RequiredRoom> rooms) =>
-            rooms.Sum(room => (long)room.Rule.Count.Min!.Value * RoomPiece.GetArea(room.Smallest));
+            rooms.Sum(room => (long)room.Rule.Count.Min!.Value * room.Smallest.Width * room.Smallest.Height);
     }
 }

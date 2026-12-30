@@ -2,7 +2,7 @@ using System.Drawing;
 
 namespace DungeonGenerator;
 
-/// <summary>Cuts off the parts of the corridors that lead to no door, stairs or other corridor.</summary>
+/// <summary>Cuts off the parts of the corridors that lead to no door, stairs or other corridor, and then finds their walls.</summary>
 internal static class CorridorShortener
 {
     public static void Shorten(SeededRandom random, MapPlan plan, int floor)
@@ -11,9 +11,7 @@ internal static class CorridorShortener
         HashSet<Point> used =
         [
             .. plan.GetStairsSquares(floor),
-            .. plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Connections)
-                .SelectMany(door => door.Squares)
-                .SelectMany(square => SquareGeometry.Directions.Select(step => square + step))
+            .. corridors.SelectMany(corridor => corridor.Connections).SelectMany(door => door.Squares)
         ];
         List<(PlannedCorridor First, PlannedCorridor Second)> links = [];
 
@@ -45,11 +43,15 @@ internal static class CorridorShortener
             .Select(square => GetPosition(corridor, square))
             .ToList())).ToList();
 
+        // One more square on each side is for the wall at the end.
         foreach ((PlannedCorridor corridor, List<int> needed) in lengths)
         {
             corridor.Squares.RemoveWhere(square =>
-                GetPosition(corridor, square) < needed.Min() || GetPosition(corridor, square) > needed.Max());
+                GetPosition(corridor, square) < needed.Min() - 1 || GetPosition(corridor, square) > needed.Max() + 1);
         }
+
+        HashSet<Point> walls = SquareGeometry.GetWallSquares([.. corridors.SelectMany(corridor => corridor.Squares)]);
+        corridors.ForEach(corridor => corridor.WallSquares = [.. corridor.Squares.Where(walls.Contains)]);
 
         // The squares of a corridor that touch another one.
         static IEnumerable<Point> GetEnd(PlannedCorridor corridor, PlannedCorridor other) =>

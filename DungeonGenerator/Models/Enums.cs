@@ -104,3 +104,16 @@ internal enum ConnectionTarget
     Hallway,
     Outside
 }
+
+/// <summary>How good a place for a door is. The best ones come first.</summary>
+internal enum DoorSpotQuality
+{
+    Good,
+    InCorner,
+
+    /// <summary>Directly next to another door.</summary>
+    BesideDoor,
+
+    /// <summary>On a square that another door already uses, on another side of it.</summary>
+    OnDoor
+}

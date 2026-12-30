@@ -54,13 +54,23 @@ internal static class SquareGeometry
         squares.Min(square => square.X), squares.Min(square => square.Y),
         squares.Max(square => square.X) + 1, squares.Max(square => square.Y) + 1);
 
-    /// <summary>The squares of a room that are not its walls.</summary>
+    /// <summary>The squares of a room or passage at its edge, where something else is directly beside them.</summary>
+    public static HashSet<Point> GetWallSquares(HashSet<Point> squares) =>
+        [.. squares.Where(square => Directions.Any(step => !squares.Contains(square + step)))];
+
+    /// <summary>The squares that have one of the others directly beside them.</summary>
+    public static IEnumerable<Point> GetBeside(IEnumerable<Point> squares, HashSet<Point> others) =>
+        squares.Where(square => Directions.Any(step => others.Contains(square + step)));
+
+    /// <summary>Whether two walls meet at a square of a room. Two walls on opposite sides do not.</summary>
+    public static bool IsCorner(HashSet<Point> squares, Point square) =>
+        (!squares.Contains(square + Directions[0]) || !squares.Contains(square + Directions[2]))
+        && (!squares.Contains(square + Directions[1]) || !squares.Contains(square + Directions[3]));
+
+    /// <summary>The squares of a room in the layout that are not its walls.</summary>
     public static HashSet<Point> GetFloor(HashSet<Point> squares) =>
         [.. squares.Where(square => IsInside(squares, square))];
 
-    /// <summary>The walls around a floor, corners included.</summary>
-    public static HashSet<Point> GetWalls(HashSet<Point> floor) =>
-        [.. floor.SelectMany(GetSquaresAround).Except(floor)];
 
     private static bool IsInside(HashSet<Point> squares, Point square)
     {

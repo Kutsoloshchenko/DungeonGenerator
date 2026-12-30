@@ -2,23 +2,30 @@ using System.Drawing;
 
 namespace DungeonGenerator;
 
-/// <summary>A room, a hallway or a corridor that can have doors.</summary>
+/// <summary>Something that can have doors: a room, a hallway, a corridor, or everything outside.</summary>
 /// <param name="Kind">What a door to it leads to.</param>
 /// <param name="Doors">The kinds of door it allows. Empty for a corridor, because each room decides about its door.</param>
-/// <param name="Floor">The squares inside its walls. Not those with stairs or a ladder if doors have to stay away from them.</param>
+/// <param name="Squares">Every square of it, walls included.</param>
 /// <param name="Connections">The doors it has in the plan.</param>
 internal sealed record DoorArea(
-    ConnectionTarget Kind, PlannedRoom? Room, bool IsOpen, List<string> Doors, HashSet<Point> Floor,
+    ConnectionTarget Kind, PlannedRoom? Room, bool IsOpen, List<string> Doors, HashSet<Point> Squares,
     List<PlannedConnection> Connections)
-    : Area(Room, IsOpen, Floor);
+    : Area(Room, IsOpen, Squares);
 
-/// <summary>Rolls the doors of one floor and puts them in its walls. Stairs have to be in the plan before.</summary>
-/// <param name="keepsStairsFree">Whether no door can lead onto stairs or a ladder.</param>
-internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, SeededRandom random, bool keepsStairsFree)
+/// <summary>
+/// Rolls the doors of one floor. A door has a square in each of the two rooms it links, side by side. Stairs have to be in
+/// the plan before, and every room needs its own walls.
+/// </summary>
+internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, SeededRandom random)
 {
     /// <summary>A place for a door.</summary>
-    /// <param name="InFront">The squares on both sides of it.</param>
-    private sealed record DoorSpot(List<Point> Squares, List<Point> InFront);
+    /// <param name="Near">Its squares in the first room.</param>
+    /// <param name="Far">Its squares on the other side.</param>
+    private sealed record DoorSpot(List<Point> Near, List<Point> Far, DoorSpotQuality Quality);
+
+
+    /// <summary>Doors never lead onto stairs or a ladder.</summary>
+    private readonly HashSet<Point> _stairs = [.. plan.GetStairsSquares(floor)];
 
     public SeededRandom Random => random;
 
@@ -30,38 +37,37 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
             RoomRules rule = rules.GetRoom(room.Purpose);
             List<string> doors = rule.Doors.Count > 0 ? rule.Doors : rules.Doors;
             bool isOpen = rules.IsOpen(room, plan.Rooms.Where(other => other.Floor == floor));
-            return new DoorArea(ConnectionTarget.Room, room, isOpen, doors,
-                GetFree(plan, floor, room.FloorSquares, keepsStairsFree), room.Connections);
+            return new DoorArea(ConnectionTarget.Room, room, isOpen, doors, room.Squares, room.Connections);
         }),
         .. plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway =>
         {
             List<string> doors = rules.HallwayDoors.Count > 0 ? rules.HallwayDoors : rules.Doors;
-            return new DoorArea(ConnectionTarget.Hallway, null, true, doors,
-                GetFree(plan, floor, hallway.Squares, keepsStairsFree), hallway.Connections);
+            return new DoorArea(ConnectionTarget.Hallway, null, true, doors, hallway.Squares, hallway.Connections);
         }),
         .. plan.Corridors.Where(corridor => corridor.Floor == floor)
             .Select(corridor => new DoorArea(ConnectionTarget.Corridor, null, true, [], corridor.Squares, corridor.Connections))
     ];
 
-    private static HashSet<Point> GetFree(MapPlan plan, int floor, HashSet<Point> squares, bool keepsStairsFree) => keepsStairsFree
-        ? [.. squares.Except(plan.GetStairsSquares(floor))]
-        : squares;
+    public bool AreNeighbors(DoorArea first, DoorArea second) => GetSpots(first, second, 1).Count > 0;
 
-    public static bool AreNeighbors(DoorArea first, DoorArea second) =>
-        SquareGeometry.GetPlacesForDoors(first.Floor, second.Floor.Contains).Any();
+    /// <summary>Whether there is a place for a door that is not beside another one.</summary>
+    public bool HasFreePlace(DoorArea first, DoorArea second) =>
+        GetSpots(first, second, 1).Exists(IsFree);
 
-    /// <summary>Adds a door between two neighbors. Both list it.</summary>
+    private static bool IsFree(DoorSpot spot) => spot.Quality is DoorSpotQuality.Good or DoorSpotQuality.InCorner;
+
+    /// <summary>Adds a door between two neighbors. Both list their own squares of it.</summary>
     /// <param name="kinds">The kinds of door to roll from.</param>
     public void Add(DoorArea first, DoorArea second, List<string> kinds)
     {
-        (string door, List<Point> squares) = PlaceDoor(kinds, first.Floor, second.Floor.Contains);
-        AddConnection(first, second);
-        AddConnection(second, first);
+        (string door, DoorSpot spot) = PlaceDoor(kinds, first, second);
+        AddConnection(first, second, spot.Near);
+        AddConnection(second, first, spot.Far);
 
-        void AddConnection(DoorArea from, DoorArea to) => from.Connections.Add(new PlannedConnection
+        void AddConnection(DoorArea from, DoorArea to, List<Point> squares) => from.Connections.Add(new PlannedConnection
         {
             Door = door,
-            Squares = [.. squares],
+            Squares = squares,
             LeadsTo = to.Kind,
             RoomId = to.Room?.Id
         });
@@ -78,22 +84,15 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
             return;
         }
 
-        // The door never opens onto stairs or a ladder, also on floors where other doors can.
-        HashSet<Point> outside = GetOutside();
+        DoorArea outside = new(ConnectionTarget.Outside, null, true, [], GetOutside(), []);
         List<DoorArea> entrances = Areas
-            .Where(area => area.Kind != ConnectionTarget.Corridor && !area.IsSecret)
-            .Select(area => area with { Floor = GetFree(plan, floor, area.Floor, keepsStairsFree: true) })
-            .Where(area => SquareGeometry.GetPlacesForDoors(area.Floor, outside.Contains).Any())
+            .Where(area => area.Kind != ConnectionTarget.Corridor && !area.IsSecret && AreNeighbors(area, outside))
             .GroupBy(area => HasEntrance(area) ? 0 : !area.IsOpen ? 3 : area.Room is null ? 2 : 1)
             .MinBy(group => group.Key)?.ToList()
             ?? throw new InvalidOperationException($"There is no place for the way into the map on floor {floor}.");
 
         DoorArea entrance = random.Pick(entrances);
-        (string door, List<Point> squares) = PlaceDoor(rules.Doors, entrance.Floor, outside.Contains);
-        entrance.Connections.Add(new PlannedConnection
-        {
-            Door = door, Squares = squares, LeadsTo = ConnectionTarget.Outside
-        });
+        Add(entrance, outside, rules.Doors);
 
         if (!HasEntrance(entrance))
         {
@@ -110,29 +109,26 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         // Windows would give a secret room away.
         foreach (PlannedRoom room in plan.Rooms.Where(room => room.Floor == floor && !room.IsSecret))
         {
-            room.OutsideWalls = GetOutsideWalls(room.FloorSquares, room.Connections);
+            room.OutsideWalls = GetOutsideWalls(room.WallSquares, room.Connections);
         }
 
         foreach (PlannedCorridor hallway in plan.Hallways.Where(hallway => hallway.Floor == floor))
         {
-            hallway.OutsideWalls = GetOutsideWalls(hallway.Squares, hallway.Connections);
+            hallway.OutsideWalls = GetOutsideWalls(hallway.WallSquares, hallway.Connections);
         }
 
-        List<Point> GetOutsideWalls(HashSet<Point> inside, List<PlannedConnection> doors) =>
-            GetDoorSpots(inside, outside.Contains, 1).SelectMany(spot => spot.Squares)
-                .Except(doors.SelectMany(door => door.Squares)).ToList();
+        List<Point> GetOutsideWalls(HashSet<Point> walls, List<PlannedConnection> doors) =>
+            [.. SquareGeometry.GetBeside(walls, outside).Except(doors.SelectMany(door => door.Squares))];
     }
 
     /// <summary>The empty squares around everything on the floor.</summary>
-    private HashSet<Point> GetOutside() => SquareGeometry.GetOutside(SquareGeometry.GetUsed(
-        plan.Rooms.Where(room => room.Floor == floor).SelectMany(room => room.Squares)
-            .Concat(plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares)),
-        plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList(),
-        plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor).SelectMany(passage => passage.Squares)));
+    private HashSet<Point> GetOutside() => SquareGeometry.GetOutside(plan.GetUsedSquares(floor));
 
-    /// <summary>Rolls the kind of a door and its place. A kind that is too long for the wall is not used.</summary>
-    private (string Door, List<Point> Squares) PlaceDoor(
-        List<string> kinds, HashSet<Point> inside, Func<Point, bool> isOtherSide)
+    /// <summary>
+    /// Rolls the kind of a door and its place. A kind that is too long for the wall is not used. A corner is only used if
+    /// that kind has no other place.
+    /// </summary>
+    private (string Door, DoorSpot Spot) PlaceDoor(List<string> kinds, DoorArea first, DoorArea second)
     {
         List<string> left = [.. kinds];
 
@@ -140,53 +136,62 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         {
             string kind = random.Pick(left);
             left.Remove(kind);
+            List<DoorSpot> spots = GetSpots(first, second, GetLength(kind)).Where(IsFree).ToList();
 
-            if (GetDoorSpots(inside, isOtherSide, GetLength(kind)) is { Count: > 0 } spots)
+            if (spots.Count > 0)
             {
-                return (kind, PickSpot(spots));
+                return (kind, PickBest(spots));
             }
         }
 
-        return ("door", PickSpot(GetDoorSpots(inside, isOtherSide, 1)));
+        return (kinds.Find(kind => GetLength(kind) == 1) ?? "door", PickBest(GetSpots(first, second, 1)));
 
-        // The squares in front of a door stay empty, so stairs only go there if there is no other way.
-        List<Point> PickSpot(List<DoorSpot> spots)
-        {
-            HashSet<Point> stairs = [.. plan.GetStairsSquares(floor)];
-            List<DoorSpot> free = spots.Where(spot => !spot.InFront.Any(stairs.Contains)).ToList();
-            return random.Pick(free.Count > 0 ? free : spots).Squares;
-        }
+        DoorSpot PickBest(List<DoorSpot> spots) => random.Pick(spots.GroupBy(spot => spot.Quality).MinBy(group => group.Key)!.ToList());
     }
 
-    /// <summary>The places in the walls of a room where a door of this length leads to the other side.</summary>
-    private static List<DoorSpot> GetDoorSpots(HashSet<Point> inside, Func<Point, bool> isOtherSide, int length)
+    /// <summary>The places in the wall between two neighbors where a door of this length fits.</summary>
+    private List<DoorSpot> GetSpots(DoorArea first, DoorArea second, int length)
     {
+        HashSet<Point> doors = [.. Areas.SelectMany(area => area.Connections).SelectMany(door => door.Squares)];
         List<DoorSpot> spots = [];
-        List<(Point Near, Size Step, Point Far)> places = SquareGeometry
-            .GetPlacesForDoors(inside.OrderBy(square => square.Y).ThenBy(square => square.X), isOtherSide)
-            .ToList();
 
-        foreach ((Point first, Size step, _) in places)
+        // Sorted, because the order of a set is not promised to stay the same.
+        foreach (Point start in first.Squares.OrderBy(square => square.Y).ThenBy(square => square.X))
         {
-            // A longer door takes the next places along the wall too.
-            Size along = new(Math.Abs(step.Height), Math.Abs(step.Width));
-            List<(Point Near, Size Step, Point Far)> taken = Enumerable.Range(0, length)
-                .Select(index => first + along * index)
-                .Select(near => (near, step, near + step + step))
-                .ToList();
-
-            if (taken.TrueForAll(places.Contains))
+            foreach (Size step in SquareGeometry.Directions.Where(step => second.Squares.Contains(start + step)))
             {
-                spots.Add(new DoorSpot(
-                    taken.Select(place => place.Near + step).ToList(),
-                    [.. taken.Select(place => place.Near), .. taken.Select(place => place.Far)]));
+                Size along = new(Math.Abs(step.Height), Math.Abs(step.Width));
+                List<Point> near = Enumerable.Range(0, length).Select(index => start + along * index).ToList();
+                List<Point> far = near.Select(square => square + step).ToList();
+
+                if (near.TrueForAll(square => first.Squares.Contains(square) && !_stairs.Contains(square))
+                    && far.TrueForAll(square => second.Squares.Contains(square) && !_stairs.Contains(square)))
+                {
+                    spots.Add(new DoorSpot(near, far, GetQuality(near, far)));
+                }
             }
         }
 
         return spots;
+
+        DoorSpotQuality GetQuality(List<Point> near, List<Point> far)
+        {
+            if (near.Concat(far).Any(doors.Contains))
+            {
+                return DoorSpotQuality.OnDoor;
+            }
+
+            if (SquareGeometry.GetBeside(near.Concat(far), doors).Any())
+            {
+                return DoorSpotQuality.BesideDoor;
+            }
+
+            return near.Exists(square => SquareGeometry.IsCorner(first.Squares, square))
+                || far.Exists(square => SquareGeometry.IsCorner(second.Squares, square)) ? DoorSpotQuality.InCorner : DoorSpotQuality.Good;
+        }
     }
 
-    /// <summary>How many wall squares a door takes up.</summary>
+    /// <summary>How many wall squares a door takes up on each side.</summary>
     private static int GetLength(string door) => door switch
     {
         "double_door" => 2,

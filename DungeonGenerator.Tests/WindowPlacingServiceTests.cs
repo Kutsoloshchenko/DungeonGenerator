@@ -20,9 +20,9 @@ public class WindowPlacingServiceTests
          select place).ToList());
 
     /// <summary>A room or hallway of a house.</summary>
-    /// <param name="Inside">The squares inside its walls.</param>
+    /// <param name="Squares">Every square of it.</param>
     private sealed record Place(
-        string Name, MapPlan Plan, TypeRules Rules, int Floor, bool IsSecret, HashSet<Point> Inside, List<Point> OutsideWalls,
+        string Name, MapPlan Plan, TypeRules Rules, int Floor, bool IsSecret, HashSet<Point> Squares, List<Point> OutsideWalls,
         List<PlannedWindow> Windows, int? Max, List<WindowSize> Sizes)
     {
         public List<int> AllowedSizes => Sizes.Count > 0 ? Sizes.Select(size => size.Size).ToList() : [1, 2, 3, 4];
@@ -36,9 +36,10 @@ public class WindowPlacingServiceTests
                 .SelectMany(door => door.Squares).ToList();
 
             // No room in the houses with windows has two walls in one line that face the same way.
-            return (from square in OutsideWalls.Except(doors)
-                    let step = SquareGeometry.Directions.Single(step => Inside.Contains(square - step))
-                    where !stairs.Contains(square - step)
+            return (from square in OutsideWalls.Except(doors).Except(stairs)
+                    let steps = SquareGeometry.Directions.Where(step => !Squares.Contains(square + step)).ToList()
+                    where steps.Count == 1 // Two walls meet in a corner.
+                    let step = steps[0]
                     group square by (step, step.Width != 0 ? square.X : square.Y) into wall
                     from row in SquareGeometry.GetPieces([.. wall])
                     select ((object)wall.Key, row.OrderBy(square => square.X).ThenBy(square => square.Y).ToList())).ToList();
@@ -65,7 +66,7 @@ public class WindowPlacingServiceTests
             .. from room in plan.Rooms
                let rule = rules.GetRoom(room.Purpose)
                select new Place($"{name}, seed {seed}, {room.Purpose} {room.Id}", plan, rules, room.Floor, room.IsSecret,
-                   SquareGeometry.GetFloor(room.Squares), room.OutsideWalls, room.Windows, rule.MaxWindows, rule.WindowSizes),
+                   room.Squares, room.OutsideWalls, room.Windows, rule.MaxWindows, rule.WindowSizes),
             .. from hallway in plan.Hallways
                select new Place($"{name}, seed {seed}, hallway on floor {hallway.Floor}", plan, rules, hallway.Floor, false,
                    hallway.Squares, hallway.OutsideWalls, hallway.Windows, rules.HallwayMaxWindows, rules.HallwayWindowSizes)
@@ -252,12 +253,9 @@ public class WindowPlacingServiceTests
     private static List<List<PlannedWindow>> PlaceInRoom(
         int max, List<WindowSize> sizes, IEnumerable<int> top, IEnumerable<int> left, int id = 1)
     {
-        PlannedRoom room = new()
-        {
-            Id = id, Purpose = "Den",
-            OutsideWalls = [.. top.Select(x => new Point(x, 0)), .. left.Select(y => new Point(0, y))]
-        };
-        RoomPlace.FromPieces([new Rectangle(0, 0, 20, 20)]).Fill(room);
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 20, 20));
+        room.Id = id;
+        room.OutsideWalls = [.. top.Select(x => new Point(x, 0)), .. left.Select(y => new Point(0, y))];
         TypeRules rules = new()
         {
             Windows = ["window", "battlement"],

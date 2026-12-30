@@ -35,7 +35,7 @@ public class AdjacentMapTests
 
         /// <summary>The stairs and ladders in a room.</summary>
         public List<PlannedStairs> GetStairs(PlannedRoom room) => Plan.Stairs
-            .Where(stairs => stairs.Floor == room.Floor && stairs.Squares.All(SquareGeometry.GetFloor(room.Squares).Contains)).ToList();
+            .Where(stairs => stairs.Floor == room.Floor && stairs.Squares.All(room.Squares.Contains)).ToList();
 
         /// <summary>Whether a warning says that the ladder between these two floors is in a dead end.</summary>
         public bool HasDeadEndWarning(PlannedStairs ladder) => Warnings.Contains(
@@ -74,8 +74,10 @@ public class AdjacentMapTests
         Rectangle all = new(0, 0, map.Plan.Width, map.Plan.Height);
         Assert.All(map.Floors, floor =>
         {
-            List<Point> used = GetAreas(map, floor).Concat(GetPaddings(map, floor).Select(padding =>
-                SquareGeometry.GetSquares([Rectangle.Inflate(padding, -1, -1)]))).SelectMany(area => area).ToList();
+            List<Point> used = GetAreas(map, floor)
+                .Concat(GetPaddings(map, floor).Select(padding => SquareGeometry.GetSquares([padding])))
+                .Concat(map.Plan.SolidWalls.Where(wall => wall.Floor == floor).Select(wall => wall.Squares.ToHashSet()))
+                .SelectMany(area => area).ToList();
             Assert.Equal(used.Count, used.Distinct().Count());
 
             // Paddings are sealed.
@@ -90,6 +92,41 @@ public class AdjacentMapTests
             Assert.True(Math.Max(room.Bounds.Width, room.Bounds.Height) >= rule.LongSide.Min);
         });
     });
+
+    [Fact]
+    public void Every_door_between_two_rooms_has_a_square_in_both_side_by_side() => CheckAll(map => Assert.All(map.Floors, floor =>
+    {
+        List<(int? Id, HashSet<Point> Squares, List<PlannedConnection> Doors)> areas =
+        [
+            .. map.GetRooms(floor).Select(room => ((int?)room.Id, room.Squares, room.Connections)),
+            .. map.GetHallways(floor).Select(hallway => ((int?)null, hallway.Squares, hallway.Connections))
+        ];
+
+        Assert.All(areas, area => Assert.All(area.Doors, door =>
+        {
+            Assert.Subset(area.Squares, door.Squares.ToHashSet());
+
+            if (door.LeadsTo != ConnectionTarget.Outside)
+            {
+                Assert.Single(areas.Where(other => other != area && other.Id == door.RoomId).SelectMany(other => other.Doors),
+                    other => other.RoomId == area.Id && AreSideBySide(door, other));
+            }
+        }));
+    }));
+
+    /// <remarks>The made-up type is left out. Its rooms are small, and a few have no other place.</remarks>
+    [Fact]
+    public void Doors_are_not_next_to_each_other() => Check(Maps.Value.Where(map => map.Settings.Type == "Village").ToList(), map =>
+        Assert.All(map.Floors, floor =>
+        {
+            List<PlannedConnection> doors = map.GetRooms(floor).SelectMany(room => room.Connections)
+                .Concat(map.GetHallways(floor).SelectMany(hallway => hallway.Connections)).ToList();
+            HashSet<Point> squares = [.. doors.SelectMany(door => door.Squares)];
+
+            // The two sides of one door are the only ones that touch.
+            Assert.All(SquareGeometry.GetPieces(squares), piece =>
+                Assert.InRange(doors.Count(door => piece.Overlaps(door.Squares)), 1, 2));
+        }));
 
     [Fact]
     public void Every_room_can_be_reached_without_crossing_a_dead_end() => CheckAll(CheckRoutes);
@@ -137,13 +174,14 @@ public class AdjacentMapTests
     {
         CheckAll(map => Assert.All(map.Plan.SolidWalls, wall =>
         {
-            // Everything that another floor covers, closed gaps between its rooms included.
+            // Everything that another floor covers, closed gaps between its rooms included. When the walls were still shared,
+            // that was one square more.
             HashSet<Point> covered = [.. map.Floors.Where(floor => floor != wall.Floor).Select(floor => GetBuilt(map, floor))
                 .SelectMany(built => SquareGeometry.GetSquares([SquareGeometry.GetBounds(built)])
                     .Except(SquareGeometry.GetOutside(built)))];
             HashSet<Point> rooms = GetBuilt(map, wall.Floor);
             HashSet<Point> outside = SquareGeometry.GetOutside(
-                [.. rooms, .. wall.Squares.Where(covered.Contains)], new Rectangle(0, 0, map.Plan.Width, map.Plan.Height));
+                [.. rooms, .. wall.Squares.Where(square => SquareGeometry.GetSquaresAround(square).Any(covered.Contains))], new Rectangle(0, 0, map.Plan.Width, map.Plan.Height));
 
             Assert.NotEmpty(wall.Squares);
             Assert.Empty(wall.Squares.Intersect(rooms));
@@ -168,16 +206,13 @@ public class AdjacentMapTests
     {
         HashSet<Point> outside = SquareGeometry.GetOutside(GetBuiltAndSolid(map, floor));
 
-        Assert.All(map.GetNormalRooms(floor), room => Check(SquareGeometry.GetFloor(room.Squares), room.Connections, room.OutsideWalls));
+        Assert.All(map.GetNormalRooms(floor), room => Check(room.Squares, room.Connections, room.OutsideWalls));
         Assert.All(map.GetHallways(floor), hallway => Check(hallway.Squares, hallway.Connections, hallway.OutsideWalls));
 
-        void Check(HashSet<Point> inside, List<PlannedConnection> doors, List<Point> outsideWalls)
+        void Check(HashSet<Point> squares, List<PlannedConnection> doors, List<Point> outsideWalls)
         {
-            IEnumerable<Point> expected =
-                from square in inside
-                from step in SquareGeometry.Directions
-                where outside.Contains(square + step + step)
-                select square + step;
+            IEnumerable<Point> expected = squares.Where(square =>
+                SquareGeometry.Directions.Any(step => outside.Contains(square + step)));
             Assert.Equal(expected.Except(doors.SelectMany(door => door.Squares)).ToHashSet(), outsideWalls.ToHashSet());
         }
     }));
@@ -196,13 +231,12 @@ public class AdjacentMapTests
     {
         CheckAll(map => Assert.All(map.Plan.Rooms.Where(room => room.Shape == RoomShape.LShape), room =>
         {
-            HashSet<Point> inside = SquareGeometry.GetFloor(room.Squares);
-            Rectangle all = SquareGeometry.GetBounds(inside);
-            Rectangle missing = SquareGeometry.GetBounds([.. SquareGeometry.GetSquares([all]).Except(inside)]);
+            Rectangle all = SquareGeometry.GetBounds(room.Squares);
+            Rectangle missing = SquareGeometry.GetBounds([.. SquareGeometry.GetSquares([all]).Except(room.Squares)]);
             Assert.True(Math.Min(all.Width - missing.Width, all.Height - missing.Height) >= map.Rules.GetRoom(room.Purpose).MinArmWidth);
         }));
         Assert.Contains(Maps.Value, map => map.Plan.Rooms.Exists(
-            room => room.Shape == RoomShape.LShape && map.Rules.GetRoom(room.Purpose).MinArmWidth > 1));
+            room => room.Shape == RoomShape.LShape && map.Rules.GetRoom(room.Purpose).MinArmWidth > 2));
     }
 
     [Fact]
@@ -211,8 +245,8 @@ public class AdjacentMapTests
         List<Map> maps = PlanAll(100, MakeNarrowHallways);
         List<PlannedCorridor> hallways = maps.SelectMany(map => map.Plan.Hallways).Where(hallway => !hallway.IsLanding).ToList();
 
-        Assert.Contains(hallways, hallway => hallway.Width == 1);
         Assert.Contains(hallways, hallway => hallway.Width == 2);
+        Assert.Contains(hallways, hallway => hallway.Width == 3);
         Check([.. Maps.Value, .. maps], map =>
         {
             CheckStairs(map);
@@ -226,7 +260,7 @@ public class AdjacentMapTests
         static (GenerationSettings, TypeRules) MakeNarrowHallways(long seed)
         {
             (GenerationSettings settings, TypeRules rules) = MakeStairsOnly(seed, null);
-            rules.HallwayWidth = new IntRange { Min = 1, Max = 2 };
+            rules.HallwayWidth = new IntRange { Min = 2, Max = 3 };
             return (settings, rules);
         }
     }
@@ -303,9 +337,12 @@ public class AdjacentMapTests
             int floor = map.Settings.LargestFloorLevel!.Value;
             Assert.True(map.GetNormalRooms(floor).Count >= FloorOutline.GetRoomsNeeded(shape));
 
+            // Solid wall between a landing and the rest of the floor belongs to the landing.
+            HashSet<Point> landings = [.. map.GetHallways(floor).Where(hallway => hallway.IsLanding).SelectMany(hallway => hallway.Squares)];
+            HashSet<Point> solid = [.. map.Plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares)];
             HashSet<Point> used = [.. GetBuilt(map, floor, hasLandings: false),
-                .. map.Plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares)];
-            HashSet<Point> withLandings = [.. used, .. GetBuilt(map, floor)];
+                .. solid.Except(SquareGeometry.GetBeside(solid, landings))];
+            HashSet<Point> withLandings = GetBuiltAndSolid(map, floor);
 
             if (!map.Warnings.Exists(warning => warning.StartsWith($"A part of floor {floor} was cut off")))
             {
@@ -320,7 +357,8 @@ public class AdjacentMapTests
             FloorLayout placed = PlaceLargestFloor(map);
             PlannedRoom room = map.GetRooms(floor)[0];
             Point before = placed.Rooms.Single(pair => pair.Key.Id == room.Id).Value.Bounds.Location;
-            HashSet<Point> whole = SquareGeometry.GetSquares(placed.Move(new Size(room.Bounds.Location) - new Size(before)).Space);
+            HashSet<Point> whole = WallSplitter.Split(
+                SquareGeometry.GetSquares(placed.Move(new Size(room.Bounds.Location) - new Size(before)).Space));
             Assert.Equal(shape, ReadShape(whole, SquareGeometry.GetBounds(whole)));
             Assert.Subset(whole, used);
             Assert.NotEmpty(whole.Except(withLandings));
@@ -349,7 +387,7 @@ public class AdjacentMapTests
         map.Plan.Stairs.Where(stairs => stairs.Squares.Count == 1), ladder =>
         {
             Point square = Assert.Single(ladder.Squares);
-            PlannedRoom? room = map.GetRooms(ladder.Floor).SingleOrDefault(room => SquareGeometry.GetFloor(room.Squares).Contains(square));
+            PlannedRoom? room = map.GetRooms(ladder.Floor).SingleOrDefault(room => room.Squares.Contains(square));
             bool isOnHiddenFloor = map.GetNormalRooms(ladder.Floor).Count == 0;
 
             // The end of a secret ladder can be in any normal room.
@@ -609,26 +647,32 @@ public class AdjacentMapTests
         Assert.All(map.Plan.Rooms.Where(room => !room.IsSecret && !map.IsOpen(room)), room => Assert.Single(room.Connections,
             door => door.LeadsTo != ConnectionTarget.Outside && door.Door != "secret_door"));
 
-        // Everything with the same door, and what is at the other end of the stairs.
+        // Everything with the other side of a door, and what is at the other end of the stairs.
         IEnumerable<object> GetNeighbors(object area)
         {
             (int floor, List<PlannedConnection> doors, HashSet<Point> squares) = area is PlannedRoom room
-                ? (room.Floor, room.Connections, SquareGeometry.GetFloor(room.Squares))
+                ? (room.Floor, room.Connections, room.Squares)
                 : (((PlannedCorridor)area).Floor, ((PlannedCorridor)area).Connections, ((PlannedCorridor)area).Squares);
-            IEnumerable<Point> doorSquares = doors.SelectMany(door => door.Squares);
 
-            IEnumerable<object> behindDoors = map.GetRooms(floor)
-                .Where(other => other.Connections.SelectMany(door => door.Squares).Intersect(doorSquares).Any()).Cast<object>()
-                .Concat(map.GetHallways(floor)
-                    .Where(other => other.Connections.SelectMany(door => door.Squares).Intersect(doorSquares).Any()));
+            IEnumerable<object> behindDoors = map.GetRooms(floor).Where(other => HaveDoor(other.Connections)).Cast<object>()
+                .Concat(map.GetHallways(floor).Where(other => HaveDoor(other.Connections)));
             IEnumerable<object> behindStairs = map.Plan.Stairs
                 .Where(stairs => stairs.Floor == floor && stairs.Squares.All(squares.Contains))
                 .Select(stairs => (object?)map.GetRooms(stairs.LeadsToFloor)
-                    .SingleOrDefault(other => stairs.Squares.All(SquareGeometry.GetFloor(other.Squares).Contains))
+                    .SingleOrDefault(other => stairs.Squares.All(other.Squares.Contains))
                     ?? map.GetHallways(stairs.LeadsToFloor).Single(other => stairs.Squares.All(other.Squares.Contains)));
             return behindDoors.Concat(behindStairs);
+
+            // Doors that lead outside have no other side.
+            bool HaveDoor(List<PlannedConnection> others) => doors.Exists(door => others.Exists(other => AreSideBySide(door, other)));
         }
     }
+
+    /// <summary>Whether these are the two sides of one door.</summary>
+    private static bool AreSideBySide(PlannedConnection door, PlannedConnection other) =>
+        door.LeadsTo != ConnectionTarget.Outside && other.LeadsTo != ConnectionTarget.Outside && door.Door == other.Door
+        && door.Squares.Count == other.Squares.Count
+        && SquareGeometry.Directions.Any(step => door.Squares.TrueForAll(square => other.Squares.Contains(square + step)));
 
     private static void CheckLinks(Map map)
     {
@@ -664,45 +708,49 @@ public class AdjacentMapTests
                 return;
             }
 
-            // At least as many free squares to stand on as the stairs take, and never narrower than 2.
+            // At least as many free squares to stand on as the stairs take, and never narrower than 3.
             PlannedCorridor hallway = Assert.Single(map.GetHallways(stairs.Floor), hallway => stairs.Squares.All(hallway.Squares.Contains));
             Rectangle bounds = SquareGeometry.GetBounds(hallway.Squares);
-            Assert.True(Math.Min(bounds.Width, bounds.Height) >= 2);
+            Assert.True(Math.Min(bounds.Width, bounds.Height) >= 3);
             int taken = map.Plan.Stairs.Where(other => other.Floor == stairs.Floor && other.Squares.Count == 2)
                 .SelectMany(other => other.Squares).Count(hallway.Squares.Contains);
             Assert.True(hallway.Squares.Except(map.GetStairs(stairs.Floor)).Count() >= taken);
         });
 
-    private static void CheckDoors(Map map) => Assert.All(map.Plan.Rooms, room =>
+    private static void CheckDoors(Map map) => Assert.All(map.Floors, floor =>
     {
-        IEnumerable<Point> besideDoors = room.Connections.SelectMany(door => door.Squares)
-            .SelectMany(square => SquareGeometry.Directions.Select(step => square + step));
-        Assert.Empty(besideDoors.Intersect(map.GetStairs(room.Floor)));
+        IEnumerable<PlannedConnection> doors = map.GetRooms(floor).SelectMany(room => room.Connections)
+            .Concat(map.GetHallways(floor).SelectMany(hallway => hallway.Connections));
+        Assert.Empty(doors.SelectMany(door => door.Squares).Intersect(map.GetStairs(floor)));
     });
 
-    /// <summary>The squares inside the walls of every room and hallway on a floor.</summary>
+    /// <summary>Every square of each room and hallway on a floor.</summary>
     private static List<HashSet<Point>> GetAreas(Map map, int floor) =>
     [
-        .. map.GetRooms(floor).Select(room => SquareGeometry.GetFloor(room.Squares)),
+        .. map.GetRooms(floor).Select(room => room.Squares),
         .. map.Plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway => hallway.Squares)
     ];
 
     /// <summary>Every square of the rooms, paddings and hallways on a floor, walls included.</summary>
-    private static HashSet<Point> GetBuilt(Map map, int floor, bool hasLandings = true) => SquareGeometry.GetUsed(
-        map.GetRooms(floor).SelectMany(room => room.Squares), GetPaddings(map, floor),
-        map.GetHallways(floor).Where(hallway => hasLandings || !hallway.IsLanding).SelectMany(hallway => hallway.Squares));
+    private static HashSet<Point> GetBuilt(Map map, int floor, bool hasLandings = true) =>
+    [
+        .. map.GetRooms(floor).SelectMany(room => room.Squares),
+        .. SquareGeometry.GetSquares(GetPaddings(map, floor)),
+        .. map.GetHallways(floor).Where(hallway => hasLandings || !hallway.IsLanding).SelectMany(hallway => hallway.Squares)
+    ];
 
     /// <summary>What a floor covers, with the solid wall between its rooms.</summary>
     private static HashSet<Point> GetBuiltAndSolid(Map map, int floor) =>
         [.. GetBuilt(map, floor), .. map.Plan.SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares)];
 
-    /// <summary>The largest floor at its final size, before anything was cut off.</summary>
+    /// <summary>The largest floor at its final size, before anything was cut off and the walls were split.</summary>
     private static FloorLayout PlaceLargestFloor(Map map)
     {
-        FloorGenerators generators = FloorGenerators.Choose(map.Seed, map.Settings, map.Rules);
-        MapRooms rooms = new RoomChoiceService(map.Seed, map.Settings, map.Rules, generators, []).ChooseRooms();
+        (GenerationSettings settings, TypeRules rules) = (SharedWallSizes.Enlarge(map.Settings), SharedWallSizes.Enlarge(map.Rules));
+        FloorGenerators generators = FloorGenerators.Choose(map.Seed, settings, rules);
+        MapRooms rooms = new RoomChoiceService(map.Seed, settings, rules, generators, []).ChooseRooms();
         (MapDraft draft, FloorStack stack) =
-            new RoomPlacementService(map.Seed, map.Settings, map.Rules, generators, []).PlaceRooms(rooms);
+            new RoomPlacementService(map.Seed, settings, rules, generators, []).PlaceRooms(rooms);
         return stack.Layouts[draft.LargestFloor];
     }
 

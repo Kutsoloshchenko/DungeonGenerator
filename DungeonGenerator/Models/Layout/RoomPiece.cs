@@ -31,7 +31,7 @@ internal sealed class RoomPiece(PlannedRoom room, Size size, Predicate<Size> can
         return new Size(shortSide, Math.Max(shortSide, rule.LongSide.Min!.Value));
     }
 
-    /// <summary>The smallest size of a room with the shape it has. A curved shape needs 7x7.</summary>
+    /// <summary>The smallest size of a room with the shape it has. A curved shape needs 8x8 with shared walls.</summary>
     public static Size GetSmallest(RoomRules rule, PlannedRoom room)
     {
         Size smallest = GetSmallest(rule);

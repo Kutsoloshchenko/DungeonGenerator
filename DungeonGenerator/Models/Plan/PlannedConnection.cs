@@ -8,7 +8,7 @@ internal sealed class PlannedConnection
     /// <summary>Door ID, such as "door" or "secret_door".</summary>
     public string Door { get; set; } = "";
 
-    /// <summary>The wall squares the door takes up.</summary>
+    /// <summary>The wall squares the door takes up on this side. The other side lists its own, right beside them.</summary>
     // The spec's table has one position, but a double_door is 1x2 and a gate is 1x4.
     public List<Point> Squares { get; set; } = [];
 

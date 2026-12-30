@@ -37,13 +37,14 @@ internal sealed class CorridorGeneratorService(long seed, GenerationSettings set
 
         foreach (DoorArea room in doors.Areas.Where(area => area.Room is not null))
         {
-            List<DoorArea> corridors = allCorridors.Where(corridor => DoorPlanner.AreNeighbors(room, corridor)).ToList();
-            DoorArea first = doors.Random.Pick(corridors);
+            List<DoorArea> corridors = allCorridors.Where(corridor => doors.AreNeighbors(room, corridor)).ToList();
+            List<DoorArea> free = corridors.Where(corridor => doors.HasFreePlace(room, corridor)).ToList();
+            DoorArea first = doors.Random.Pick(free.Count > 0 ? free : corridors);
             doors.Add(room, first, room.Doors);
 
             foreach (DoorArea other in corridors.Where(other => other != first && room.IsOpen))
             {
-                if (doors.Random.NextInt(0, 1) == 0)
+                if (doors.HasFreePlace(room, other) && doors.Random.NextInt(0, 1) == 0)
                 {
                     doors.Add(room, other, room.Doors);
                 }

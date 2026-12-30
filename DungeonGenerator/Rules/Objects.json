@@ -3,11 +3,11 @@
   //   FixedSize      Width and length. Can be turned. Left out: a rectangle with as many squares as the type file says.
   //   BlocksMovement Nobody can walk over it.
   //   HasOpenFront   The squares in front of it, away from its wall, stay open.
-  //   HangsOnWall    Always at a wall, never in a corner or at a window.
+  //   HangsOnWall    Always on a wall square, never in a corner or at a window. Furniture can stand below it.
   //   HangsFromCeiling  Above anything in the room, apart from stairs and ladders.
   //   StandsOn       The ID of the object it stands on. Left out: it stands on the floor.
   //   GivesLight     For furniture. It counts as a light.
-  //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be in front of it.
+  //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be on its squares.
   //   Likes          Points for each place it could stand. The place with the most points wins.
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
   //                  "wall_middle" counts 1 in the middle of a free stretch of wall, and less towards its ends.

@@ -5,7 +5,7 @@ namespace DungeonGenerator;
 /// <summary>A room, a hallway or a corridor, as something that routes lead through.</summary>
 /// <param name="Room">Null for a hallway or a corridor.</param>
 /// <param name="IsOpen">Whether a route can lead through it.</param>
-/// <param name="Floor">The squares inside its walls.</param>
+/// <param name="Floor">The squares inside its walls. Once it has its own walls, every square.</param>
 internal record Area(PlannedRoom? Room, bool IsOpen, HashSet<Point> Floor)
 {
     public bool IsSecret => Room is { IsSecret: true };

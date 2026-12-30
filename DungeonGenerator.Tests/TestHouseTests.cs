@@ -24,15 +24,18 @@ public class TestHouseTests
         Assert.All(house.Plan.Rooms, room =>
         {
             Assert.NotEmpty(room.FloorSquares);
-            Assert.Equal(SquareGeometry.GetFloor(room.Squares), room.FloorSquares);
-            Assert.Equal(room.Squares.Except(room.FloorSquares).ToHashSet(), room.WallSquares);
+            Assert.Equal(room.Squares.Where(IsAtWall(room.Squares)).ToHashSet(), room.WallSquares);
+            Assert.Equal(room.Squares.Except(room.WallSquares).ToHashSet(), room.FloorSquares);
             Assert.Subset(room.WallSquares, GetOpenings(room.Connections, room.Windows));
         });
         Assert.All(house.Plan.Hallways, hallway =>
         {
-            Assert.Equal(hallway.Squares.SelectMany(SquareGeometry.GetSquaresAround).Except(hallway.Squares).ToHashSet(), hallway.WallSquares);
+            Assert.Equal(hallway.Squares.Where(IsAtWall(hallway.Squares)).ToHashSet(), hallway.WallSquares);
             Assert.Subset(hallway.WallSquares, GetOpenings(hallway.Connections, hallway.Windows));
         });
+
+        static Func<Point, bool> IsAtWall(HashSet<Point> squares) =>
+            square => SquareGeometry.Directions.Any(step => !squares.Contains(square + step));
 
         static HashSet<Point> GetOpenings(List<PlannedConnection> doors, List<PlannedWindow> windows) =>
             [.. doors.SelectMany(door => door.Squares), .. windows.SelectMany(window => window.Squares)];
@@ -48,7 +51,7 @@ public class TestHouseTests
         Assert.Equal((-1, 1), GetFloors("CellarAndUpperFloor"));
         Assert.Contains(plans["HiddenFloor"].Stairs, stairs => stairs.Item == "secret_ladder_down");
         Assert.Equal(1, CountEmptyCorners("LShape"));
-        Assert.Contains(plans["LongHallwayOutside"].Hallways, hallway => hallway.Squares.Count >= 20);
+        Assert.Contains(plans["LongHallwayOutside"].Hallways, hallway => hallway.Squares.Count >= 30);
         Assert.Contains(plans["StairsInLanding"].Hallways, hallway => hallway.IsLanding);
         Assert.Contains(plans["CorridorsWithRoundAndCave"].Rooms, room => room.Shape == RoomShape.Round);
         Assert.Contains(plans["CorridorsWithRoundAndCave"].Rooms, room => room.Shape == RoomShape.Cave);

@@ -22,7 +22,7 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
         foreach (PlannedRoom room in plan.Rooms.Where(room => room.Floor >= 0 && !room.IsSecret))
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
-            List<WindowWall> walls = GetWalls(room.Floor, room.FloorSquares, room.OutsideWalls);
+            List<WindowWall> walls = GetWalls(room.Floor, room.Squares, room.OutsideWalls);
             room.Windows = PlaceIn(walls, rule.MaxWindows, rule.WindowSizes, room.Id);
         }
 
@@ -39,20 +39,23 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
         }
     }
 
-    /// <summary>The walls that have free squares: outside, without a door, and without stairs or a ladder directly inside.</summary>
-    /// <param name="inside">The squares inside the walls.</param>
-    private List<WindowWall> GetWalls(int floor, HashSet<Point> inside, List<Point> outsideWalls)
+    /// <summary>The walls that have free squares: outside, without a door, stairs or a ladder, and not in a corner.</summary>
+    /// <param name="squares">Every square of the room.</param>
+    private List<WindowWall> GetWalls(int floor, HashSet<Point> squares, List<Point> outsideWalls)
     {
-        HashSet<Point> stairs = [.. plan.GetStairsSquares(floor)];
+        HashSet<Point> free =
+        [
+            .. outsideWalls.Except(plan.GetStairsSquares(floor)).Where(square => !SquareGeometry.IsCorner(squares, square))
+        ];
 
         return
         [
             .. from step in SquareGeometry.Directions
-               let side = inside.Select(square => square + step).Except(inside).ToHashSet()
+               let side = squares.Where(square => !squares.Contains(square + step)).ToHashSet()
                from wall in SquareGeometry.GetPieces(side)
-               let free = wall.Intersect(outsideWalls).Where(square => !stairs.Contains(square - step)).ToHashSet()
-               where free.Count > 0
-               select new WindowWall(SquareGeometry.GetPieces(free)
+               let freeInWall = wall.Intersect(free).ToHashSet()
+               where freeInWall.Count > 0
+               select new WindowWall(SquareGeometry.GetPieces(freeInWall)
                    .Select(row => row.OrderBy(square => square.X + square.Y).ToList()).ToList())
         ];
     }

@@ -25,20 +25,20 @@ internal sealed class PlannedRoom
     /// <summary>The shape it should get. Once it has its place, the shape it has there.</summary>
     public RoomShape Shape { get; set; }
 
-    /// <summary>Every square of the room, walls included. Neighbors that share a wall both list its squares.</summary>
+    /// <summary>Every square of the room, walls included. In the layout, neighbors share the squares of a wall.</summary>
     // Not in the spec's table. Position, size and shape do not say which corner an LShape is missing.
     public HashSet<Point> Squares { get; set; } = [];
 
-    /// <summary>The squares inside the walls. Set together with <see cref="Squares"/>, and not changed after that.</summary>
+    /// <summary>The squares that are not at a wall. Set together with <see cref="Squares"/>, and not changed after that.</summary>
     public HashSet<Point> FloorSquares { get; set; } = [];
 
-    /// <summary>All other squares: the walls with their corners, doors and windows.</summary>
+    /// <summary>All other squares, with corners, doors and windows. Things can stand on them, except on doors.</summary>
     public HashSet<Point> WallSquares { get; set; } = [];
 
     /// <summary>One per door. What is on the other side lists it too.</summary>
     public List<PlannedConnection> Connections { get; set; } = [];
 
-    /// <summary>Wall squares that face the outside, without doors. Empty means the room has no outside wall.</summary>
+    /// <summary>Wall squares with empty space around the floor beside them, without doors. Empty means the room has no outside wall.</summary>
     public List<Point> OutsideWalls { get; set; } = [];
 
     public List<PlannedWindow> Windows { get; set; } = [];

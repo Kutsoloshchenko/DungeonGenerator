@@ -7,8 +7,11 @@ namespace DungeonGenerator;
 /// <param name="Squares">Every square of the room, walls included.</param>
 internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Point> Squares)
 {
-    /// <summary>The shortest side a round room or a cave can have. Part of what the shapes mean.</summary>
-    public const int SmallestCurvedSide = 7;
+    /// <summary>
+    /// The shortest side a round room or a cave can have with shared walls, so 7 on the finished map. Part of what the
+    /// shapes mean.
+    /// </summary>
+    public const int SmallestCurvedSide = 8;
 
     /// <summary>How much of the floor in its rectangle a cave grows to, in percent. Part of what the shape means.</summary>
     private const int CavePercent = 65;

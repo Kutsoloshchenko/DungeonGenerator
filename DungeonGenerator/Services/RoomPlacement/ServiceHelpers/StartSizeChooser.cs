@@ -36,7 +36,8 @@ internal sealed class StartSizeChooser(
         // One side has this length, or the one that the caller did not set.
         Size GetSize(int side)
         {
-            int longSide = side * percent / 100;
+            // The proportions are meant for the finished map, which is 1 smaller in each direction.
+            int longSide = (side - 1) * percent / 100 + 1;
             return new Size(
                 settings.MapHorizontalSize ?? (settings.MapVerticalSize is null && isWide ? longSide : side),
                 settings.MapVerticalSize ?? (settings.MapHorizontalSize is null && !isWide ? longSide : side));

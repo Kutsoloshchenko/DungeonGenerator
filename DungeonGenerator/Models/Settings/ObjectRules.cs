@@ -21,7 +21,9 @@ public sealed class ObjectRules
     /// <summary>Whether the squares in front of it, away from its wall, have to stay open.</summary>
     public bool HasOpenFront { get; set; }
 
-    /// <summary>Whether it can only be at a wall, and never in a corner or at a window.</summary>
+    /// <summary>
+    /// Whether it hangs above a wall square, never in a corner or at a window. Furniture can stand below it.
+    /// </summary>
     public bool HangsOnWall { get; set; }
 
     /// <summary>Whether it can be above anything in the room, apart from stairs and ladders.</summary>
@@ -34,7 +36,7 @@ public sealed class ObjectRules
     public bool GivesLight { get; set; }
 
     /// <summary>
-    /// Whether this is a door that counts as a wall. Things that do not block movement can be in front of it.
+    /// Whether this is a door that counts as a wall. Things that do not block movement can be on its squares.
     /// </summary>
     public bool LooksLikeWall { get; set; }
 

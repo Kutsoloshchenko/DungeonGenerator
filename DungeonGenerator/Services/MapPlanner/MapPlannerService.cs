@@ -25,12 +25,18 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
             () => FloorGenerators.Choose(seed, settings, rules));
         StandardObjects.AddSecrets(rules, generators);
 
-        MapRooms rooms = new RoomChoiceService(seed, settings, rules, generators, Warnings).ChooseRooms();
+        // The rooms are laid out with shared walls, so every size is 1 larger until the walls are split. The seed is the
+        // same, so the same generators are chosen again.
+        GenerationSettings layoutSettings = SharedWallSizes.Enlarge(settings);
+        TypeRules layoutRules = SharedWallSizes.Enlarge(rules);
+        generators = FloorGenerators.Choose(seed, layoutSettings, layoutRules);
+
+        MapRooms rooms = new RoomChoiceService(seed, layoutSettings, layoutRules, generators, Warnings).ChooseRooms();
         (MapDraft map, FloorStack stack) =
-            new RoomPlacementService(seed, settings, rules, generators, Warnings).PlaceRooms(rooms);
+            new RoomPlacementService(seed, layoutSettings, layoutRules, generators, Warnings).PlaceRooms(rooms);
 
         MapPlan plan = new();
-        PlanningStep.Run("Link the floors with stairs and ladders", () => LinkFloors(plan, map, stack));
+        PlanningStep.Run("Link the floors with stairs and ladders", () => LinkFloors(plan, map, stack, layoutRules));
 
         // Every floor is filled first, because what lies over or under a floor cannot be cut off.
         PlanningStep.Run("Fill the space that is left over",
@@ -39,9 +45,13 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
             () => map.Floors.ForEach(floor => generators.Get(floor).CutOffVirtualRooms(map, stack, floor, Warnings)));
         PlanningStep.Run("Put the rooms and stairs in the plan", () => stack.AddTo(plan));
 
+        PlanningStep.Run("Add the stairs between corridor floors",
+            () => new StairsService(seed, map.LargestFloor, rules, plan).AddStairs());
+        PlanningStep.Run("Give every room its own walls", () => WallSplitter.Split(plan));
+
+        // From here on, no walls are shared.
         ConnectionService connections = PlanningStep.Run("Find where doors can go",
-            () => new ConnectionService(seed, map.LargestFloor, rules, generators, plan));
-        PlanningStep.Run("Add the stairs between corridor floors", connections.AddStairs);
+            () => new ConnectionService(seed, rules, generators, plan));
         PlanningStep.Run("Add the doors", connections.AddDoors);
         PlanningStep.Run("Shorten the corridors", connections.ShortenCorridors);
         PlanningStep.Run("Add the way in and mark the outside walls", connections.FinishOutside);
@@ -56,9 +66,9 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
     /// Puts every floor over the one next to it: first the floors above the largest one going up, then the floors below
     /// it going down. A pair that is linked is not changed again.
     /// </summary>
-    private void LinkFloors(MapPlan plan, MapDraft map, FloorStack stack)
+    private void LinkFloors(MapPlan plan, MapDraft map, FloorStack stack, TypeRules layoutRules)
     {
-        CorridorStacker corridors = new(seed, rules, map, new DraftMaker(seed, rules, map));
+        CorridorStacker corridors = new(seed, layoutRules, map, new DraftMaker(seed, layoutRules, map));
 
         foreach (int floor in map.Floors.Skip(1).OrderBy(floor => floor < map.LargestFloor))
         {
@@ -86,6 +96,8 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         (settings.BottomFloor, settings.TopFloor) = (floors.Range.Bottom, floors.Range.Top);
         settings.HiddenFloors = floors.Hidden;
         settings.LargestFloorLevel = floors.Largest;
-        (settings.MapHorizontalSize, settings.MapVerticalSize) = (map.StartSize.Width, map.StartSize.Height);
+
+        // The start size has shared walls.
+        (settings.MapHorizontalSize, settings.MapVerticalSize) = (map.StartSize.Width - 1, map.StartSize.Height - 1);
     }
 }

@@ -60,8 +60,8 @@ public sealed class RoomRules
     /// <summary>Allowed shapes. Round and Cave are not used on adjacent floors. Empty means a rectangle.</summary>
     public List<RoomShape> Shapes { get; set; } = [];
 
-    /// <summary>How wide each arm is at least if this room is an LShape, walls not included.</summary>
-    public int MinArmWidth { get; set; } = 1;
+    /// <summary>How wide each arm is at least if this room is an LShape, walls included.</summary>
+    public int MinArmWidth { get; set; } = 2;
 
     /// <summary>
     /// Door IDs this room allows. Empty means the same as <see cref="TypeRules.Doors"/>. The door of a dead end is
@@ -78,13 +78,13 @@ public sealed class RoomRules
     /// <summary>The furniture and clutter of the room. What is required is placed in this order.</summary>
     public List<ObjectEntry> Objects { get; set; } = [];
 
-    /// <summary>How much of the floor inside the walls is covered by objects, in percent.</summary>
+    /// <summary>How much of the room is covered by objects, in percent of all its squares.</summary>
     public IntRange Fullness { get; set; } = new();
 
     /// <summary>The kinds of lights. Only AnyOf, Weight and the Max of Count are used.</summary>
     public List<ObjectEntry> Lights { get; set; } = [];
 
-    /// <summary>How many lights the room has, in percent of its floor squares. Empty means none.</summary>
+    /// <summary>How many lights the room has, in percent of all its squares. Empty means none.</summary>
     public IntRange LightCoverage { get; set; } = new();
 
     /// <summary>The number of rooms on the map divided by ScalesEvery, with halves rounded up, within Count.</summary>
@@ -94,6 +94,8 @@ public sealed class RoomRules
         int rounded = (2 * numberOfRooms + every) / (2 * every);
         return Math.Clamp(rounded, Count.Min ?? 0, Count.Max ?? int.MaxValue);
     }
+
+    internal RoomRules Copy() => (RoomRules)MemberwiseClone();
 
     /// <summary>The floor closest to 0 that this room can be on.</summary>
     internal int GetClosestFloor() => Math.Clamp(0, OnFloors.Min ?? int.MinValue, OnFloors.Max ?? int.MaxValue);

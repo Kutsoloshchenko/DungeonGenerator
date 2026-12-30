@@ -22,7 +22,7 @@ internal sealed class FurniturePlacingService(
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
             FurnishedRoom place = new(
-                objects, room.FloorSquares, room.WallSquares, plan.GetStairs(room.Floor), room.Connections, room.Windows)
+                objects, room.Squares, room.WallSquares, plan.GetStairs(room.Floor), room.Connections, room.Windows)
             {
                 Id = room.Id, Name = $"{room.Name} on floor {room.Floor}"
             };
@@ -87,7 +87,7 @@ internal sealed class FurniturePlacingService(
     {
         int min = fullness.Min ?? 0;
         int max = fullness.Max ?? min;
-        int covered = room.CoveredSquares * 100 / room.FloorSquares;
+        int covered = room.CoveredSquares * 100 / room.SquareCount;
 
         // Only required objects can take a room over its maximum.
         if (covered >= max)
@@ -95,7 +95,7 @@ internal sealed class FurniturePlacingService(
             return;
         }
 
-        int left = random.NextInt(Math.Max(min, covered), max) * room.FloorSquares / 100 - room.CoveredSquares;
+        int left = random.NextInt(Math.Max(min, covered), max) * room.SquareCount / 100 - room.CoveredSquares;
         List<ObjectEntry> entries = counts.Keys.Where(entry => entry.Weight > 0).ToList();
 
         while (left > 0)

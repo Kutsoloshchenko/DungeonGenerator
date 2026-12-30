@@ -21,7 +21,7 @@ internal sealed class LightPlacingService(
         foreach ((PlannedRoom room, FurnishedRoom place) in plan.Rooms.Zip(furnished))
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
-            room.Lights = AddLights(place, room.FloorSquares, rule.Lights, rule.LightCoverage);
+            room.Lights = AddLights(place, room.Squares, rule.Lights, rule.LightCoverage);
         }
 
         foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
@@ -30,7 +30,7 @@ internal sealed class LightPlacingService(
         }
     }
 
-    private List<PlannedObject> AddLights(FurnishedRoom room, HashSet<Point> floor, List<ObjectEntry> entries, IntRange coverage)
+    private List<PlannedObject> AddLights(FurnishedRoom room, HashSet<Point> squares, List<ObjectEntry> entries, IntRange coverage)
     {
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Lights, room.Id);
         int min = coverage.Min ?? 0;
@@ -42,13 +42,13 @@ internal sealed class LightPlacingService(
         }
 
         // Rounded up.
-        int wanted = (floor.Count * percent + 99) / 100;
+        int wanted = (squares.Count * percent + 99) / 100;
         Dictionary<ObjectEntry, int> counts = entries.ToDictionary(entry => entry, _ => 0);
 
         // Only furniture can give a zone its light before its turn.
         HashSet<Point> lit = [.. room.LightSquares];
 
-        foreach (HashSet<Point> zone in ZoneSplitter.Split(floor, wanted)
+        foreach (HashSet<Point> zone in ZoneSplitter.Split(squares, wanted)
             .Where(zone => !zone.Overlaps(lit)).OrderBy(_ => random.NextUInt64()))
         {
             List<ObjectEntry> available = entries.Where(entry => !(counts[entry] >= entry.Count.Max)).ToList();

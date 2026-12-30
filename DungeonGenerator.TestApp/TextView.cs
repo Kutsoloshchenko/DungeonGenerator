@@ -10,11 +10,11 @@ internal static class TextView
     private const string Symbols = "ABCEFGHIJKLMPQRTVWXYZabcdefghijklmopqrstvwxyz";
 
     /// <summary>
-    /// One character per square: # is a wall or solid wall, a letter is the floor of a room, = is a hallway or corridor, a dot is empty.
+    /// One character per square: # is a square at a wall or solid wall, a letter is the rest of a room, = is a hallway or corridor, a dot is empty.
     /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
     /// % is the floor of a secret padding. + is a window.
     /// Below it is the same floor with its furniture. There, a letter is an object, a digit is a light, and empty
-    /// floor is blank. A light hides what is below it.
+    /// floor away from the walls is blank. Furniture hides the wall or window it stands at, and a light hides both.
     /// </summary>
     public static string Draw(MapPlan plan, int floor)
     {
@@ -35,16 +35,12 @@ internal static class TextView
             text.AppendLine($"= Corridor, {corridor.Width} wide");
         }
 
-        // Together, because there is no wall where two corridors meet.
-        HashSet<Point> passages =
-        [
-            .. plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor)
-                .SelectMany(passage => passage.Squares)
-        ];
-
-        foreach (Point square in passages.SelectMany(GetSquaresAround))
+        foreach (PlannedCorridor passage in plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor))
         {
-            squares[square.Y][square.X] = passages.Contains(square) ? '=' : '#';
+            foreach (Point square in passage.Squares)
+            {
+                squares[square.Y][square.X] = passage.WallSquares.Contains(square) ? '#' : '=';
+            }
         }
 
         for (int i = 0; i < rooms.Count; i++)
@@ -82,7 +78,8 @@ internal static class TextView
         }
 
         foreach (PlannedConnection connection in rooms.SelectMany(room => room.Connections)
-            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Connections)))
+            .Concat(plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor)
+                .SelectMany(passage => passage.Connections)))
         {
             connection.Squares.ForEach(square =>
                 squares[square.Y][square.X] = connection.Door switch
@@ -118,7 +115,8 @@ internal static class TextView
     {
         foreach (Point square in plan.Rooms.Where(room => room.Floor == floor)
             .SelectMany(room => room.FloorSquares)
-            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(hallway => hallway.Squares))
+            .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor)
+                .SelectMany(hallway => hallway.Squares.Except(hallway.WallSquares)))
             .Except(plan.GetStairsSquares(floor)))
         {
             squares[square.Y][square.X] = ' ';
@@ -160,10 +158,4 @@ internal static class TextView
             text.AppendLine(new string(row));
         }
     }
-
-    /// <summary>The square itself and the eight around it.</summary>
-    private static IEnumerable<Point> GetSquaresAround(Point square) =>
-        from y in Enumerable.Range(square.Y - 1, 3)
-        from x in Enumerable.Range(square.X - 1, 3)
-        select new Point(x, y);
 }

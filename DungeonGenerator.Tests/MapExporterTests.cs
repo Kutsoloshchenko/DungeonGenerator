@@ -176,13 +176,13 @@ public class MapExporterTests
         return pixels;
     }
 
-    /// <summary>The color of the furniture or light on a square. There is never more than one.</summary>
+    /// <summary>The color of the furniture or light on a square. The last one is on top.</summary>
     private static string? FindObject(MapPlan plan, int floor, Point square,
         Func<PlannedRoom, List<PlannedObject>> ofRoom, Func<PlannedCorridor, List<PlannedObject>> ofHallway)
     {
         PlannedObject? found = plan.Rooms.Where(room => room.Floor == floor).SelectMany(ofRoom)
             .Concat(plan.Hallways.Where(hallway => hallway.Floor == floor).SelectMany(ofHallway))
-            .SingleOrDefault(placed => placed.Squares.Contains(square));
+            .LastOrDefault(placed => placed.Squares.Contains(square));
         return found is null ? null : Shipped[found.Item].Color;
     }
 
@@ -200,14 +200,14 @@ public class MapExporterTests
                 .FirstOrDefault(door => door.Squares.Contains(square))?.Door;
 
         if (item is null && (rooms.Exists(room => room.FloorSquares.Contains(square))
-            || passages.Exists(passage => passage.Squares.Contains(square))
+            || passages.Exists(passage => passage.Squares.Contains(square) && !passage.WallSquares.Contains(square))
             || paddings.Exists(padding => Rectangle.Inflate(padding, -1, -1).Contains(square))))
         {
             item = "solid_floor";
         }
 
         if (item is null && (rooms.Exists(room => room.Squares.Contains(square))
-            || SquareGeometry.GetSquaresAround(square).Any(near => passages.Exists(passage => passage.Squares.Contains(near)))
+            || passages.Exists(passage => passage.Squares.Contains(square))
             || paddings.Exists(padding => padding.Contains(square))
             || plan.SolidWalls.Exists(wall => wall.Floor == floor && wall.Squares.Contains(square))))
         {

@@ -10,13 +10,19 @@ internal sealed class FurnishedRoom
 {
     private readonly Dictionary<string, ObjectRules> _rules;
 
-    /// <summary>The squares inside the walls, in a fixed order, so that the same seed gives the same room.</summary>
-    private readonly List<Point> _floor;
+    /// <summary>Every square of the room, in a fixed order, so that the same seed gives the same room.</summary>
+    private readonly List<Point> _ordered;
 
-    /// <summary>The walls without the doors, apart from doors that look like a wall.</summary>
+    /// <summary>The same squares, to look one up.</summary>
+    private readonly HashSet<Point> _squares;
+
+    /// <summary>The wall squares without the doors, apart from doors that look like a wall.</summary>
     private readonly HashSet<Point> _walls;
 
     private readonly HashSet<Point> _windows;
+
+    /// <summary>The wall squares where something hangs already, windows included. Furniture can stand below it.</summary>
+    private readonly HashSet<Point> _hung;
 
     /// <summary>The stairs and ladders inside the room.</summary>
     private readonly HashSet<Point> _stairs;
@@ -32,31 +38,33 @@ internal sealed class FurnishedRoom
     /// </summary>
     private readonly HashSet<Point> _open;
 
-    /// <param name="inside">The squares inside the walls.</param>
-    /// <param name="walls">The squares of the walls, doors and windows included.</param>
+    /// <param name="squares">Every square of the room.</param>
+    /// <param name="walls">The squares at its walls, doors and windows included.</param>
     /// <param name="stairs">All stairs and ladders of the floor.</param>
     public FurnishedRoom(
-        Dictionary<string, ObjectRules> rules, HashSet<Point> inside, HashSet<Point> walls,
+        Dictionary<string, ObjectRules> rules, HashSet<Point> squares, HashSet<Point> walls,
         IEnumerable<PlannedStairs> stairs, List<PlannedConnection> doors, List<PlannedWindow> windows)
     {
         _rules = rules;
-        _floor = [.. inside.OrderBy(square => square.Y).ThenBy(square => square.X)];
+        _squares = squares;
+        _ordered = [.. squares.OrderBy(square => square.Y).ThenBy(square => square.X)];
 
-        // If a door looks like a wall, things can stand in front of it as long as they do not block it.
+        // If a door looks like a wall, things can be on it as long as they do not block it.
         ILookup<bool, Point> doorSquares = doors
             .SelectMany(door => door.Squares, (door, square) => (rules[door.Door].LooksLikeWall, square))
             .ToLookup(door => door.LooksLikeWall, door => door.square);
         _walls = [.. walls.Except(doorSquares[false])];
         _windows = [.. windows.SelectMany(window => window.Squares)];
-        _closed = [.. _floor.Where(square => GetBeside(square).Any(doorSquares[false].Contains))];
-        _walkable = [.. _floor.Where(square => GetBeside(square).Any(doorSquares[true].Contains))];
-        _open = [.. inside];
+        _hung = [.. _windows];
+        _closed = [.. doorSquares[false]];
+        _walkable = [.. doorSquares[true]];
+        _open = [.. squares];
 
-        List<PlannedStairs> stairsInside = stairs.Where(end => inside.Contains(end.Squares[0])).ToList();
+        List<PlannedStairs> stairsInside = stairs.Where(end => squares.Contains(end.Squares[0])).ToList();
         _stairs = [.. stairsInside.SelectMany(end => end.Squares)];
         _open.ExceptWith(_stairs);
 
-        // One square beside each of them stays empty. The front of a door already does.
+        // One square beside each of them stays empty. A door already does.
         foreach (PlannedStairs end in stairsInside)
         {
             _closed.UnionWith(end.Squares);
@@ -80,7 +88,7 @@ internal sealed class FurnishedRoom
     public IEnumerable<Point> LightSquares =>
         Objects.Where(placed => _rules[placed.Item].GivesLight).Concat(Lights).SelectMany(placed => placed.Squares);
 
-    public int FloorSquares => _floor.Count;
+    public int SquareCount => _ordered.Count;
 
     public int CoveredSquares => Objects.Sum(placed => placed.Squares.Count);
 
@@ -89,7 +97,7 @@ internal sealed class FurnishedRoom
     public FurniturePlace? FindPlace(string item, int size, SeededRandom random)
     {
         ObjectRules rule = _rules[item];
-        List<FurniturePlace> places = GetPlaces(item, rule, size, _floor).ToList();
+        List<FurniturePlace> places = GetPlaces(item, rule, size, _ordered).ToList();
         HashSet<Point> possible = [.. places.SelectMany(place => place.Squares)];
 
         // Whether an object is in the way is slow to check, so that is done last.
@@ -114,7 +122,13 @@ internal sealed class FurnishedRoom
         (rule.Layer == ObjectLayer.Lighting ? Lights : Objects)
             .Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
 
-        if (rule.HangsFromCeiling)
+        if (rule.HangsOnWall)
+        {
+            _hung.UnionWith(place.Squares);
+        }
+
+        // What is above the floor does not change what can stand there.
+        if (IsAboveFloor(rule))
         {
             return;
         }
@@ -129,14 +143,14 @@ internal sealed class FurnishedRoom
     }
 
     /// <summary>Every place where the marks of the squares and the rules of the object allow it.</summary>
-    /// <param name="zone">The part of the floor to look in.</param>
+    /// <param name="zone">The part of the room to look in.</param>
     private IEnumerable<FurniturePlace> GetPlaces(string item, ObjectRules rule, int size, IEnumerable<Point> zone)
     {
         HashSet<Point> free = GetFree(item, rule);
         free.IntersectWith(zone);
 
         return from shape in GetShapes(rule, size)
-               from start in _floor
+               from start in _ordered
                where free.Contains(start)
                let squares = SquareGeometry.GetSquares([new Rectangle(start, shape)]).ToList()
                where squares.TrueForAll(free.Contains) && (!rule.HangsOnWall || CanHang(squares))
@@ -149,7 +163,7 @@ internal sealed class FurnishedRoom
     {
         if (rule.HangsFromCeiling)
         {
-            return [.. _floor.Except(_stairs)];
+            return [.. _ordered.Except(_stairs)];
         }
 
         if (rule.StandsOn is { } support)
@@ -161,7 +175,13 @@ internal sealed class FurnishedRoom
         HashSet<Point> tooClose = rule.FixedSize == new Size(1, 1)
             ? []
             : [.. GetSquaresOf(item).SelectMany(GetBeside)];
-        HashSet<Point> free = [.. _floor.Except(_closed).Except(tooClose)];
+
+        if (rule.HangsOnWall)
+        {
+            return [.. _walls.Except(_hung).Except(_stairs).Except(tooClose)];
+        }
+
+        HashSet<Point> free = [.. _ordered.Except(_closed).Except(tooClose)];
 
         if (rule.BlocksMovement)
         {
@@ -176,10 +196,10 @@ internal sealed class FurnishedRoom
         ? new[] { known, new Size(known.Height, known.Width) }.Distinct()
         : Enumerable.Range(1, size).Where(width => size % width == 0).Select(width => new Size(width, size / width));
 
-    /// <summary>Whether all squares are along one wall, without a corner or a window.</summary>
+    /// <summary>Whether all squares are along one wall, without a corner.</summary>
     private bool CanHang(List<Point> squares) =>
-        SquareGeometry.Directions.Any(step => squares.TrueForAll(square => _walls.Contains(square + step)))
-        && !squares.Exists(square => IsCorner(square) || IsAtWindow(square));
+        SquareGeometry.Directions.Any(step => squares.TrueForAll(square => !_squares.Contains(square + step)))
+        && !squares.Exists(IsCorner);
 
     /// <summary>
     /// The squares in front of an object for each side that could be its front, if they are all open. The front is opposite
@@ -194,8 +214,9 @@ internal sealed class FurnishedRoom
             .Select(step => squares.Select(square => square + step).Except(squares).ToList())
             .Where(front => front.TrueForAll(_open.Contains));
 
+        // The wall is where the room ends.
         int RateBack(List<Point> back) =>
-            back.TrueForAll(_walls.Contains) ? back.Count : back.Exists(_walls.Contains) ? 0 : -1;
+            !back.Exists(_squares.Contains) ? back.Count : back.TrueForAll(_squares.Contains) ? -1 : 0;
     }
 
     /// <param name="possible">All squares where the object could be.</param>
@@ -213,15 +234,15 @@ internal sealed class FurnishedRoom
         switch (name)
         {
             case "wall":
-                return squares.Count(IsAtWall);
+                return squares.Count(_walls.Contains);
             case "touches_wall":
-                return squares.Exists(IsAtWall) ? 1 : 0;
+                return squares.Exists(_walls.Contains) ? 1 : 0;
             case "wall_middle":
                 return squares.Sum(square => RateWallMiddle(square, possible));
             case "corner":
                 return squares.Count(IsCorner);
             case "window":
-                return squares.Count(IsAtWindow);
+                return squares.Count(_windows.Contains);
             default:
                 List<Point> others = GetSquaresOf(name).ToList();
                 return squares.Sum(square => others.Select(other => SquareGeometry.GetDistance(square, other)).DefaultIfEmpty(int.MaxValue).Min() switch
@@ -237,7 +258,7 @@ internal sealed class FurnishedRoom
     /// <summary>1 in the middle of a stretch of possible squares along one wall, and less in even steps towards its ends.</summary>
     private double RateWallMiddle(Point square, HashSet<Point> possible)
     {
-        return SquareGeometry.Directions.Where(step => _walls.Contains(square + step)).Select(Rate).DefaultIfEmpty().Max();
+        return SquareGeometry.Directions.Where(step => !_squares.Contains(square + step)).Select(Rate).DefaultIfEmpty().Max();
 
         double Rate(Size wall)
         {
@@ -249,7 +270,7 @@ internal sealed class FurnishedRoom
 
         int CountSquares(Size wall, Size along) => Enumerable.Range(1, possible.Count)
             .Select(steps => square + along * steps)
-            .TakeWhile(other => possible.Contains(other) && _walls.Contains(other + wall)).Count();
+            .TakeWhile(other => possible.Contains(other) && !_squares.Contains(other + wall)).Count();
     }
 
     /// <summary>
@@ -280,13 +301,8 @@ internal sealed class FurnishedRoom
     private IEnumerable<Point> GetSquaresOf(string item) =>
         Objects.Where(placed => placed.Item == item).SelectMany(placed => placed.Squares);
 
-    private bool IsAtWall(Point square) => GetBeside(square).Any(_walls.Contains);
-
-    private bool IsAtWindow(Point square) => GetBeside(square).Any(_windows.Contains);
-
-    /// <summary>Whether two walls meet at a square. Two walls on opposite sides do not.</summary>
-    private bool IsCorner(Point square) =>
-        SquareGeometry.Directions.Where(step => _walls.Contains(square + step)).Select(step => step.Width != 0).Distinct().Count() == 2;
+    /// <summary>Whether two walls meet at a square. A door is not a wall.</summary>
+    private bool IsCorner(Point square) => _walls.Contains(square) && SquareGeometry.IsCorner(_squares, square);
 
     private static IEnumerable<Point> GetBeside(Point square) => SquareGeometry.Directions.Select(step => square + step);
 }

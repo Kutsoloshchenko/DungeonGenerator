@@ -18,10 +18,10 @@ public class LightPlacingServiceTests
          select place).ToList());
 
     /// <summary>A room or hallway of a house.</summary>
-    /// <param name="Inside">The squares inside its walls.</param>
-    /// <param name="Walls">The squares of its walls, without doors. A secret door looks like a wall.</param>
+    /// <param name="Squares">Every square of it.</param>
+    /// <param name="Walls">The ones at its walls, without doors. A secret door looks like a wall.</param>
     private sealed record Place(
-        string Name, HashSet<Point> Inside, HashSet<Point> Walls, HashSet<Point> Stairs, List<PlannedConnection> Doors,
+        string Name, HashSet<Point> Squares, HashSet<Point> Walls, HashSet<Point> Stairs, List<PlannedConnection> Doors,
         List<PlannedWindow> Windows, List<PlannedObject> Objects, List<PlannedObject> Lights, List<ObjectEntry> Entries, IntRange Coverage)
     {
         public HashSet<Point> GetSquares(Func<ObjectRules, bool> isWanted) =>
@@ -37,16 +37,16 @@ public class LightPlacingServiceTests
         [
             .. from room in plan.Rooms
                let rule = rules.GetRoom(room.Purpose)
-               select Make(room.Name, room.Floor, room.FloorSquares, room.WallSquares, room.Connections, room.Windows,
+               select Make(room.Name, room.Floor, room.Squares, room.WallSquares, room.Connections, room.Windows,
                    room.Objects, room.Lights, rule.Lights, rule.LightCoverage),
             .. from hallway in plan.Hallways
                select Make(hallway.Name, hallway.Floor, hallway.Squares, hallway.WallSquares, hallway.Connections, hallway.Windows,
                    hallway.Objects, hallway.Lights, rules.HallwayLights, rules.HallwayLightCoverage)
         ];
 
-        Place Make(string room, int floor, HashSet<Point> inside, HashSet<Point> walls, List<PlannedConnection> doors,
+        Place Make(string room, int floor, HashSet<Point> squares, HashSet<Point> walls, List<PlannedConnection> doors,
             List<PlannedWindow> windows, List<PlannedObject> objects, List<PlannedObject> lights, List<ObjectEntry> entries, IntRange coverage) =>
-            new($"{name}, seed {seed}, {room}", inside,
+            new($"{name}, seed {seed}, {room}", squares,
                 [.. walls.Except(doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares))],
                 [.. plan.GetStairsSquares(floor)], doors, windows, objects, lights, entries, coverage);
     }
@@ -68,19 +68,19 @@ public class LightPlacingServiceTests
         {
             Point square = Assert.Single(light.Squares);
             bool isOnTable = place.Objects.Exists(placed => placed.Item == "standing_surface" && placed.Squares.Contains(square));
-            bool isOnEmptyFloor = !place.Objects.Exists(placed => placed.Squares.Contains(square))
-                && !place.Doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares).Any(GetBeside(square).Contains);
-            List<Point> walls = GetBeside(square).Where(place.Walls.Contains).ToList();
+            bool isOnEmptyFloor = !place.GetSquares(rule => !rule.HangsOnWall && !rule.HangsFromCeiling && rule.Layer == ObjectLayer.Furniture)
+                    .Contains(square)
+                && !place.Doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares).Contains(square);
+            List<Point> outside = GetBeside(square).Except(place.Squares).ToList();
 
-            Assert.Contains(square, place.Inside.Except(place.Stairs));
+            Assert.Contains(square, place.Squares.Except(place.Stairs));
             Assert.Contains(place.Entries, entry => entry.AnyOf.Contains(light.Item));
             Assert.True(light.Item switch
             {
                 "surface_light" => isOnTable,
                 "standing_light" => isOnEmptyFloor,
-                "wall_light" => isOnEmptyFloor && walls.Count > 0
-                    && (walls.TrueForAll(wall => wall.X == square.X) || walls.TrueForAll(wall => wall.Y == square.Y))
-                    && !place.Windows.SelectMany(window => window.Squares).Any(walls.Contains),
+                "wall_light" => place.Walls.Contains(square)
+                    && (outside.TrueForAll(wall => wall.X == square.X) || outside.TrueForAll(wall => wall.Y == square.Y)),
                 _ => true
             }, $"{place.Name}, {light.Item}");
         }));
@@ -89,6 +89,16 @@ public class LightPlacingServiceTests
         Assert.Equal(["ceiling_light", "standing_light", "surface_light", "wall_light"],
             Places.Value.SelectMany(place => place.Lights).Select(light => light.Item).Distinct().Order());
     }
+
+    [Fact]
+    public void A_wall_square_holds_one_thing_that_hangs_there() => Assert.All(Places.Value, place =>
+    {
+        List<Point> hanging = place.Objects.Concat(place.Lights).Where(placed => Shipped[placed.Item].HangsOnWall)
+            .SelectMany(placed => placed.Squares).Concat(place.Windows.SelectMany(window => window.Squares)).ToList();
+
+        Assert.Equal(hanging.Count, hanging.Distinct().Count());
+        Assert.Subset(place.Walls, hanging.ToHashSet());
+    });
 
     [Fact]
     public void Two_lights_are_at_least_3_steps_apart() => Assert.All(Places.Value, place =>
@@ -103,7 +113,7 @@ public class LightPlacingServiceTests
     [Fact]
     public void A_room_never_has_more_lights_than_its_coverage_or_more_of_a_kind_than_its_maximum() => Assert.All(Places.Value, place =>
     {
-        Assert.InRange(place.Lights.Count, 0, (int)Math.Ceiling(place.Inside.Count * (place.Coverage.Max ?? 0) / 100.0));
+        Assert.InRange(place.Lights.Count, 0, (int)Math.Ceiling(place.Squares.Count * (place.Coverage.Max ?? 0) / 100.0));
         Assert.All(place.Entries, entry =>
             Assert.False(place.Lights.Count(light => entry.AnyOf.Contains(light.Item)) > entry.Count.Max, place.Name));
     });
@@ -111,11 +121,11 @@ public class LightPlacingServiceTests
     [Fact]
     public void Standing_lights_block_nothing() => Assert.All(Places.Value, place =>
     {
-        HashSet<Point> open = [.. place.Inside.Except(place.Stairs).Except(place.GetSquares(rule => rule.BlocksMovement))];
-        HashSet<Point> fronts = [.. place.Doors.SelectMany(door => door.Squares).SelectMany(GetBeside)];
+        HashSet<Point> open = [.. place.Squares.Except(place.Stairs).Except(place.GetSquares(rule => rule.BlocksMovement))];
+        HashSet<Point> doors = [.. place.Doors.SelectMany(door => door.Squares)];
 
         Assert.True(SquareGeometry.GetPieces(open).Count == 1, place.Name);
-        Assert.All(place.Lights.Where(light => light.Item == "standing_light"), light => Assert.DoesNotContain(light.Squares[0], fronts));
+        Assert.All(place.Lights.Where(light => light.Item == "standing_light"), light => Assert.DoesNotContain(light.Squares[0], doors));
         Assert.All(place.Objects.Concat(place.Lights).Where(placed => Shipped[placed.Item].BlocksMovement), placed =>
             Assert.Contains(placed.Squares.SelectMany(GetBeside), open.Contains));
     });
@@ -180,13 +190,13 @@ public class LightPlacingServiceTests
     {
         Dictionary<string, ObjectRules> objects = new() { ["lamp"] = MakeLight(new() { HangsFromCeiling = true }) };
 
-        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 12, 5)), objects, coverage, []), result =>
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), objects, coverage, []), result =>
         {
             Assert.Equal(expected, result.Lights.Count);
 
             if (expected > 0)
             {
-                Assert.All(ZoneSplitter.Split(SquareGeometry.GetSquares([new(1, 1, 10, 3)]), expected),
+                Assert.All(ZoneSplitter.Split(SquareGeometry.GetSquares([new(0, 0, 10, 3)]), expected),
                     zone => Assert.Single(result.Lights, light => zone.Contains(light.Squares[0])));
             }
         });
@@ -203,29 +213,29 @@ public class LightPlacingServiceTests
             ["lamp"] = MakeLight(new() { HangsFromCeiling = true })
         };
 
-        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 12, 5)), objects, coverage, ["fire"]), result =>
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), objects, coverage, ["fire"]), result =>
         {
             Assert.Equal(expected, result.Lights.Count);
             Assert.Empty(result.Warnings);
         });
     }
 
-    /// <summary>The room is one square wide, and its ends are corners. So a light can be at 2 to 8.</summary>
+    /// <summary>The room is one square wide, and its ends are corners. So a light can be at 1 to 7.</summary>
     [Theory]
-    [InlineData(null, new[] { 5 })]
-    [InlineData(6, new[] { 3, 4 })] // The window leaves 2 to 5 and 7 to 8, and both middle squares of each are equal.
+    [InlineData(null, new[] { 4 })]
+    [InlineData(5, new[] { 2, 3 })] // The window leaves 1 to 4 and 6 to 7, and both middle squares of each are equal.
     public void A_wall_light_is_in_the_middle_of_a_free_stretch(int? window, int[] expected)
     {
         Dictionary<string, ObjectRules> objects = new()
         {
             ["torch"] = MakeLight(new() { HangsOnWall = true, Likes = { ["wall_middle"] = 2 } })
         };
-        PlannedRoom room = MakeRoom(new(0, 0, 11, 3));
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 9, 1));
 
         if (window is { } x)
         {
             room.Windows.Add(new PlannedWindow { Squares = [new(x, 0)] });
-            expected = [.. expected, 7, 8];
+            expected = [.. expected, 6, 7];
         }
 
         Assert.Equal(expected, PlaceInRoom(room, objects, 1, [])
@@ -241,7 +251,7 @@ public class LightPlacingServiceTests
             ["lamp"] = MakeLight(new() { HangsFromCeiling = true, Likes = { ["table"] = 2 } })
         };
 
-        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 7, 7)), objects, 1, ["table"]), result =>
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, 1, ["table"]), result =>
             Assert.Equal(Assert.Single(result.Objects).Squares, Assert.Single(result.Lights).Squares));
     }
 
@@ -254,11 +264,11 @@ public class LightPlacingServiceTests
             ["lamp"] = MakeLight(new() { BlocksMovement = true })
         };
 
-        // Both squares are in front of a door.
-        PlannedRoom room = MakeRoom(new(0, 0, 4, 3));
+        // Both squares are a door.
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 2, 1));
         room.Floor = 2;
-        room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(0, 1)] });
-        room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(3, 1)] });
+        room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(0, 0)] });
+        room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(1, 0)] });
 
         Assert.All(PlaceInRoom(room, objects, 5, []), result => Assert.Equal(
             ["Den1 on floor 2 has no light, because there is no place for one."], result.Warnings));
@@ -272,7 +282,7 @@ public class LightPlacingServiceTests
         Dictionary<string, ObjectRules> objects = new() { ["candle"] = MakeLight(new() { StandsOn = "table" }) };
         TypeRules rules = MakeRules(objects, new IntRange { Min = 0, Max = 100 }, []);
 
-        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 5, 5)), objects, rules), result =>
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 3, 3)), objects, rules), result =>
         {
             Assert.Empty(result.Lights);
             Assert.Empty(result.Warnings);
@@ -284,7 +294,7 @@ public class LightPlacingServiceTests
     public void A_hallway_gets_lights()
     {
         HashSet<Point> squares = SquareGeometry.GetSquares([new(1, 1, 10, 3)]);
-        PlannedCorridor hallway = new() { Squares = squares, WallSquares = SquareGeometry.GetWalls(squares) };
+        PlannedCorridor hallway = new() { Squares = squares, WallSquares = SquareGeometry.GetWallSquares(squares) };
         TypeRules rules = new()
         {
             HallwayLights = [new ObjectEntry { AnyOf = ["lamp"], Weight = 1 }],
@@ -296,21 +306,21 @@ public class LightPlacingServiceTests
         Assert.Equal(3, hallway.Lights.Count);
     }
 
-    /// <summary>The room has two squares. The light likes the one in front of the secret door best.</summary>
+    /// <summary>The room has two squares. The light likes the one of the secret door best.</summary>
     [Fact]
-    public void A_standing_light_is_never_in_front_of_a_secret_door()
+    public void A_standing_light_is_never_on_a_secret_door()
     {
         Dictionary<string, ObjectRules> objects = new()
         {
             ["secret_door"] = new() { LooksLikeWall = true },
             ["lamp"] = MakeLight(new() { BlocksMovement = true, Likes = { ["window"] = 1 } })
         };
-        PlannedRoom room = MakeRoom(new(0, 0, 4, 3));
-        room.Connections.Add(new PlannedConnection { Door = "secret_door", Squares = [new(0, 1)] });
-        room.Windows.Add(new PlannedWindow { Squares = [new(1, 0)] });
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 2, 1));
+        room.Connections.Add(new PlannedConnection { Door = "secret_door", Squares = [new(0, 0)] });
+        room.Windows.Add(new PlannedWindow { Squares = [new(0, 0)] });
 
         Assert.All(PlaceInRoom(room, objects, 1, []), result =>
-            Assert.Equal([new Point(2, 1)], Assert.Single(result.Lights).Squares));
+            Assert.Equal([new Point(1, 0)], Assert.Single(result.Lights).Squares));
     }
 
     /// <summary>The closet is below the window, so its front is the middle of the room. The light likes that square best.</summary>
@@ -326,13 +336,13 @@ public class LightPlacingServiceTests
             },
             ["lamp"] = MakeLight(new() { BlocksMovement = true, Likes = { ["closet"] = 1, ["wall"] = -1 } })
         };
-        PlannedRoom room = MakeRoom(new(0, 0, 5, 5));
-        room.Windows.Add(new PlannedWindow { Squares = [new(2, 0)] });
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 3, 3));
+        room.Windows.Add(new PlannedWindow { Squares = [new(1, 0)] });
 
         Assert.All(PlaceInRoom(room, objects, 1, ["closet"]), result =>
         {
-            Assert.Equal([new Point(2, 1)], Assert.Single(result.Objects).Squares);
-            Assert.NotEqual([new Point(2, 2)], Assert.Single(result.Lights).Squares);
+            Assert.Equal([new Point(1, 0)], Assert.Single(result.Objects).Squares);
+            Assert.NotEqual([new Point(1, 1)], Assert.Single(result.Lights).Squares);
         });
     }
 
@@ -346,9 +356,9 @@ public class LightPlacingServiceTests
         {
             ["lamp"] = MakeLight(new() { HangsFromCeiling = true, Likes = { ["wall"] = -1 } })
         };
-        PlannedStairs stairs = new() { Squares = [.. SquareGeometry.GetSquares([new(2, 2, length, 1)])] };
+        PlannedStairs stairs = new() { Squares = [.. SquareGeometry.GetSquares([new(1, 1, length, 1)])] };
 
-        Assert.All(PlaceInRoom(MakeRoom(new(0, 0, 4 + length, 5)), objects, 1, [], stairs), result =>
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 2 + length, 3)), objects, 1, [], stairs), result =>
             Assert.DoesNotContain(Assert.Single(result.Lights).Squares[0], stairs.Squares));
     }
 
@@ -364,7 +374,7 @@ public class LightPlacingServiceTests
         rules.Rooms[0].Lights[0].Weight = 9;
 
         // About 45 of the 50 rooms.
-        Assert.InRange(PlaceInRoom(MakeRoom(new(0, 0, 5, 5)), objects, rules)
+        Assert.InRange(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 3, 3)), objects, rules)
             .Count(result => Assert.Single(result.Lights).Item == "often"), 40, 49);
     }
 
@@ -375,7 +385,7 @@ public class LightPlacingServiceTests
         Dictionary<string, ObjectRules> objects = new() { ["lamp"] = MakeLight(new() { HangsFromCeiling = true }) };
         TypeRules rules = MakeRules(objects, new IntRange { Min = 1, Max = 10 }, []);
 
-        Assert.Equal([1, 2, 3], PlaceInRoom(MakeRoom(new(0, 0, 12, 5)), objects, rules)
+        Assert.Equal([1, 2, 3], PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), objects, rules)
             .Select(result => result.Lights.Count).Distinct().Order());
     }
 
@@ -386,12 +396,6 @@ public class LightPlacingServiceTests
         return rule;
     }
 
-    private static PlannedRoom MakeRoom(Rectangle bounds)
-    {
-        PlannedRoom room = new() { Id = 1, Name = "Den1", Purpose = "Den" };
-        RoomPlace.FromPieces([bounds]).Fill(room);
-        return room;
-    }
 
     /// <summary>Fills a room with 50 seeds.</summary>
     /// <param name="objects">Everything in the lighting layer can be used as a light.</param>

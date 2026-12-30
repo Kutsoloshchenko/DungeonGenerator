@@ -8,6 +8,6 @@ internal sealed class PlannedObject
     /// <summary>Item ID, as in Objects.json.</summary>
     public string Item { get; set; } = "";
 
-    /// <summary>The floor squares it takes up, or is above.</summary>
+    /// <summary>The squares it takes up, or is above.</summary>
     public List<Point> Squares { get; set; } = [];
 }
