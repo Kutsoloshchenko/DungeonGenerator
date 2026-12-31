@@ -41,8 +41,8 @@ internal static class StandardObjects
         Count = new IntRange { Min = 0 },
         OnFloors = floors,
         IsSecret = true,
-        ShortSide = new IntRange { Min = 4, Max = 5 },
-        LongSide = new IntRange { Min = 4, Max = 5 },
+        ShortSide = new IntRange { Min = 3, Max = 4 },
+        LongSide = new IntRange { Min = 3, Max = 4 },
         Shapes = [RoomShape.Rectangle],
         Doors = ["secret_door"],
         Objects =

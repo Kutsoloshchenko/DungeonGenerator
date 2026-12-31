@@ -33,6 +33,7 @@ The short version:
 - **A house can have a back door, so there can be more than one door that leads outside.** Set how many extra ones there can be with `ExtraEntrances` in the type file, and mark the rooms that can have one with `CanHaveExtraEntrance`. In `Village`, about half of the houses roll one, and the front door is the one in the living room. A back door has no color of its own. Your own type files work without the new fields, and then have one way in as before.
 - **Doors have space to open.** In both rooms, nothing that blocks the way stands on the squares to the left and right of a door. This does not count for open doorways and secret doors. If you have your own `Objects.json`, add `"KeepsSidesOpen": true` to `door`, `double_door` and `gate`. Without it, furniture can stand there as before.
 - **A map can have a secret exit to the next location.** Turn it on with `"SecretExit": true` in the settings. It is a new ID, `secret_exit`, with the color `#B000FF` on the `Architecture` layer. If you have your own `Objects.json`, copy its entry from ours.
+- **Secret rooms and decoys are smaller:** 3 to 4 squares per side instead of 4 to 5. If you have your own type file, change `ShortSide` and `LongSide` of its secret room there.
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
@@ -467,24 +468,23 @@ On `Adjacent` floors:
 Proof of concept: real output of the current version, drawn as text by our test app. This is the ground floor of a village house with seed 9. The same seed may give a different map in later versions.
 
 ```
-Floor 0, 22 x 12
+Floor 0, 22 x 11
 A LivingRoom1, 9 x 7, Rectangle
-B Kitchen1, 6 x 7, Rectangle
-C DiningRoom1, 7 x 7, Rectangle
-E Storage1, 5 x 5, Rectangle
-% Secret padding, 4 x 5
+B Kitchen1, 5 x 6, Rectangle
+C DiningRoom1, 8 x 6, Rectangle
+E Storage1, 6 x 4, Rectangle
+% Secret padding, 3 x 4
 stairs_up to floor 1
-##++####++####++D++#::
-#BBBB##CCCCC##AAAAAAAU
-+BBBB##CCCCC##AAAAAAA+
-+BBBBDDCCCCCOOAAAAAAA+
-#BBBB##CCCCC##AAAAAAA+
-#BBBB##CCCCC##AAAAAAA+
-##++####+++###D#######
-.............#D#######
-.............#EEE##%%#
-.............#EEE##%%#
-.............#EEE##%%#
+#++#####++####++D++#::
+#BBB##CCCCCC##AAAAAAAU
++BBBDDCCCCCC##AAAAAAA+
++BBB##CCCCCC##AAAAAAA+
+#BBB##CCCCCCOOAAAAAAA+
+#++####+++####AAAAAAA+
+.............###D#####
+.............###D#####
+.............#EEEE##%#
+.............#EEEE##%#
 .............#########
 ```
 
@@ -499,30 +499,30 @@ B blocking_decoration, 1
 C double_sitting_spot, 1
 F hearth, 2
 G passable_decoration, 6
-H single_sitting_spot, 6
-J standing_surface, 5
-K storage, 7
-L wall_decoration, 6
+H single_sitting_spot, 5
+J standing_surface, 4
+K storage, 9
+L wall_decoration, 5
 M work_spot, 1
 ! food_clutter, 10
-$ general_clutter, 10
-& scientific_clutter, 3
-* surface_food_clutter, 4
-@ weapon_clutter, 1
-1 standing_light, 3
-2 wall_light, 5
-#2H+$#1H++$#FB++D$+#::
-# J  ##*!   LL &*    U
-MGJ! ##J    L$  1H & +
-M!J JDDJH!  OO  !JJJ &
-# H *!!J    #L 1CCG  +
-2GG *H#J!   2#  G G  +
-K#++2K#!++$LK$DLFFL$#K
-.............$D@######
-.............# G K#%%#
-.............#G  2#%%#
-.............$G  $#%%#
-.............K#KKK####
+$ general_clutter, 9
+& rubble_clutter, 1
+* scientific_clutter, 1
+? surface_food_clutter, 3
+1 standing_light, 1
+2 surface_light, 1
+3 wall_light, 5
+#+!3##L#++##FK+$D+$#::
+#   $#G  !  FL    G  U
+M!J DDG2?JJJ!L  !1H! +
+M ?!#LG!H !H#FGH?JJ  $
+#   3L  GGG OO !HCC  +
+KKK#K##+$+#3#$     J +
+.............BK#D#L3LK
+.............K&#D#####
+.............3   GK#%#
+.............$ G  $#%#
+.............KKK#KK###
 ```
 
 ## What works today
@@ -973,8 +973,8 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "OnFloors": {},
       "IsSecret": true,
       "PassThrough": false,
-      "ShortSide": { "Min": 4, "Max": 5 },
-      "LongSide": { "Min": 4, "Max": 5 },
+      "ShortSide": { "Min": 3, "Max": 4 },
+      "LongSide": { "Min": 3, "Max": 4 },
       "Shapes": ["Rectangle"],
       "Doors": ["secret_door"],
       "MaxWindows": 0,

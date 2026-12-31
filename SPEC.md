@@ -658,7 +658,7 @@ Windows by room, with the weights of each size:
 | Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration | 25–45 | 0–4 |
 | Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration | 15–35 | 0–4 |
 | Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | standing_surface, single_sitting_spot, double_sitting_spot, hearth, storage, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
-| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface | 15–35 | 0–6 |
+| SecretRoom | secret rooms only | any | 3–4 × 3–4 | storage | standing_surface | 15–35 | 0–6 |
 
 How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–30% and the decorations of a Hall. A work spot has 2–4 squares, and a hearth 2–3.
 
