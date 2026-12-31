@@ -71,6 +71,7 @@ If a value is present, it is used. If it is not set, it takes the fixed default 
 | `BottomFloor` | 0 or negative | rolled by type | Map |
 | `TopFloor` | 0 or positive | rolled by type | Map |
 | `HiddenFloors` | list of floor numbers: the one just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none | rolled with the secret rooms (section 10) | Map |
+| `SecretExit` | true or false. If true, the map has a hidden floor below the others, with a secret exit (section 10) | false | Map |
 | `LargestFloorLevel` | any floor number | taken from the type file | Map |
 | `PixelSize` | 1 or more | 70 | passed to the manifest only |
 
@@ -112,6 +113,7 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 - Error: rooms that do not fit on any floor, even at their smallest.
 - Error: a `NumberOfRooms` lower than the rooms the type file requires.
 - Error: a positive `BottomFloor` or a negative `TopFloor`.
+- Error: a `SecretExit` with a `NumberOfSecretRooms` of 0, or with `HiddenFloors` that has no floor below the others.
 - Error: a `LargestFloorLevel` outside the `BottomFloor` and `TopFloor` set by the caller.
 - Warning: a secret padding that did not fit is left out.
 - Warning: a rolled secret room is left out, because the caller set floors where it cannot go.
@@ -163,6 +165,7 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | architecture | gate | `#7A3300` | |
 | architecture | open_doorway | `#FFCBA4` | archway, missing door |
 | architecture | secret_door | `#FF0090` | looks like a wall until found |
+| architecture | secret_exit | `#B000FF` | looks like a wall until found; leads to the next location, not to a room |
 | architecture | bridge | `#D2A45A` | floor over water or a chasm |
 | stairs | stairs_up_entrance | `#0050FF` | first step, where you step on to go up |
 | stairs | stairs_up_middle | `#7DA2FF` | the rest of these stairs |
@@ -295,7 +298,7 @@ Holds only what pixels cannot show:
 | outside_wall, inside_wall, water, chasm | any area | no |
 | bridge | any area; does not have to touch walls or other floors | yes |
 | window, broken_window, battlement | 1×1 to 1×4, in line with the wall | no |
-| door, open_doorway, secret_door | 1×1, in a wall | yes |
+| door, open_doorway, secret_door, secret_exit | 1×1, in a wall | yes |
 | double_door | 1×2, in line with the wall | yes |
 | gate | 1×4, in line with the wall | yes |
 | stairs_up_entrance, stairs_down_entrance | 1×1, one for each square of the width | yes |
@@ -963,6 +966,7 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - **Padding:** walls around an empty floor, with no door and no items. It can appear on maps with no secret rooms. It is only used on `Adjacent` floors, because corridor floors already have gaps between rooms.
 - **Way in:** a secret room is a dead end, so it has exactly one. It is a secret door, from its own `Doors` list. It can lead to any normal room, a hallway or a corridor.
 - **Hidden floors:** a hidden floor has one secret room and nothing else, such as a secret cellar under a house. When a secret room gets its floor, it can also roll the floor just below or above the others. The type file must allow that floor, and the caller must not have set that end of the floor range. A hidden floor gets its own files, and does not count as the top floor for attics. The resolved settings list it in `HiddenFloors`, while `BottomFloor` and `TopFloor` hold the other floors, so a rerun hides the same floors.
+- **Secret exit:** with `SecretExit`, the lowest floor is always a hidden one, also if the caller set `BottomFloor`. Its secret room gets one `secret_exit` in a wall, placed like a door. It leads to no room, and only marks where the next location starts, such as a cave below a witch's house.
 - **Secret ladders:** only used to reach a hidden floor. They can be in any room, hallway or corridor of the floor next to it. The end there is `secret_ladder_up` or `secret_ladder_down`. The end inside the secret room is a normal ladder, because it is only secret from outside.
 
 ### Connections
@@ -1064,7 +1068,7 @@ Furniture is placed after the windows, one room at a time. Like the windows, thi
 | Mark | What can go there | Squares |
 |---|---|---|
 | Closed | nothing | on all other doors, on stairs and ladders, on the open square in front of each entrance of a staircase, on one square beside each ladder, and where something already stands |
-| Walkable | only things that do not block movement | on a door with `LooksLikeWall`, so a secret door, on the wall squares next to a door with `KeepsSidesOpen`, so a door, double door or gate, and the open front of an object |
+| Walkable | only things that do not block movement | on a door with `LooksLikeWall`, so a secret door or secret exit, on the wall squares next to a door with `KeepsSidesOpen`, so a door, double door or gate, and the open front of an object |
 | Free | everything | the rest, also at windows |
 
 **Steps for each room or hallway:**

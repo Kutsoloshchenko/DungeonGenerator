@@ -29,6 +29,8 @@ internal sealed class ConnectionService(long seed, TypeRules rules, FloorGenerat
         doors.MarkOutsideWalls();
     });
 
+    public void AddSecretExit() => _floors[plan.BottomFloor].AddSecretExit();
+
     private void ForEachFloor(Action<int, DoorPlanner> action)
     {
         foreach ((int floor, DoorPlanner doors) in _floors)

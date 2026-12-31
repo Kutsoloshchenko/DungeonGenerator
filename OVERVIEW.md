@@ -32,6 +32,7 @@ The short version:
 - **`work_spot` and `hearth` can be larger than 1 x 1.** Set their `Size` in the type file, such as 4 for an oven of 2 x 2, or 3 for a hearth of 1 x 3. Without a `Size` they stay 1 x 1. In `Village`, a work spot has 2 to 4 squares and a hearth 2 or 3. All squares of one color that touch are one object, as for tables. A work spot of 4 squares can also be 1 x 4 where 2 x 2 does not fit. If you have your own `Objects.json`, copy both entries from ours.
 - **A house can have a back door, so there can be more than one door that leads outside.** Set how many extra ones there can be with `ExtraEntrances` in the type file, and mark the rooms that can have one with `CanHaveExtraEntrance`. In `Village`, about half of the houses roll one, and the front door is the one in the living room. A back door has no color of its own. Your own type files work without the new fields, and then have one way in as before.
 - **Doors have space to open.** In both rooms, nothing that blocks the way stands on the squares to the left and right of a door. This does not count for open doorways and secret doors. If you have your own `Objects.json`, add `"KeepsSidesOpen": true` to `door`, `double_door` and `gate`. Without it, furniture can stand there as before.
+- **A map can have a secret exit to the next location.** Turn it on with `"SecretExit": true` in the settings. It is a new ID, `secret_exit`, with the color `#B000FF` on the `Architecture` layer. If you have your own `Objects.json`, copy its entry from ours.
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
@@ -106,6 +107,7 @@ All settings, with their "not set" values:
   "BottomFloor": null,
   "TopFloor": null,
   "HiddenFloors": null,
+  "SecretExit": false,
   "LargestFloorLevel": null,
   "PixelSize": 70
 }
@@ -114,6 +116,7 @@ All settings, with their "not set" values:
 - One square is 5×5 ft, and all sizes are in squares, **without walls**. A wall is a line with no width of its own, so a 7×9 room has 7×9 usable squares. This is true for rooms, hallways, corridors and the whole map (see [Walls](#walls)).
 - `NumberOfRooms` is for all floors together. Floor 0 is the ground floor, and negative floors are underground.
 - `HiddenFloors` lists floors that only hold a secret room, such as a secret cellar. They are the floor just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none.
+- `SecretExit` adds a hidden floor below all others, with one secret room. In its wall is a `secret_exit`, which leads to no room. It marks where the next location starts, such as a cave below a witch's house. There is always exactly one, on the lowest floor.
 - If no type file has the name in `Type`, one of the existing types is rolled instead. There is no warning, so check the spelling.
 - `PixelSize` does not change the maps. It is only passed on to your game.
 

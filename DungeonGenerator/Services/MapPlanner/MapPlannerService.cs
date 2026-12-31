@@ -55,6 +55,12 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         PlanningStep.Run("Add the doors", connections.AddDoors);
         PlanningStep.Run("Shorten the corridors", connections.ShortenCorridors);
         PlanningStep.Run("Add the way in and mark the outside walls", connections.FinishOutside);
+
+        if (settings.SecretExit)
+        {
+            PlanningStep.Run("Add the secret exit", connections.AddSecretExit);
+        }
+
         Warnings.AddRange(connections.Warnings);
 
         plan.SetNames();

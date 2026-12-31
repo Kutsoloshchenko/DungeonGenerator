@@ -132,6 +132,13 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void A_secret_exit_without_a_place_for_it_is_an_error()
+    {
+        AssertError(new() { SecretExit = true, NumberOfSecretRooms = 0 }, "NumberOfSecretRooms");
+        AssertError(new() { SecretExit = true, HiddenFloors = [] }, "HiddenFloors");
+    }
+
+    [Fact]
     public void The_required_rooms_come_from_the_type_without_secret_rooms()
     {
         JObject json = RulesFolder.SmallType();

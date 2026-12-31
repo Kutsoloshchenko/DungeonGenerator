@@ -148,6 +148,7 @@
   "gate": { "Layer": "Architecture", "Color": "#7A3300", "KeepsSidesOpen": true },
   "open_doorway": { "Layer": "Architecture", "Color": "#FFCBA4" },
   "secret_door": { "Layer": "Architecture", "Color": "#FF0090", "LooksLikeWall": true },
+  "secret_exit": { "Layer": "Architecture", "Color": "#B000FF", "LooksLikeWall": true },
   "bridge": { "Layer": "Architecture", "Color": "#D2A45A" },
   "stairs_up_entrance": { "Layer": "Stairs", "Color": "#0050FF" },
   "stairs_up_middle": { "Layer": "Stairs", "Color": "#7DA2FF" },

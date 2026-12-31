@@ -88,6 +88,7 @@ internal static class TextView
                 {
                     "open_doorway" => 'O',
                     "secret_door" => 'S',
+                    "secret_exit" => 'X',
                     _ => 'D'
                 });
         }

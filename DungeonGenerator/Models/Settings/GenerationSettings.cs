@@ -61,11 +61,20 @@ public sealed class GenerationSettings
     /// </summary>
     public List<int>? HiddenFloors { get; set; }
 
+    /// <summary>
+    /// Whether the map has a hidden floor below the others, with a secret exit in its secret room. The exit marks where
+    /// the next location starts. Map scope only.
+    /// </summary>
+    public bool SecretExit { get; set; }
+
     /// <summary>The number of the largest floor. Null means the type file decides. Map scope only.</summary>
     public int? LargestFloorLevel { get; set; }
 
     /// <summary>Display size of one grid square. Passed on to the consumer; does not affect the image.</summary>
     public int PixelSize { get; set; } = DefaultPixelSize;
+
+    /// <summary>Every hidden floor has a secret room, and so does a secret exit.</summary>
+    internal int FewestSecretRooms => Math.Max(HiddenFloors?.Count ?? 0, SecretExit ? 1 : 0);
 
     internal GenerationSettings Copy() => (GenerationSettings)MemberwiseClone();
 }

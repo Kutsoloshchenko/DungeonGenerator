@@ -534,6 +534,30 @@ public class AdjacentMapTests
         Assert.Contains(Maps.Value, map => map.GetNormalRooms(map.Plan.TopFloor).Count == 0);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void A_secret_exit_is_in_a_secret_room_on_a_hidden_floor_below_the_others(int? bottomFloor)
+    {
+        for (long seed = 1; seed <= 15; seed++)
+        {
+            GenerationSettings settings = MakeVillage();
+            (settings.SecretExit, settings.BottomFloor, settings.NumberOfRooms) = (true, bottomFloor, 6);
+            TypeRules rules = SettingsService.Resolve(seed, settings, RulesFolder.Shipped);
+            MapPlannerService planner = new(seed, settings, rules);
+            Map map = new(seed, settings, rules, planner.Plan(), planner.Warnings);
+
+            PlannedRoom room = Assert.Single(map.GetRooms(map.Plan.BottomFloor));
+            PlannedConnection exit = Assert.Single(room.Connections);
+            Assert.True(room.IsSecret && room.Floor == (bottomFloor ?? settings.BottomFloor) - 1);
+            Assert.Equal("secret_exit", exit.Door);
+            Assert.Contains(Assert.Single(exit.Squares), room.WallSquares);
+            Assert.Single(map.Plan.Rooms.SelectMany(other => other.Connections), door => door.Door == "secret_exit");
+            Assert.Equal(Describe(map.Plan), Describe(Rerun(map)));
+        }
+    }
+
     [Fact]
     public void The_same_seed_gives_the_same_map_also_from_the_resolved_settings() => Check(Maps.Value.Take(300).ToList(), map =>
     {

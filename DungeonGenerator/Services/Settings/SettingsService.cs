@@ -97,8 +97,12 @@ internal static class SettingsService
             }
         }
 
-        // Every hidden floor has a secret room.
-        RequireAtLeast(settings.HiddenFloors?.Count ?? 0, settings.NumberOfSecretRooms, nameof(settings.NumberOfSecretRooms));
+        if (settings is { SecretExit: true, HiddenFloors: { } hidden } && !hidden.Exists(floor => floor < 0))
+        {
+            throw new ArgumentException("SecretExit needs a hidden floor below the others, but HiddenFloors has none.");
+        }
+
+        RequireAtLeast(settings.FewestSecretRooms, settings.NumberOfSecretRooms, nameof(settings.NumberOfSecretRooms));
 
         int requiredRooms = rules.GetRequiredRooms();
         RequireAtLeast(1, settings.NumberOfRooms, nameof(settings.NumberOfRooms));

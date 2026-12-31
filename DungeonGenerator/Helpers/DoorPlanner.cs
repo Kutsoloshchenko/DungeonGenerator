@@ -144,6 +144,10 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
             && (area.Room is { } room ? rules.GetRoom(room.Purpose) : rules.Hallway).CanHaveExtraEntrance;
     }
 
+    /// <summary>Adds the exit to the next location. The floor is a hidden one, so it only has a secret room.</summary>
+    public void AddSecretExit() =>
+        Add(Areas.Single(), new DoorArea(ConnectionTarget.Outside, null, true, [], GetOutside(), []), ["secret_exit"]);
+
     private static bool HasWayIn(DoorArea area) => area.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside);
 
     public void MarkOutsideWalls()

@@ -28,10 +28,9 @@ internal sealed class FloorChooser(
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.RoomCount);
         int numberOfRooms = settings.NumberOfRooms ?? RollCount(random, rules.NumberOfRooms);
 
-        // Every hidden floor that the caller set needs a secret room.
         random = SeededRandom.ForStage(seed, GenerationStage.SecretCounts);
         int secretRooms = settings.NumberOfSecretRooms
-            ?? Math.Max(RollCount(random, rules.NumberOfSecretRooms), settings.HiddenFloors?.Count ?? 0);
+            ?? Math.Max(RollCount(random, rules.NumberOfSecretRooms), settings.FewestSecretRooms);
         int paddings = settings.NumberOfSecretPaddings ?? RollCount(random, rules.NumberOfSecretPaddings);
 
         List<RoomRules> secrets = purposes.PickSecret(secretRooms, paddings);
@@ -113,7 +112,8 @@ internal sealed class FloorChooser(
         }
 
         List<(bool Below, bool Above)> ways = [(false, false), (true, false), (false, true), (true, true)];
-        ways.RemoveAll(way => (way.Below && settings.BottomFloor is not null) || (way.Above && settings.TopFloor is not null));
+        ways.RemoveAll(way => way.Above && settings.TopFloor is not null);
+        ways.RemoveAll(way => settings.SecretExit ? !way.Below : way.Below && settings.BottomFloor is not null);
         return ways;
     }
 

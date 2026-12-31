@@ -11,6 +11,7 @@
   "FloorShape": "None",
   "BottomFloor": null,
   "TopFloor": null,
+  "SecretExit": false,
   "LargestFloorLevel": null,
   "PixelSize": 70
 }
