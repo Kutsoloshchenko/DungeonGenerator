@@ -352,7 +352,7 @@ The rest of the map is the same with or without them. The layer is below the fur
 
 ### Rugs
 
-A rug is a rectangle on the layer `Rugs`, on the floor inside the walls. Furniture can stand on it, so draw it first. Two rugs never touch, so all `rug` squares that touch are one rug. It never lies on the squares of a door, on stairs or on a ladder.
+A rug is a rectangle on the layer `Rugs`. Furniture can stand on it, so draw it first. The layer has all squares of a rug, also the ones below furniture, so you can see it between the legs of a chair. Two rugs in one room never touch, so all `rug` squares that touch are one rug, but only inside the same room, as for large objects. It never lies on the squares of a door, on stairs or on a ladder.
 
 In a type file, each room and the `Hallway` can have rugs. `NumberOfRugs` says how many there are, by weight, and `Rugs` lists the kinds:
 
@@ -369,12 +369,12 @@ In a type file, each room and the `Hallway` can have rugs. `NumberOfRugs` says h
 ]
 ```
 
-- **`Under`:** under that item, and one square larger on each side.
-- **`InFrontOf`:** in front of that item, with `Size` squares.
+- **`Under`:** under the whole item, and one square larger on each side. It can go up to the wall, so all of a bed is on its rug. It is smaller where a wall, a door, stairs, a hearth or another rug is in the way.
+- **`InFrontOf`:** in front of that item, with `Size` squares. `Size` needs a `Min` of 4 or more.
 - **`Middle`:** as large as the room allows, with `Gap` free squares around it. In a hallway 3 wide, it is a runner 1 wide along the whole length.
 - **`Entrance`:** one square, just inside a door that leads outside.
 
-To keep rugs away from an item, give it a `RugGap` in `Objects.json`. The hearth has 1, so there is always a free square between it and any rug.
+To keep rugs away from furniture or a wall decoration, give it a `RugGap` in `Objects.json`. The hearth has 1, so there is always a free square between it and any rug.
 
 ### The model
 

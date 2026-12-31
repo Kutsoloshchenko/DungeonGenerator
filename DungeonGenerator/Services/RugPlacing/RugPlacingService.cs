@@ -25,7 +25,7 @@ internal sealed class RugPlacingService(
 
         for (int left = random.RollCount(counts); left > 0; left--)
         {
-            List<(RugEntry Entry, List<Rectangle> Places)> options = entries
+            List<(RugEntry Entry, List<Rectangle> Places)> options = entries.Where(entry => entry.Weight > 0)
                 .Select(entry => (Entry: entry, Places: GetPlaces(room, entry, random))).Where(option => option.Places.Count > 0).ToList();
 
             if (options.Count == 0)
@@ -40,35 +40,31 @@ internal sealed class RugPlacingService(
 
     private List<Rectangle> GetPlaces(FurnishedRoom room, RugEntry entry, SeededRandom random)
     {
+        // Only a rug under furniture goes up to the wall, because the furniture can stand there.
         List<Point> free = room.GetRugSquares();
+        List<Point> inside = free.Except(room.Space.WallSquares).ToList();
         IEnumerable<PlannedObject> items = room.Objects[ObjectLayer.Furniture].Where(placed => placed.Item == entry.Item);
 
         return entry.At switch
         {
-            RugSpot.Under => items.SelectMany(item => GetUnder(room, item, free)).ToList(),
-            RugSpot.InFrontOf => items.SelectMany(item => GetInFrontOf(room, item, entry.Size, free, random)).ToList(),
-            RugSpot.Middle => GetMiddle(entry.Gap, free),
-            RugSpot.Entrance => GetEntrances(room.Space, free),
+            RugSpot.Under => items.SelectMany(item => GetUnder(item, free)).ToList(),
+            RugSpot.InFrontOf => items.SelectMany(item => GetInFrontOf(room, item, entry.Size, inside, random)).ToList(),
+            RugSpot.Middle => GetMiddle(entry.Gap, inside),
+            RugSpot.Entrance => GetEntrances(room.Space, inside),
             _ => []
         };
     }
 
-    /// <summary>The item and one square on each side of it, as far as that is inside the walls.</summary>
+    /// <summary>
+    /// The item and one square on each side of it, or less where a rug cannot be. All of the item is on the rug, because
+    /// pictures of furniture can be partly transparent.
+    /// </summary>
     /// <returns>Empty if there is no place, like for every method below.</returns>
-    private static List<Rectangle> GetUnder(FurnishedRoom room, PlannedObject item, List<Point> free)
+    private static List<Rectangle> GetUnder(PlannedObject item, List<Point> free)
     {
-        HashSet<Point> squares = SquareGeometry.GetSquaresAround(item.Squares, 1);
-        squares.IntersectWith(room.Space.Squares.Except(room.Space.WallSquares));
-
-        // Other furniture, such as chairs, can hide a rug completely.
-        if (!squares.IsSubsetOf(free)
-            || squares.IsSubsetOf(room.Objects[ObjectLayer.Furniture].SelectMany(placed => placed.Squares)))
-        {
-            return [];
-        }
-
-        Rectangle rug = SquareGeometry.GetBounds(squares);
-        return rug.Width * rug.Height == squares.Count ? [rug] : [];
+        HashSet<Point> around = SquareGeometry.GetSquaresAround(item.Squares, 1);
+        Rectangle rug = SquareGeometry.GetLargestRectangle(free.Where(around.Contains).ToList());
+        return item.Squares.TrueForAll(rug.Contains) ? [rug] : [];
     }
 
     /// <summary>The best place in front of the item for a rug of a rolled size, or of the largest smaller size that fits.</summary>

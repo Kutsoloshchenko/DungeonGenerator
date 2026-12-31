@@ -9,7 +9,7 @@
   //   GivesLight     For furniture. It counts as a light.
   //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be on its squares.
   //   KeepsSidesOpen For doors. Nothing that blocks movement can be on the wall squares next to it.
-  //   RugGap         How many squares every rug stays away from it, also diagonally. Left out: a rug can be beside and under it.
+  //   RugGap         For furniture and wall decorations: how many squares every rug stays away from it, also diagonally. Left out: a rug can be beside and under it.
   //   Likes          Points for each place it could stand. The place with the most points wins.
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
   //                  "back_to_wall" counts once if one of its longest sides lies fully against a wall.

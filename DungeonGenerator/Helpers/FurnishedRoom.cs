@@ -218,13 +218,13 @@ internal sealed class FurnishedRoom
         return free;
     }
 
-    /// <summary>The floor inside the walls where a rug can be, away from other rugs and from what has a RugGap.</summary>
+    /// <summary>The squares where a rug can be, wall squares too. They are away from other rugs and from what has a RugGap.</summary>
     public List<Point> GetRugSquares()
     {
         IEnumerable<Point> tooClose = Placed.Where(placed => _rules[placed.Item].RugGap > 0)
             .SelectMany(placed => SquareGeometry.GetSquaresAround(placed.Squares, _rules[placed.Item].RugGap))
             .Concat(Objects[ObjectLayer.Rugs].SelectMany(rug => SquareGeometry.GetSquaresAround(rug.Squares, 1)));
-        return [.. _ordered.Except(Space.WallSquares).Except(_stairs).Except(tooClose)];
+        return [.. _ordered.Except(Space.Connections.SelectMany(door => door.Squares)).Except(_stairs).Except(tooClose)];
     }
 
     /// <summary>The floor inside the walls that has no secret yet. Furniture can be above it.</summary>

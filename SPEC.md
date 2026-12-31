@@ -197,7 +197,7 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | furniture | hearth | `#FF3B1F` | fireplace |
 | furniture | centerpiece | `#E040FB` | altar, throne, statue |
 | furniture | burial_spot | `#6A1B9A` | coffin, sarcophagus |
-| furniture | passable_decoration | `#00FFFF` | rug, buckets |
+| furniture | passable_decoration | `#00FFFF` | buckets, small things on the floor |
 | furniture | blocking_decoration | `#008B8B` | spinning wheel, broken column |
 | wallitems | wall_decoration | `#7FFFD4` | painting, banner, animal hide |
 | clutter | general_clutter | `#B8C480` | plates, tools, vases |
@@ -524,11 +524,11 @@ Each item of `AnyOf` has an `Item`, its own `Children`, and a `Weight` that says
 |---|---|
 | `At` | Where the rug is: `Under`, `InFrontOf`, `Middle` or `Entrance` (section 10, "Placing rugs") |
 | `Item` | The furniture ID that the rug belongs to. Only for `Under` and `InFrontOf` |
-| `Size` | Range for the number of squares of the rug. A missing `Max` means the same as `Min`. Only for `InFrontOf`, because the others get their size from the furniture or the room |
+| `Size` | Range for the number of squares of the rug. A missing `Max` means the same as `Min`. Needed for `InFrontOf`, with a `Min` of 4 or more, because such a rug is at least 2 wide. Not for the others, because the others get their size from the furniture or the room |
 | `Gap` | How many squares stay free between the rug and the squares along the walls. Only for `Middle`. 0 if left out |
 | `Weight` | How often it is picked, compared to the others. 1 if left out |
 
-An object in `Objects.json` can have a `RugGap`: how many squares every rug stays away from it, also diagonally. The hearth has 1, because a rug near a fire is dangerous. If left out, rugs can be right beside it and under it.
+Furniture and wall decorations in `Objects.json` can have a `RugGap`: how many squares every rug stays away from it, also diagonally. It does nothing for lights and clutter, which are placed after the rugs, or for doors, windows and stairs. The hearth has 1, because a rug near a fire is dangerous. If left out, rugs can be right beside it and under it.
 
 `Objects` can use any furniture ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built.
 
@@ -1142,16 +1142,16 @@ Rugs are placed after the furniture, one room or hallway at a time. They never b
 2. Pick an entry of `Rugs` by weight that still has a place, and one of its places by chance.
 3. Repeat until the number is reached or no entry has a place. There is never a warning, because rugs are always optional.
 
-**Where a rug can be:** every rug is a rectangle on the floor inside the walls, so never on a wall square. That also keeps it out of doors. It is never on stairs or a ladder, and never closer to an object than its `RugGap`. Two rugs never touch, not even diagonally, because touching squares of one item count as one object.
+**Where a rug can be:** every rug is a rectangle. Only a rug `Under` something can be on wall squares, because its furniture often stands there. The others stay on the floor inside the walls. A rug is never on the squares of a door, on stairs or a ladder, and never closer to an object than its `RugGap`. Two rugs in one room never touch, not even diagonally, because touching squares of one item count as one object. Furniture can cover a rug completely. It still counts, because the picture of a chair or a table can be partly transparent, or smaller than its squares.
 
 | `At` | Places |
 |---|---|
-| `Under` | One for each `Item` in the room. The rug is as large as the item plus one square on each side, without the squares that are on a wall square or outside the room. If the rest is not a rectangle, or furniture covers all of it, there is no place |
+| `Under` | One for each `Item` in the room. The rug is as large as the item plus one square on each side. Where part of that is outside the room or a rug cannot be there, it is the largest rectangle that is left. All squares of the item must be on the rug, or there is no place |
 | `InFrontOf` | One for each `Item` in the room, on its open front and as close to it as `RugGap` allows. The rug has `Size` squares, is at least 2 wide, as close to a square as possible, and in line with the middle of the item as well as possible. If a size does not fit or cannot be 2 wide, the next smaller one is tried, down to the `Min` of `Size` |
 | `Middle` | The largest rectangle in the room where a rug can be, made smaller by `Gap` on each side. In a hallway 3 wide, this is a runner 1 wide along the whole length. A hallway 2 wide has only wall squares, so it gets none |
 | `Entrance` | One square, just inside a door that leads outside. A `secret_exit` does not count |
 
-So a single bed with its head at a wall gets a rug of 2×3, a double bed one of 2×4, and a bed in a corner a small one of 1×2 beside it.
+So a single bed with its head at a wall gets a rug of 3×3, a double bed one of 3×4, and a single bed in a corner one of 2×3.
 
 ### Placing lights
 

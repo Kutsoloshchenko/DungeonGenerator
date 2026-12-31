@@ -9,7 +9,7 @@ public class RugPlacingServiceTests
     private static readonly Dictionary<string, ObjectRules> Shipped = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
     [Fact]
-    public void Rugs_are_rectangles_on_the_floor_away_from_each_other_and_from_a_hearth()
+    public void Rugs_are_rectangles_away_from_doors_stairs_each_other_and_a_hearth()
     {
         int count = 0;
 
@@ -27,7 +27,7 @@ public class RugPlacingServiceTests
                 Assert.All(rugs, rug =>
                 {
                     Assert.True(SquareGeometry.GetSquaresAround(rug, 0).SetEquals(rug));
-                    Assert.Subset(space.Squares.Except(space.WallSquares).ToHashSet(), rug.ToHashSet());
+                    Assert.Subset(space.Squares.Except(space.Connections.SelectMany(door => door.Squares)).ToHashSet(), rug.ToHashSet());
                     Assert.Empty(rug.Intersect(plan.GetStairsSquares(space.Floor)));
                     Assert.Empty(rug.Intersect(tooClose));
                     Assert.All(rugs.Where(other => other != rug),
@@ -61,21 +61,31 @@ public class RugPlacingServiceTests
 
     /// <summary>The head of each bed is at the upper wall of a room of 8 x 8.</summary>
     [Theory]
-    [InlineData("single_sleeping_spot", 3, 1, 2, 1, 3, 2)]
-    [InlineData("double_sleeping_spot", 3, 2, 2, 1, 4, 2)]
-    [InlineData("single_sleeping_spot", 0, 1, 1, 1, 1, 2)]
-    public void A_rug_is_one_square_larger_than_the_bed_on_it(string bed, int x, int width, int rugX, int rugY, int rugWidth, int rugHeight)
+    [InlineData("single_sleeping_spot", 3, 1, 2, 3, 3)]
+    [InlineData("double_sleeping_spot", 3, 2, 2, 4, 3)]
+    [InlineData("single_sleeping_spot", 0, 1, 0, 2, 3)]
+    public void A_rug_is_one_square_larger_than_the_bed_on_it(string bed, int x, int width, int rugX, int rugWidth, int rugHeight)
     {
         List<PlannedObject> rugs = Place(
             TestRooms.MakeRoom(new(0, 0, 8, 8)), new() { At = RugSpot.Under, Item = bed }, (bed, new(x, 0, width, 2)));
 
-        Assert.Equal(new Rectangle(rugX, rugY, rugWidth, rugHeight), GetBounds(Assert.Single(rugs)));
+        Assert.Equal(new Rectangle(rugX, 0, rugWidth, rugHeight), GetBounds(Assert.Single(rugs)));
+    }
+
+    /// <summary>The table is one square away from a wall with a door in it.</summary>
+    [Fact]
+    public void A_rug_under_a_table_stops_before_a_door()
+    {
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 8, 8));
+        room.Connections = [new() { Door = "door", Squares = [new(3, 0)], LeadsTo = ConnectionTarget.Room }];
+
+        Assert.Equal(new Rectangle(2, 1, 4, 3), GetBounds(Assert.Single(Place(
+            room, new() { At = RugSpot.Under, Item = "standing_surface" }, ("standing_surface", new(3, 1, 2, 2))))));
     }
 
     [Fact]
-    public void A_rug_that_other_furniture_hides_is_not_placed() => Assert.Empty(Place(
-        TestRooms.MakeRoom(new(0, 0, 8, 8)), new() { At = RugSpot.Under, Item = "standing_surface" },
-        ("standing_surface", new(3, 0, 1, 1)), ("storage", new(2, 1, 3, 1))));
+    public void A_rug_with_weight_0_is_never_placed() => Assert.Empty(Place(
+        TestRooms.MakeRoom(new(0, 0, 8, 8)), new() { At = RugSpot.Middle, Weight = 0 }));
 
     /// <summary>The hearth is 3 wide, and one row stays free in front of it. A rug of 5 cannot be 2 wide.</summary>
     [Theory]
