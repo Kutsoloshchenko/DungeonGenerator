@@ -281,6 +281,27 @@ public class FurniturePlacingServiceTests
     }
 
     [Fact]
+    public void Back_to_wall_needs_a_longest_side_at_a_wall() => Assert.All(
+        PlaceOne(new() { FixedSize = new(1, 3), Likes = { ["back_to_wall"] = 1 } }),
+        squares => Assert.Contains(SquareGeometry.Directions, step => squares.TrueForAll(square => IsOutside(square + step))));
+
+    [Theory]
+    [InlineData("work_spot", 4, 2, 2)]
+    [InlineData("hearth", 3, 1, 3)]
+    public void A_large_work_spot_or_hearth_has_its_back_at_a_wall(string item, int size, int shortSide, int longSide)
+    {
+        ObjectEntry entry = new() { Item = item, Count = new() { Min = 1, Max = 1 }, Size = new() { Min = size, Max = size } };
+
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 6, 6)), Shipped, entry), result =>
+        {
+            List<Point> squares = Assert.Single(result.Objects).Squares;
+            Rectangle bounds = SquareGeometry.GetBounds([.. squares]);
+            Assert.Equal((shortSide, longSide), (Math.Min(bounds.Width, bounds.Height), Math.Max(bounds.Width, bounds.Height)));
+            Assert.Equal(longSide, squares.Count(square => square.X is 0 or 5 || square.Y is 0 or 5));
+        });
+    }
+
+    [Fact]
     public void Corner_counts_where_two_walls_meet() => Assert.All(PlaceOne(new() { FixedSize = new(1, 1), Likes = { ["corner"] = 1 } }),
         squares => Assert.True(squares[0].X is 0 or 4 && squares[0].Y is 0 or 4));
 
@@ -728,6 +749,8 @@ public class FurniturePlacingServiceTests
 
     /// <summary>For the rooms of <see cref="PlaceOne"/>.</summary>
     private static bool IsAtWall(Point square) => square.X is 0 or 4 || square.Y is 0 or 4;
+
+    private static bool IsOutside(Point square) => square.X is < 0 or > 4 || square.Y is < 0 or > 4;
 
     private static ObjectEntry MakeEntry(List<string> anyOf) => new()
     {

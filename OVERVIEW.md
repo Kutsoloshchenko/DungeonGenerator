@@ -29,6 +29,7 @@ The short version:
 - **Stairs have four IDs instead of two:** `stairs_up_entrance`, `stairs_up_middle`, `stairs_down_entrance` and `stairs_down_middle`. They replace `stairs_up` and `stairs_down`. If you have your own `Objects.json`, copy all entries for stairs and ladders from ours.
 - **Stairs and ladders are on a new layer, `Stairs`,** and no longer on `Architecture`. The wall or floor below them stays on `Architecture`. The `.ora` files have this layer too.
 - Stairs stand against an outside wall, and can be longer, 2 wide, or turn in a corner.
+- **`work_spot` and `hearth` can be larger than 1 x 1.** Set their `Size` in the type file, such as 4 for an oven of 2 x 2, or 3 for a hearth of 1 x 3. Without a `Size` they stay 1 x 1. In `Village`, a work spot has 2 to 4 squares and a hearth 2 or 3. All squares of one color that touch are one object, as for tables. A work spot of 4 squares can also be 1 x 4 where 2 x 2 does not fit. If you have your own `Objects.json`, copy both entries from ours.
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
@@ -163,7 +164,7 @@ A small type that works with today's version:
       "Objects": [
         { "Item": "standing_surface", "Count": { "Min": 2, "Max": 4 }, "Weight": 1, "Size": { "Min": 2, "Max": 4 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 4 } } ] },
-        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "wall_decoration", "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 35 },
@@ -308,7 +309,7 @@ foreach (GeneratedRoom room in floor.Rooms)
 - **Layers:** `Architecture`, `Stairs`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all six. A square has at most one item in each layer.
 - **Positions:** 0,0 is the top left square of the map, on every floor. `Point` is `System.Drawing.Point`, which is part of .NET and works on every system.
 - **Rooms:** every room and hallway with all its squares, wall squares too. No square is in two rooms. Secret rooms are listed too. Decoys are only in the layers.
-- **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item.
+- **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item. Squares of one item that touch are one object, but only inside the same room: hearths of two rooms can stand back to back, with the wall between them. `Rooms` tells you which room a square is in.
 
 ### Walls
 
@@ -487,16 +488,16 @@ The house is L-shaped, with the storage and the secret padding in its smaller pa
 The same floor with its furniture, lights and clutter. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The signs such as `!` and `$` are clutter:
 
 ```
-B double_sitting_spot, 1
+B blocking_decoration, 2
 E hearth, 2
-F passable_decoration, 7
-G single_sitting_spot, 11
+F passable_decoration, 4
+G single_sitting_spot, 9
 H standing_surface, 5
 I storage, 7
-J wall_decoration, 6
-K work_spot, 2
-! food_clutter, 13
-$ general_clutter, 5
+J wall_decoration, 5
+K work_spot, 1
+! food_clutter, 12
+$ general_clutter, 6
 & scientific_clutter, 4
 * surface_food_clutter, 3
 @ weapon_clutter, 1
@@ -504,13 +505,13 @@ $ general_clutter, 5
 2 standing_light, 1
 3 surface_light, 1
 4 wall_light, 5
-K4HK#I#!++#4#EB&++#&::
-# H! IG*G! F#JB F!*1HU
-+!GF #JHFF FJ&  F  G D
-!HH*GDD3G  FOO  F  !2+
-# !G !!HG   ##  F  H $
-4    IJHG! FF#      F#
-I#++4I#!+++$E#D$#J#!JI
+I4KKHG#!+FFEEBB&++#&::
+# ! H!G*G  F##  F!1HHU
+!HH*G#GH!  FJ#  F  G&D
++  ! DD3G  FOO  F    +
+#!   #!HGF  #$2 F !H $
+4    ##HG!  4#       #
+##++4I#!+++#$IDIIJEJ$B
 .............IDIII####
 .............I&  @#%%#
 .............I   4#%%#
@@ -670,7 +671,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Objects": [
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 4 } } ] },
-        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 3 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 3, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 },
@@ -711,7 +712,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 3, "Weight": 10 }
       ],
       "Objects": [
-        { "Item": "work_spot", "Count": { "Min": 1, "Max": 2 }, "Weight": 2 },
+        { "Item": "work_spot", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 4 } },
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 0, "Max": 2 } } ] },
         { "Item": "storage", "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
@@ -791,7 +792,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Objects": [
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 6 } } ] },
-        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
@@ -930,7 +931,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Item": "standing_surface", "Count": { "Max": 2 }, "Weight": 1 },
         { "Item": "single_sitting_spot", "Count": { "Max": 4 }, "Weight": 3 },
         { "Item": "double_sitting_spot", "Count": { "Max": 3 }, "Weight": 2 },
-        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },

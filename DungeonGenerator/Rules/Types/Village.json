@@ -97,7 +97,7 @@
       "Objects": [
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 4 } } ] },
-        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 3 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 3, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 },
@@ -138,7 +138,7 @@
         { "Size": 3, "Weight": 10 }
       ],
       "Objects": [
-        { "Item": "work_spot", "Count": { "Min": 1, "Max": 2 }, "Weight": 2 },
+        { "Item": "work_spot", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 4 } },
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 0, "Max": 2 } } ] },
         { "Item": "storage", "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
@@ -218,7 +218,7 @@
       "Objects": [
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 6 } } ] },
-        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
@@ -357,7 +357,7 @@
         { "Item": "standing_surface", "Count": { "Max": 2 }, "Weight": 1 },
         { "Item": "single_sitting_spot", "Count": { "Max": 4 }, "Weight": 3 },
         { "Item": "double_sitting_spot", "Count": { "Max": 3 }, "Weight": 2 },
-        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },

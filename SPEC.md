@@ -284,7 +284,7 @@ Holds only what pixels cannot show:
 ### Shapes
 
 - **Fixed:** the item always has the listed size and may be rotated by 90°.
-- **Continuous:** all pixels of one color that touch side by side are one object, in any shape. One pixel of `standing_surface` is a small table, two are always one table, and an L-shape can be a shop counter. Diagonal contact does not count. The type file sets how many pixels an object may have.
+- **Continuous:** all pixels of one color that touch side by side in the same room are one object, in any shape. One pixel of `standing_surface` is a small table, two are always one table, and an L-shape can be a shop counter. Diagonal contact does not count, and neither does an object in the next room, on the other side of the wall. The type file sets how many pixels an object may have.
 
 ### Architecture and stairs
 
@@ -316,20 +316,21 @@ Holds only what pixels cannot show:
 | standing_surface | continuous | all sleeping spots 3, work_spot 2, wall -1 | no | yes |
 | bedside_surface | 1×1 | wall 1, bedside_surface -2. Placed as a child of a bed (section 9) | no | yes |
 | storage | continuous | wall 100, storage 2, corner 1, window -1 | yes | yes |
-| work_spot | 1×1 | wall 100, standing_surface 2, hearth 2, window 1 | yes | yes |
-| hearth | 1×1 | wall 100, window -3, all sleeping spots -2 | yes | yes |
+| work_spot | continuous | back_to_wall 100, wall -5, standing_surface 2, hearth 2, window 1 | yes | yes |
+| hearth | continuous | wall 100, window -3, all sleeping spots -2 | yes | yes |
 | centerpiece | continuous | none yet | no | yes |
 | burial_spot | 1×2 | none yet | no | yes |
 | passable_decoration | continuous | hearth 2, all sleeping spots 1, wall -1 | no | no |
 | blocking_decoration | continuous | corner 2, wall 1, window -1 | no | yes |
 | wall_decoration | continuous | none; hangs on a wall, never in a corner or at a window | no | no |
 
-**Likes and dislikes** are one list per object, with a name and a number. They belong to the object; a square only knows what is near it. For every place, the numbers are added up over all squares the object would cover, and the place with the highest sum wins. All places that are compared have the same size.
+**Likes and dislikes** are one list per object, with a name and a number. They belong to the object; a square only knows what is near it. For every place, the numbers are added up over all squares the object would cover, and the place with the highest sum wins. All places that are compared have the same number of squares.
 
 | Name | Counts |
 |---|---|
 | `wall` | for each wall square it stands on |
 | `touches_wall` | once, if any square is a wall square. Beds use this, so that they can also stand with only the head at the wall |
+| `back_to_wall` | once, if one of the longest sides lies fully against a wall. Work spots use this instead of `wall`, which would make them as long as possible. Together with `wall` -5, a work spot of 4 squares is 2×2 where that fits, and stays out of corners |
 | `corner` | for each wall square where two walls meet |
 | `window` | for each square with a window. It is also a wall square |
 | an object ID | for each square near such an object: all points directly beside it, half two steps away, so with one square in between or diagonally, none further away |
@@ -649,7 +650,7 @@ Windows by room, with the weights of each size:
 | Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | standing_surface, single_sitting_spot, double_sitting_spot, hearth, storage, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
 | SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface | 15–35 | 0–6 |
 
-How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–30% and the decorations of a Hall.
+How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–30% and the decorations of a Hall. A work spot has 2–4 squares, and a hearth 2–3.
 
 | Purpose | Objects |
 |---|---|

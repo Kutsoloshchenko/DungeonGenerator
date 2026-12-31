@@ -257,6 +257,8 @@ internal sealed class FurnishedRoom
                 return squares.Count(_walls.Contains);
             case "touches_wall":
                 return squares.Exists(_walls.Contains) ? 1 : 0;
+            case "back_to_wall":
+                return HasBackAtWall(squares) ? 1 : 0;
             case "wall_middle":
                 return squares.Sum(square => RateWallMiddle(square, possible));
             case "corner":
@@ -277,6 +279,12 @@ internal sealed class FurnishedRoom
                 });
         }
     }
+
+    /// <summary>Whether one of the longest sides lies fully against a wall. The wall is where the room ends.</summary>
+    private bool HasBackAtWall(List<Point> squares) =>
+        SquareGeometry.Directions.Select(step => squares.Select(square => square + step).Except(squares).ToList())
+            .GroupBy(side => side.Count).MaxBy(sides => sides.Key)!
+            .Any(side => !side.Exists(_squares.Contains));
 
     /// <summary>1 in the middle of a stretch of possible squares along one wall, and less in even steps towards its ends.</summary>
     private double RateWallMiddle(Point square, HashSet<Point> possible)
