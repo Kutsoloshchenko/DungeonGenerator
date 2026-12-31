@@ -136,6 +136,9 @@ public sealed class TypeRules
 
     internal RoomRules GetRoom(string purpose) => Rooms.First(room => room.Purpose == purpose);
 
+    /// <summary>The rules for a room or hallway.</summary>
+    internal RoomRules GetRules(PlannedSpace space) => space is PlannedRoom room ? GetRoom(room.Purpose) : Hallway;
+
     /// <summary>
     /// Makes sure that every room is at least 3x3. A range that allows less is a mistake in the type file, so it is raised.
     /// </summary>

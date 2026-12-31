@@ -6,19 +6,14 @@ namespace DungeonGenerator;
 /// <param name="objects">The items of Objects.json by their ID.</param>
 /// <param name="furnished">The rooms of the plan and then its hallways, as the lights left them.</param>
 internal sealed class ClutterPlacingService(
-    long seed, TypeRules rules, Dictionary<string, ObjectRules> objects, MapPlan plan, List<FurnishedRoom> furnished)
+    long seed, TypeRules rules, Dictionary<string, ObjectRules> objects, List<FurnishedRoom> furnished)
 {
     public void PlaceClutter()
     {
-        foreach ((PlannedRoom room, FurnishedRoom place) in plan.Rooms.Zip(furnished))
+        foreach (FurnishedRoom room in furnished)
         {
-            RoomRules rule = rules.GetRoom(room.Purpose);
-            AddClutter(place, rule.Clutter, rule.ClutterFullness);
-        }
-
-        foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
-        {
-            AddClutter(place, rules.Hallway.Clutter, rules.Hallway.ClutterFullness);
+            RoomRules rule = rules.GetRules(room.Space);
+            AddClutter(room, rule.Clutter, rule.ClutterFullness);
         }
     }
 

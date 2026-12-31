@@ -20,35 +20,27 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
     /// <summary>Adds the walls, then the floors, and then the doors, stairs and ladders.</summary>
     public void AddPlan()
     {
-        List<PlannedCorridor> passages = [.. plan.Hallways, .. plan.Corridors];
+        List<PlannedSpace> spaces = [.. plan.GetRoomsAndHallways(), .. plan.Corridors];
 
         foreach (int floor in _floors.Keys)
         {
             AddWalls(floor);
         }
 
-        plan.Rooms.ForEach(room => Add(room.Floor, Floor, room.FloorSquares));
-        passages.ForEach(passage => Add(passage.Floor, Floor, passage.Squares.Except(passage.WallSquares)));
+        spaces.ForEach(space => Add(space.Floor, Floor, space.Squares.Except(space.WallSquares)));
         plan.Paddings.ForEach(padding => Add(
             padding.Floor, Floor, SquareGeometry.GetSquares([Rectangle.Inflate(padding.Bounds, -1, -1)])));
 
-        plan.Rooms.ForEach(room => AddDoors(room.Floor, room.Connections));
-        passages.ForEach(passage => AddDoors(passage.Floor, passage.Connections));
+        spaces.ForEach(space => AddDoors(space.Floor, space.Connections));
         plan.Stairs.ForEach(stairs => Add(stairs.Floor, stairs.Item, stairs.Squares));
     }
 
-    public void AddWindows()
-    {
-        plan.Rooms.ForEach(room => AddWindows(room.Floor, room.Windows));
-        plan.Hallways.ForEach(hallway => AddWindows(hallway.Floor, hallway.Windows));
-    }
+    public void AddWindows() =>
+        plan.GetRoomsAndHallways().ForEach(space => AddWindows(space.Floor, space.Windows));
 
     /// <summary>Adds the objects of one layer.</summary>
-    public void AddLayer(ObjectLayer layer)
-    {
-        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Objects.GetValueOrDefault(layer, [])));
-        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Objects.GetValueOrDefault(layer, [])));
-    }
+    public void AddLayer(ObjectLayer layer) =>
+        plan.GetRoomsAndHallways().ForEach(space => AddObjects(space.Floor, space.Objects.GetValueOrDefault(layer, [])));
 
     /// <summary>The map with everything that was added.</summary>
     public GeneratedMap GetMap() => new(plan.Width, plan.Height, _floors.ToDictionary(
@@ -56,9 +48,8 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
         floor => new GeneratedFloor(
             floor.Value.ToDictionary(layer => layer.Key, layer => (IReadOnlyDictionary<Point, string>)layer.Value),
             [
-                .. plan.Rooms.Where(room => room.Floor == floor.Key).Select(room => new GeneratedRoom(room.Name, room.Squares)),
-                .. plan.Hallways.Where(hallway => hallway.Floor == floor.Key)
-                    .Select(hallway => new GeneratedRoom(hallway.Name, hallway.Squares))
+                .. plan.GetRoomsAndHallways().Where(space => space.Floor == floor.Key)
+                    .Select(space => new GeneratedRoom(space.Name, space.Squares))
             ])));
 
     private static Dictionary<ObjectLayer, Dictionary<Point, string>> MakeLayers() =>

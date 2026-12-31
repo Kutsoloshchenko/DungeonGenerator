@@ -56,7 +56,7 @@ public class LightPlacingServiceTests
     {
         FurniturePlacingService furniture = new(seed, rules, objects, plan);
         furniture.PlaceFurniture();
-        LightPlacingService lights = new(seed, rules, plan, furniture.Rooms);
+        LightPlacingService lights = new(seed, rules, furniture.Rooms);
         lights.PlaceLights();
         return lights.Warnings;
     }
@@ -142,7 +142,7 @@ public class LightPlacingServiceTests
         {
             FurniturePlacingService furniture = new(1, house.Rules, Shipped, house.Plan);
             furniture.PlaceFurniture();
-            new LightPlacingService(seed, house.Rules, house.Plan, furniture.Rooms).PlaceLights();
+            new LightPlacingService(seed, house.Rules, furniture.Rooms).PlaceLights();
             return house.Plan.Rooms.Select(room => room.Objects[ObjectLayer.Lighting]);
         }));
     }
@@ -153,7 +153,7 @@ public class LightPlacingServiceTests
         FurniturePlacingService furniture = new(1, house.Rules, Shipped, house.Plan);
         furniture.PlaceFurniture();
         string before = GetPlanWithoutLights();
-        new LightPlacingService(1, house.Rules, house.Plan, furniture.Rooms).PlaceLights();
+        new LightPlacingService(1, house.Rules, furniture.Rooms).PlaceLights();
         Assert.Equal(before, GetPlanWithoutLights());
 
         string GetPlanWithoutLights()

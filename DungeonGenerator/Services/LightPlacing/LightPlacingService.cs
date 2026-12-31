@@ -7,8 +7,7 @@ namespace DungeonGenerator;
 /// gets one light at most. How far a light shines is not calculated.
 /// </summary>
 /// <param name="furnished">The rooms of the plan and then its hallways, as the furniture left them.</param>
-internal sealed class LightPlacingService(
-    long seed, TypeRules rules, MapPlan plan, List<FurnishedRoom> furnished)
+internal sealed class LightPlacingService(long seed, TypeRules rules, List<FurnishedRoom> furnished)
 {
     /// <summary>The fewest steps between two lights.</summary>
     private const int MinDistance = 3;
@@ -18,19 +17,14 @@ internal sealed class LightPlacingService(
 
     public void PlaceLights()
     {
-        foreach ((PlannedRoom room, FurnishedRoom place) in plan.Rooms.Zip(furnished))
+        foreach (FurnishedRoom room in furnished)
         {
-            RoomRules rule = rules.GetRoom(room.Purpose);
-            AddLights(place, room.Squares, rule.Lights, rule.LightCoverage);
-        }
-
-        foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
-        {
-            AddLights(place, hallway.Squares, rules.Hallway.Lights, rules.Hallway.LightCoverage);
+            RoomRules rule = rules.GetRules(room.Space);
+            AddLights(room, rule.Lights, rule.LightCoverage);
         }
     }
 
-    private void AddLights(FurnishedRoom room, HashSet<Point> squares, List<ObjectEntry> entries, IntRange coverage)
+    private void AddLights(FurnishedRoom room, List<ObjectEntry> entries, IntRange coverage)
     {
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Lights, room.Id);
         int min = coverage.Min ?? 0;
@@ -42,13 +36,13 @@ internal sealed class LightPlacingService(
         }
 
         // Rounded up.
-        int wanted = (squares.Count * percent + 99) / 100;
+        int wanted = (room.SquareCount * percent + 99) / 100;
         Dictionary<ObjectEntry, int> counts = entries.ToDictionary(entry => entry, _ => 0);
 
         // Only furniture can give a zone its light before its turn.
         HashSet<Point> lit = [.. room.LightSquares];
 
-        foreach (HashSet<Point> zone in ZoneSplitter.Split(squares, wanted)
+        foreach (HashSet<Point> zone in ZoneSplitter.Split(room.Space.Squares, wanted)
             .Where(zone => !zone.Overlaps(lit)).OrderBy(_ => random.NextUInt64()))
         {
             List<ObjectEntry> available = entries.Where(entry => !(counts[entry] >= entry.Count.Max)).ToList();

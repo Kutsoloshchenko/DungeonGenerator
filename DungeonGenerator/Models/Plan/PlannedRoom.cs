@@ -2,17 +2,12 @@ using System.Drawing;
 
 namespace DungeonGenerator;
 
-internal sealed class PlannedRoom
+internal sealed class PlannedRoom : PlannedSpace
 {
     /// <summary>Unique on the whole map, not only on its floor.</summary>
     public int Id { get; set; }
 
-    /// <summary>Unique on the whole map, such as "Bedroom2". Set once the plan is finished.</summary>
-    public string Name { get; set; } = "";
-
     public string Purpose { get; set; } = "";
-
-    public int Floor { get; set; }
 
     public bool IsSecret { get; set; }
 
@@ -25,27 +20,8 @@ internal sealed class PlannedRoom
     /// <summary>The shape it should get. Once it has its place, the shape it has there.</summary>
     public RoomShape Shape { get; set; }
 
-    /// <summary>Every square of the room, wall squares too. In the layout, neighbors share the squares of a wall.</summary>
-    // Not in the spec's table. Position, size and shape do not say which corner an LShape is missing.
-    public HashSet<Point> Squares { get; set; } = [];
-
-    /// <summary>The squares that are not at a wall. Set together with <see cref="Squares"/>, and not changed after that.</summary>
-    public HashSet<Point> FloorSquares { get; set; } = [];
-
-    /// <summary>All other squares, with corners, doors and windows. Things can stand on them, except on doors.</summary>
-    public HashSet<Point> WallSquares { get; set; } = [];
-
-    /// <summary>One per door. What is on the other side lists it too.</summary>
-    public List<PlannedConnection> Connections { get; set; } = [];
-
-    /// <summary>Wall squares with empty space around the floor beside them, without doors. Empty means the room has no outside wall.</summary>
-    public List<Point> OutsideWalls { get; set; } = [];
-
-    public List<PlannedWindow> Windows { get; set; } = [];
-
     /// <summary>
-    /// The furniture, lights and clutter, by layer. Each list is in the order it was placed. Furniture that gives light is not
-    /// one of the lights.
+    /// The squares that are not at a wall. Set together with <see cref="PlannedSpace.Squares"/>, and not changed after that.
     /// </summary>
-    public Dictionary<ObjectLayer, List<PlannedObject>> Objects { get; set; } = [];
+    public HashSet<Point> FloorSquares { get; set; } = [];
 }

@@ -64,7 +64,7 @@ public class ClutterPlacingServiceTests
     private static void PlaceAll(long seed, TypeRules rules, Dictionary<string, ObjectRules> objects, MapPlan plan)
     {
         List<FurnishedRoom> rooms = PlaceFurnitureAndLights(seed, rules, objects, plan);
-        new ClutterPlacingService(seed, rules, objects, plan, rooms).PlaceClutter();
+        new ClutterPlacingService(seed, rules, objects, rooms).PlaceClutter();
     }
 
     private static List<FurnishedRoom> PlaceFurnitureAndLights(
@@ -72,7 +72,7 @@ public class ClutterPlacingServiceTests
     {
         FurniturePlacingService furniture = new(seed, rules, objects, plan);
         furniture.PlaceFurniture();
-        new LightPlacingService(seed, rules, plan, furniture.Rooms).PlaceLights();
+        new LightPlacingService(seed, rules, furniture.Rooms).PlaceLights();
         return furniture.Rooms;
     }
 
@@ -200,7 +200,7 @@ public class ClutterPlacingServiceTests
         static string GetClutter(long seed) => JsonConvert.SerializeObject(TestHouse.LoadAll().SelectMany(house =>
         {
             List<FurnishedRoom> rooms = PlaceFurnitureAndLights(1, house.Rules, Shipped, house.Plan);
-            new ClutterPlacingService(seed, house.Rules, Shipped, house.Plan, rooms).PlaceClutter();
+            new ClutterPlacingService(seed, house.Rules, Shipped, rooms).PlaceClutter();
             return house.Plan.Rooms.Select(room => room.Objects[ObjectLayer.Clutter]);
         }));
     }
@@ -210,7 +210,7 @@ public class ClutterPlacingServiceTests
     {
         List<FurnishedRoom> rooms = PlaceFurnitureAndLights(1, house.Rules, Shipped, house.Plan);
         string before = JsonConvert.SerializeObject(house.Plan);
-        new ClutterPlacingService(1, house.Rules, Shipped, house.Plan, rooms).PlaceClutter();
+        new ClutterPlacingService(1, house.Rules, Shipped, rooms).PlaceClutter();
         rooms.ForEach(room => room.Objects[ObjectLayer.Clutter].Clear());
         Assert.Equal(before, JsonConvert.SerializeObject(house.Plan));
     });

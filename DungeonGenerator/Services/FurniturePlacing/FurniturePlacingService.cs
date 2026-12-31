@@ -18,27 +18,11 @@ internal sealed class FurniturePlacingService(
 
     public void PlaceFurniture()
     {
-        foreach (PlannedRoom room in plan.Rooms)
+        foreach (PlannedSpace space in plan.GetRoomsAndHallways())
         {
-            RoomRules rule = rules.GetRoom(room.Purpose);
-            FurnishedRoom place = new(
-                objects, room.Squares, room.WallSquares, plan.GetStairs(room.Floor), room.Connections, room.Windows)
-            {
-                Id = room.Id, Name = $"{room.Name} on floor {room.Floor}"
-            };
-            room.Objects = Fill(place, rule.Objects, rule.Fullness);
-        }
-
-        for (int index = 0; index < plan.Hallways.Count; index++)
-        {
-            PlannedCorridor hallway = plan.Hallways[index];
-            FurnishedRoom place = new(
-                objects, hallway.Squares, hallway.WallSquares, plan.GetStairs(hallway.Floor), hallway.Connections, hallway.Windows)
-            {
-                // Hallways have no ID. Theirs are negative, so they are never the same as those of rooms.
-                Id = -1 - index, Name = $"{hallway.Name} on floor {hallway.Floor}"
-            };
-            hallway.Objects = Fill(place, rules.Hallway.Objects, rules.Hallway.Fullness);
+            RoomRules rule = rules.GetRules(space);
+            FurnishedRoom room = new(objects, space, plan.GetStairs(space.Floor)) { Id = plan.GetSeedId(space) };
+            space.Objects = Fill(room, rule.Objects, rule.Fullness);
         }
     }
 

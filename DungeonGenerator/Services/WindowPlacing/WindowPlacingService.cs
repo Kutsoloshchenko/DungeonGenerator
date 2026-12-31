@@ -19,39 +19,28 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
             return;
         }
 
-        foreach (PlannedRoom room in plan.Rooms.Where(room => room.Floor >= 0 && !room.IsSecret))
+        // Windows would give a secret room away.
+        foreach (PlannedSpace space in plan.GetRoomsAndHallways()
+            .Where(space => space.Floor >= 0 && space is not PlannedRoom { IsSecret: true }))
         {
-            RoomRules rule = rules.GetRoom(room.Purpose);
-            List<WindowWall> walls = GetWalls(room.Floor, room.Squares, room.OutsideWalls);
-            room.Windows = PlaceIn(walls, rule.MaxWindows, rule.WindowSizes, room.Id);
-        }
-
-        for (int index = 0; index < plan.Hallways.Count; index++)
-        {
-            PlannedCorridor hallway = plan.Hallways[index];
-
-            if (hallway.Floor >= 0)
-            {
-                // Hallways have no ID. Theirs are negative, so they are never the same as those of rooms.
-                List<WindowWall> walls = GetWalls(hallway.Floor, hallway.Squares, hallway.OutsideWalls);
-                hallway.Windows = PlaceIn(walls, rules.Hallway.MaxWindows, rules.Hallway.WindowSizes, -1 - index);
-            }
+            RoomRules rule = rules.GetRules(space);
+            space.Windows = PlaceIn(GetWalls(space), rule.MaxWindows, rule.WindowSizes, plan.GetSeedId(space));
         }
     }
 
     /// <summary>The walls that have free squares: outside, without a door, stairs or a ladder, and not in a corner.</summary>
-    /// <param name="squares">Every square of the room.</param>
-    private List<WindowWall> GetWalls(int floor, HashSet<Point> squares, List<Point> outsideWalls)
+    private List<WindowWall> GetWalls(PlannedSpace space)
     {
         HashSet<Point> free =
         [
-            .. outsideWalls.Except(plan.GetStairsSquares(floor)).Where(square => !SquareGeometry.IsCorner(squares, square))
+            .. space.OutsideWalls.Except(plan.GetStairsSquares(space.Floor))
+                .Where(square => !SquareGeometry.IsCorner(space.Squares, square))
         ];
 
         return
         [
             .. from step in SquareGeometry.Directions
-               let side = squares.Where(square => !squares.Contains(square + step)).ToHashSet()
+               let side = space.Squares.Where(square => !space.Squares.Contains(square + step)).ToHashSet()
                from wall in SquareGeometry.GetPieces(side)
                let freeInWall = wall.Intersect(free).ToHashSet()
                where freeInWall.Count > 0

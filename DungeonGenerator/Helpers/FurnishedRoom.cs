@@ -41,29 +41,27 @@ internal sealed class FurnishedRoom
     /// </summary>
     private readonly HashSet<Point> _open;
 
-    /// <param name="squares">Every square of the room.</param>
-    /// <param name="walls">The squares at its walls, doors and windows included.</param>
+    /// <param name="space">The room or hallway in the plan, with its doors and windows.</param>
     /// <param name="stairs">All stairs and ladders of the floor.</param>
-    public FurnishedRoom(
-        Dictionary<string, ObjectRules> rules, HashSet<Point> squares, HashSet<Point> walls,
-        IEnumerable<PlannedStairs> stairs, List<PlannedConnection> doors, List<PlannedWindow> windows)
+    public FurnishedRoom(Dictionary<string, ObjectRules> rules, PlannedSpace space, IEnumerable<PlannedStairs> stairs)
     {
+        Space = space;
         _rules = rules;
-        _squares = squares;
-        _ordered = [.. squares.OrderBy(square => square.Y).ThenBy(square => square.X)];
+        _squares = space.Squares;
+        _ordered = [.. _squares.OrderBy(square => square.Y).ThenBy(square => square.X)];
 
         // If a door looks like a wall, things can be on it as long as they do not block it.
-        ILookup<bool, Point> doorSquares = doors
+        ILookup<bool, Point> doorSquares = space.Connections
             .SelectMany(door => door.Squares, (door, square) => (rules[door.Door].LooksLikeWall, square))
             .ToLookup(door => door.LooksLikeWall, door => door.square);
-        _walls = [.. walls.Except(doorSquares[false])];
-        _windows = [.. windows.SelectMany(window => window.Squares)];
+        _walls = [.. space.WallSquares.Except(doorSquares[false])];
+        _windows = [.. space.Windows.SelectMany(window => window.Squares)];
         _hung = [.. _windows];
         _closed = [.. doorSquares[false]];
         _walkable = [.. doorSquares[true]];
-        _open = [.. squares];
+        _open = [.. _squares];
 
-        List<PlannedStairs> stairsInside = stairs.Where(end => squares.Contains(end.Squares[0])).ToList();
+        List<PlannedStairs> stairsInside = stairs.Where(end => _squares.Contains(end.Squares[0])).ToList();
         _stairs = [.. stairsInside.SelectMany(end => end.Squares)];
         _open.ExceptWith(_stairs);
 
@@ -76,11 +74,14 @@ internal sealed class FurnishedRoom
         }
     }
 
+    /// <summary>The room or hallway in the plan.</summary>
+    public PlannedSpace Space { get; }
+
     /// <summary>Gives the room or hallway its own sub-seed.</summary>
     public required int Id { get; init; }
 
     /// <summary>What a warning calls the room.</summary>
-    public required string Name { get; init; }
+    public string Name => $"{Space.Name} on floor {Space.Floor}";
 
     /// <summary>
     /// What is in the room, by layer. The room or hallway in the plan has the same lists, so what is added is in the plan too.

@@ -39,6 +39,16 @@ internal sealed class MapPlan
     // Not in the spec's table. The stairs are placed later, and must know that these cannot be normal stairs.
     public List<int> FloorsWithLadderInAnyRoom { get; set; } = [];
 
+    /// <summary>Every room, and then every hallway.</summary>
+    public List<PlannedSpace> GetRoomsAndHallways() => [.. Rooms, .. Hallways];
+
+    /// <summary>
+    /// Gives a room or hallway its own sub-seed. Hallways have no ID. Theirs are negative, so they are never the same as those
+    /// of rooms.
+    /// </summary>
+    public int GetSeedId(PlannedSpace space) =>
+        space is PlannedRoom room ? room.Id : -1 - Hallways.FindIndex(hallway => hallway == space);
+
     /// <summary>Every square of a floor that is used, solid wall included.</summary>
     public HashSet<Point> GetUsedSquares(int floor) =>
     [

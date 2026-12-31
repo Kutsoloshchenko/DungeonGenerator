@@ -65,11 +65,11 @@ public static class RoomGenerator
         layers.AddLayer(ObjectLayer.Furniture);
         layers.AddLayer(ObjectLayer.WallItems);
 
-        LightPlacingService lights = new(seed, rules, plan, furniture.Rooms);
+        LightPlacingService lights = new(seed, rules, furniture.Rooms);
         lights.PlaceLights();
         layers.AddLayer(ObjectLayer.Lighting);
 
-        new ClutterPlacingService(seed, rules, objects, plan, furniture.Rooms).PlaceClutter();
+        new ClutterPlacingService(seed, rules, objects, furniture.Rooms).PlaceClutter();
         layers.AddLayer(ObjectLayer.Clutter);
 
         return new GenerationResult(
