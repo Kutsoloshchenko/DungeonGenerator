@@ -82,20 +82,26 @@ internal sealed class FurnishedRoom
     /// <summary>What a warning calls the room.</summary>
     public required string Name { get; init; }
 
-    /// <summary>The furniture.</summary>
-    public List<PlannedObject> Objects { get; } = [];
-
-    public List<PlannedObject> Lights { get; } = [];
-
-    public List<PlannedObject> Clutter { get; } = [];
+    /// <summary>
+    /// What is in the room, by layer. The room or hallway in the plan has the same lists, so what is added is in the plan too.
+    /// </summary>
+    public Dictionary<ObjectLayer, List<PlannedObject>> Objects { get; } = new()
+    {
+        [ObjectLayer.Furniture] = [],
+        [ObjectLayer.WallItems] = [],
+        [ObjectLayer.Lighting] = [],
+        [ObjectLayer.Clutter] = []
+    };
 
     /// <summary>The squares of the lights and of furniture that gives light.</summary>
     public IEnumerable<Point> LightSquares =>
-        Objects.Where(placed => _rules[placed.Item].GivesLight).Concat(Lights).SelectMany(placed => placed.Squares);
+        Placed.Where(placed => _rules[placed.Item] is { GivesLight: true } or { Layer: ObjectLayer.Lighting })
+            .SelectMany(placed => placed.Squares);
 
     public int SquareCount => _ordered.Count;
 
-    public int CoveredSquares => Objects.Sum(placed => placed.Squares.Count);
+    public int CoveredSquares =>
+        Objects[ObjectLayer.Furniture].Concat(Objects[ObjectLayer.WallItems]).Sum(placed => placed.Squares.Count);
 
     /// <summary>The place that an object likes best. Between equal places, chance decides. Null if it fits nowhere.</summary>
     /// <param name="size">How many squares it has, if its size is not fixed.</param>
@@ -126,13 +132,7 @@ internal sealed class FurnishedRoom
     public void Add(FurniturePlace place)
     {
         ObjectRules rule = _rules[place.Item];
-        List<PlannedObject> layer = rule.Layer switch
-        {
-            ObjectLayer.Lighting => Lights,
-            ObjectLayer.Clutter => Clutter,
-            _ => Objects
-        };
-        layer.Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
+        Objects[rule.Layer].Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
 
         if (rule.HangsOnWall)
         {
@@ -264,7 +264,8 @@ internal sealed class FurnishedRoom
                 return squares.Count(_windows.Contains);
             default:
                 List<Point> others = (name == "clutter"
-                    ? Clutter.Where(placed => _rules[placed.Item].StandsOn.Count == 0).SelectMany(placed => placed.Squares)
+                    ? Objects[ObjectLayer.Clutter].Where(placed => _rules[placed.Item].StandsOn.Count == 0)
+                        .SelectMany(placed => placed.Squares)
                     : GetSquaresOf(name)).ToList();
                 return squares.Sum(square => others.Select(other => SquareGeometry.GetDistance(square, other)).DefaultIfEmpty(int.MaxValue).Min() switch
                 {
@@ -309,7 +310,7 @@ internal sealed class FurnishedRoom
 
         return SquareGeometry.GetPieces(open).Count == 1
             && IsReachable(rule, place.Squares)
-            && Objects.Concat(Lights).All(placed => IsReachable(_rules[placed.Item], placed.Squares));
+            && Placed.All(placed => IsReachable(_rules[placed.Item], placed.Squares));
 
         bool IsReachable(ObjectRules placed, List<Point> squares) =>
             IsAboveFloor(placed) || squares.SelectMany(GetBeside).Except(squares).Any(open.Contains);
@@ -319,8 +320,11 @@ internal sealed class FurnishedRoom
     private static bool IsAboveFloor(ObjectRules rule) =>
         rule.HangsOnWall || rule.HangsFromCeiling || rule.StandsOn.Count > 0;
 
+    /// <summary>The objects of all layers.</summary>
+    private IEnumerable<PlannedObject> Placed => Objects.Values.SelectMany(layer => layer);
+
     private IEnumerable<Point> GetSquaresOf(string item) =>
-        Objects.Where(placed => placed.Item == item).SelectMany(placed => placed.Squares);
+        Placed.Where(placed => placed.Item == item).SelectMany(placed => placed.Squares);
 
     /// <summary>Whether two walls meet at a square. A door is not a wall.</summary>
     private bool IsCorner(Point square) => _walls.Contains(square) && SquareGeometry.IsCorner(_squares, square);

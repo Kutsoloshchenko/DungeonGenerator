@@ -21,16 +21,16 @@ internal sealed class LightPlacingService(
         foreach ((PlannedRoom room, FurnishedRoom place) in plan.Rooms.Zip(furnished))
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
-            room.Lights = AddLights(place, room.Squares, rule.Lights, rule.LightCoverage);
+            AddLights(place, room.Squares, rule.Lights, rule.LightCoverage);
         }
 
         foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
         {
-            hallway.Lights = AddLights(place, hallway.Squares, rules.HallwayLights, rules.HallwayLightCoverage);
+            AddLights(place, hallway.Squares, rules.HallwayLights, rules.HallwayLightCoverage);
         }
     }
 
-    private List<PlannedObject> AddLights(FurnishedRoom room, HashSet<Point> squares, List<ObjectEntry> entries, IntRange coverage)
+    private void AddLights(FurnishedRoom room, HashSet<Point> squares, List<ObjectEntry> entries, IntRange coverage)
     {
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Lights, room.Id);
         int min = coverage.Min ?? 0;
@@ -38,7 +38,7 @@ internal sealed class LightPlacingService(
 
         if (percent == 0)
         {
-            return [];
+            return;
         }
 
         // Rounded up.
@@ -64,8 +64,6 @@ internal sealed class LightPlacingService(
         {
             Warnings.Add($"{room.Name} has no light, because there is no place for one.");
         }
-
-        return room.Lights;
     }
 
     /// <summary>

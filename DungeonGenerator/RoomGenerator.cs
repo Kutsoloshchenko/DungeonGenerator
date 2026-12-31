@@ -55,10 +55,6 @@ public static class RoomGenerator
         MapPlannerService planner = new(seed, resolved, rules);
         MapPlan plan = planner.Plan();
         LayerFillingService layers = new(plan, objects);
-
-        // the AddPlan, AddWindows and so on needs to go. It should be called AddLayer, we pass the layer name and that all
-        // should be easier once we change lots of Lists with dictionaries 
-
         layers.AddPlan();
 
         new WindowPlacingService(seed, rules, plan).PlaceWindows();
@@ -66,14 +62,15 @@ public static class RoomGenerator
 
         FurniturePlacingService furniture = new(seed, rules, objects, plan);
         furniture.PlaceFurniture();
-        layers.AddFurniture();
+        layers.AddLayer(ObjectLayer.Furniture);
+        layers.AddLayer(ObjectLayer.WallItems);
 
         LightPlacingService lights = new(seed, rules, plan, furniture.Rooms);
         lights.PlaceLights();
-        layers.AddLights();
+        layers.AddLayer(ObjectLayer.Lighting);
 
         new ClutterPlacingService(seed, rules, objects, plan, furniture.Rooms).PlaceClutter();
-        layers.AddClutter();
+        layers.AddLayer(ObjectLayer.Clutter);
 
         return new GenerationResult(
             layers.GetMap(),

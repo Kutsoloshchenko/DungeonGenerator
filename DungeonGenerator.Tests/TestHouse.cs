@@ -21,8 +21,10 @@ internal sealed record TestHouse(string Name, TypeRules Rules, MapPlan Plan)
         LayerFillingService layers = new(Plan, RuleLoader.LoadObjects(RulesFolder.Shipped));
         layers.AddPlan();
         layers.AddWindows();
-        layers.AddFurniture();
-        layers.AddLights();
+        layers.AddLayer(ObjectLayer.Furniture);
+        layers.AddLayer(ObjectLayer.WallItems);
+        layers.AddLayer(ObjectLayer.Lighting);
+        layers.AddLayer(ObjectLayer.Clutter);
         return layers.GetMap();
     }
 

@@ -59,11 +59,11 @@ public class FurniturePlacingServiceTests
             .. from room in plan.Rooms
                let rule = rules.GetRoom(room.Purpose)
                select new Place($"{name}, seed {seed}, {room.Name}", room.Squares, GetStairs(room.Floor, room.Squares),
-                   room.Connections, room.Windows, room.Objects, GetFurniture(rule.Objects), rule.Fullness,
+                   room.Connections, room.Windows, TestRooms.GetFurniture(room.Objects), GetFurniture(rule.Objects), rule.Fullness,
                    service.Warnings.Where(warning => warning.StartsWith($"{room.Name} on floor {room.Floor} ")).ToList()),
             .. from hallway in plan.Hallways
                select new Place($"{name}, seed {seed}, {hallway.Name}", hallway.Squares,
-                   GetStairs(hallway.Floor, hallway.Squares), hallway.Connections, hallway.Windows, hallway.Objects,
+                   GetStairs(hallway.Floor, hallway.Squares), hallway.Connections, hallway.Windows, TestRooms.GetFurniture(hallway.Objects),
                    GetFurniture(rules.HallwayObjects), rules.HallwayFullness, [])
         ];
 
@@ -675,7 +675,7 @@ public class FurniturePlacingServiceTests
             FurniturePlacingService service = new(seed, rules, objects, plan);
             service.PlaceFurniture();
             List<List<PlannedObject>> placed =
-                [.. plan.Rooms.Select(room => room.Objects), .. plan.Hallways.Select(hallway => hallway.Objects)];
+                [.. plan.Rooms.Select(room => TestRooms.GetFurniture(room.Objects)), .. plan.Hallways.Select(hallway => TestRooms.GetFurniture(hallway.Objects))];
             return (placed, service.Warnings);
         }).ToList();
     }

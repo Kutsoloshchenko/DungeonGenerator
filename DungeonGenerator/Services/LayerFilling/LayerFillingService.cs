@@ -3,8 +3,8 @@ using System.Drawing;
 namespace DungeonGenerator;
 
 /// <summary>
-/// Fills the layers of every floor from the plan, one step at a time. Each generation step has its own method here, which
-/// is called when that step is finished. A later item replaces an earlier one on the same square of a layer.
+/// Fills the layers of every floor from the plan, one step at a time, each when that step is finished. A later item
+/// replaces an earlier one on the same square of a layer.
 /// </summary>
 /// <param name="objects">The items of Objects.json, for their layers.</param>
 internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, ObjectRules> objects)
@@ -43,22 +43,11 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
         plan.Hallways.ForEach(hallway => AddWindows(hallway.Floor, hallway.Windows));
     }
 
-    public void AddFurniture()
+    /// <summary>Adds the objects of one layer.</summary>
+    public void AddLayer(ObjectLayer layer)
     {
-        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Objects));
-        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Objects));
-    }
-
-    public void AddLights()
-    {
-        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Lights));
-        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Lights));
-    }
-
-    public void AddClutter()
-    {
-        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Clutter));
-        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Clutter));
+        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Objects.GetValueOrDefault(layer, [])));
+        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Objects.GetValueOrDefault(layer, [])));
     }
 
     /// <summary>The map with everything that was added.</summary>

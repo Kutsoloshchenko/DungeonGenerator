@@ -13,9 +13,9 @@ internal static class TextView
     /// One character per square: # is a square at a wall or solid wall, a letter is the rest of a room, = is a hallway or corridor, a dot is empty.
     /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
     /// % is the floor of a secret padding. + is a window.
-    /// Below it is the same floor with its furniture. There, a letter is an object, a digit is a light, and empty
-    /// floor away from the walls is blank. Furniture hides the wall or window it stands at. A light or a wall decoration
-    /// also hides the furniture below it.
+    /// Below it is the same floor with its furniture. There, a letter is an object, a digit is a light, any other sign
+    /// in the list is clutter, and empty floor away from the walls is blank. Furniture and clutter hide the wall or window
+    /// they stand at. A light, clutter or a wall decoration also hides what is below it.
     /// </summary>
     public static string Draw(MapPlan plan, int floor)
     {
@@ -124,22 +124,24 @@ internal static class TextView
         }
 
         text.AppendLine();
-        AddObjects(text, squares, floor, Symbols,
-            [.. plan.Rooms.Select(room => (room.Floor, room.Objects)), .. plan.Hallways.Select(hallway => (hallway.Floor, hallway.Objects))]);
-        AddObjects(text, squares, floor, "123456789",
-            [.. plan.Rooms.Select(room => (room.Floor, room.Lights)), .. plan.Hallways.Select(hallway => (hallway.Floor, hallway.Lights))]);
+        AddObjects(text, plan, floor, squares, Symbols, ObjectLayer.Furniture, ObjectLayer.WallItems);
+        AddObjects(text, plan, floor, squares, "!$&*?@~^", ObjectLayer.Clutter);
+        AddObjects(text, plan, floor, squares, "123456789", ObjectLayer.Lighting);
         AddRows(text, squares);
     }
 
-    /// <summary>Lists the kinds of objects on a floor, and draws them.</summary>
+    /// <summary>Lists the kinds of objects in some layers of a floor, and draws them.</summary>
     /// <param name="symbols">One for each kind, the same on every floor.</param>
-    /// <param name="placed">The objects of each room and hallway on the map, with its floor.</param>
     private static void AddObjects(
-        StringBuilder text, char[][] squares, int floor, string symbols, List<(int Floor, List<PlannedObject> Objects)> placed)
+        StringBuilder text, MapPlan plan, int floor, char[][] squares, string symbols, params ObjectLayer[] layers)
     {
-        List<string> items = placed.SelectMany(room => room.Objects).Select(item => item.Item).Distinct().Order().ToList();
+        List<(int Floor, PlannedObject Object)> placed = plan.Rooms.Select(room => (room.Floor, room.Objects))
+            .Concat(plan.Hallways.Select(hallway => (hallway.Floor, hallway.Objects)))
+            .SelectMany(room => layers.SelectMany(layer => room.Objects.GetValueOrDefault(layer, [])), (room, item) => (room.Floor, item))
+            .ToList();
+        List<string> items = placed.Select(item => item.Object.Item).Distinct().Order().ToList();
 
-        foreach (IGrouping<string, PlannedObject> kind in placed.Where(room => room.Floor == floor).SelectMany(room => room.Objects)
+        foreach (IGrouping<string, PlannedObject> kind in placed.Where(item => item.Floor == floor).Select(item => item.Object)
             .GroupBy(item => item.Item).OrderBy(kind => kind.Key))
         {
             char symbol = symbols[items.IndexOf(kind.Key) % symbols.Length];

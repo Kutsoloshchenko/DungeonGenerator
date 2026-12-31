@@ -16,4 +16,8 @@ internal static class TestRooms
             FloorSquares = [.. squares.Except(walls)]
         };
     }
+
+    /// <summary>The furniture of a room or hallway, and then what hangs on its walls.</summary>
+    public static List<PlannedObject> GetFurniture(Dictionary<ObjectLayer, List<PlannedObject>> objects) =>
+        [.. objects[ObjectLayer.Furniture], .. objects[ObjectLayer.WallItems]];
 }

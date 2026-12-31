@@ -38,10 +38,10 @@ public class LightPlacingServiceTests
             .. from room in plan.Rooms
                let rule = rules.GetRoom(room.Purpose)
                select Make(room.Name, room.Floor, room.Squares, room.WallSquares, room.Connections, room.Windows,
-                   room.Objects, room.Lights, rule.Lights, rule.LightCoverage),
+                   TestRooms.GetFurniture(room.Objects), room.Objects[ObjectLayer.Lighting], rule.Lights, rule.LightCoverage),
             .. from hallway in plan.Hallways
                select Make(hallway.Name, hallway.Floor, hallway.Squares, hallway.WallSquares, hallway.Connections, hallway.Windows,
-                   hallway.Objects, hallway.Lights, rules.HallwayLights, rules.HallwayLightCoverage)
+                   TestRooms.GetFurniture(hallway.Objects), hallway.Objects[ObjectLayer.Lighting], rules.HallwayLights, rules.HallwayLightCoverage)
         ];
 
         Place Make(string room, int floor, HashSet<Point> squares, HashSet<Point> walls, List<PlannedConnection> doors,
@@ -143,7 +143,7 @@ public class LightPlacingServiceTests
             FurniturePlacingService furniture = new(1, house.Rules, Shipped, house.Plan);
             furniture.PlaceFurniture();
             new LightPlacingService(seed, house.Rules, house.Plan, furniture.Rooms).PlaceLights();
-            return house.Plan.Rooms.Select(room => room.Lights);
+            return house.Plan.Rooms.Select(room => room.Objects[ObjectLayer.Lighting]);
         }));
     }
 
@@ -158,8 +158,8 @@ public class LightPlacingServiceTests
 
         string GetPlanWithoutLights()
         {
-            house.Plan.Rooms.ForEach(room => room.Lights = []);
-            house.Plan.Hallways.ForEach(hallway => hallway.Lights = []);
+            house.Plan.Rooms.ForEach(room => room.Objects[ObjectLayer.Lighting].Clear());
+            house.Plan.Hallways.ForEach(hallway => hallway.Objects[ObjectLayer.Lighting].Clear());
             return JsonConvert.SerializeObject(house.Plan);
         }
     });
@@ -316,7 +316,7 @@ public class LightPlacingServiceTests
 
         PlaceAll(1, rules, new() { ["lamp"] = MakeLight(new() { HangsFromCeiling = true }) }, new MapPlan { Hallways = [hallway] });
 
-        Assert.Equal(3, hallway.Lights.Count);
+        Assert.Equal(3, hallway.Objects[ObjectLayer.Lighting].Count);
     }
 
     /// <summary>The room has two squares. The light likes the one of the secret door best.</summary>
@@ -423,7 +423,7 @@ public class LightPlacingServiceTests
         Enumerable.Range(1, 50).Select(seed =>
         {
             List<string> warnings = PlaceAll(seed, rules, objects, new MapPlan { Rooms = [room], Stairs = [.. stairs] });
-            return (room.Objects, room.Lights, warnings);
+            return (TestRooms.GetFurniture(room.Objects), room.Objects[ObjectLayer.Lighting], warnings);
         }).ToList();
 
     /// <summary>The rules for a room with these objects. Every kind of light has the same weight.</summary>

@@ -13,16 +13,16 @@ internal sealed class ClutterPlacingService(
         foreach ((PlannedRoom room, FurnishedRoom place) in plan.Rooms.Zip(furnished))
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
-            room.Clutter = AddClutter(place, rule.Clutter, rule.ClutterFullness);
+            AddClutter(place, rule.Clutter, rule.ClutterFullness);
         }
 
         foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
         {
-            hallway.Clutter = AddClutter(place, rules.HallwayClutter, rules.HallwayClutterFullness);
+            AddClutter(place, rules.HallwayClutter, rules.HallwayClutterFullness);
         }
     }
 
-    private List<PlannedObject> AddClutter(FurnishedRoom room, List<ObjectEntry> entries, IntRange fullness)
+    private void AddClutter(FurnishedRoom room, List<ObjectEntry> entries, IntRange fullness)
     {
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Clutter, room.Id);
         int min = fullness.Min ?? 0;
@@ -32,7 +32,6 @@ internal sealed class ClutterPlacingService(
 
         Fill(room, byPlace[true].ToList(), percent, random);
         Fill(room, byPlace[false].ToList(), percent, random);
-        return room.Clutter;
     }
 
     /// <summary>Adds clutter by weight until it covers its part of the squares that it can use.</summary>

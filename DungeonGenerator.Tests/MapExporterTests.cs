@@ -58,14 +58,15 @@ public class MapExporterTests
     public void Every_pixel_of_a_floor_matches_the_plan()
     {
         // Otherwise empty layers would be enough.
-        Assert.Contains(Houses.Value, house => house.Plan.Rooms.Exists(room => room.Objects.Count > 0 && room.Lights.Count > 0));
+        Assert.Contains(Houses.Value, house => house.Plan.Rooms.Exists(room => new[] { ObjectLayer.Furniture, ObjectLayer.Lighting, ObjectLayer.Clutter }
+            .All(layer => room.Objects.GetValueOrDefault(layer, []).Count > 0)));
 
         Assert.All(Floors, floor =>
         {
             Func<Point, string?>[] expected =
             [
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Lighting),
-                _ => null,
+                square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Clutter),
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Furniture),
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.WallItems),
                 square => FindArchitecture(floor.Plan, floor.Floor, square)
@@ -185,13 +186,13 @@ public class MapExporterTests
         return pixels;
     }
 
-    /// <summary>The color of the window, furniture or light on a square. There is never more than one in a layer.</summary>
+    /// <summary>The color of the window, furniture, clutter or light on a square. There is never more than one in a layer.</summary>
     private static string? FindObject(MapPlan plan, int floor, Point square, ObjectLayer layer)
     {
         List<PlannedRoom> rooms = plan.Rooms.Where(room => room.Floor == floor).ToList();
         List<PlannedCorridor> hallways = plan.Hallways.Where(hallway => hallway.Floor == floor).ToList();
-        IEnumerable<PlannedObject> objects = rooms.SelectMany(room => room.Objects.Concat(room.Lights))
-            .Concat(hallways.SelectMany(hallway => hallway.Objects.Concat(hallway.Lights)));
+        IEnumerable<PlannedObject> objects = rooms.Select(room => room.Objects).Concat(hallways.Select(hallway => hallway.Objects))
+            .SelectMany(layers => layers.Values).SelectMany(placed => placed);
         IEnumerable<PlannedWindow> windows = rooms.SelectMany(room => room.Windows)
             .Concat(hallways.SelectMany(hallway => hallway.Windows));
 

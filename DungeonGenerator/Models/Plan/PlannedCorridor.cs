@@ -39,12 +39,6 @@ internal sealed class PlannedCorridor
     /// <summary>Not used by corridors.</summary>
     public List<PlannedWindow> Windows { get; set; } = [];
 
-    // Dictionary instead of multiple lists
-
-    /// <summary>The furniture, in the order it was placed. Not used by corridors.</summary>
-    public List<PlannedObject> Objects { get; set; } = [];
-
-    /// <summary>The lights, in the order they were placed. Furniture that gives light is not one of them. Not used by corridors.</summary>
-    public List<PlannedObject> Lights { get; set; } = [];
-    public List<PlannedObject> Clutter { get; set; } = [];
+    /// <summary>The same as <see cref="PlannedRoom.Objects"/>. Not used by corridors.</summary>
+    public Dictionary<ObjectLayer, List<PlannedObject>> Objects { get; set; } = [];
 }

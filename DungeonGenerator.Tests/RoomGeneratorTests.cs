@@ -28,13 +28,14 @@ public class RoomGeneratorTests
     }
 
     [Fact]
-    public void The_plan_has_windows_furniture_and_lights()
+    public void The_plan_has_windows_furniture_lights_and_clutter()
     {
         MapPlan plan = RoomGenerator.Generate(21, new GenerationSettings { Type = "Village" }, RulesFolder.Shipped).Plan!;
 
         Assert.Contains(plan.Rooms, room => room.Windows.Count > 0);
-        Assert.Contains(plan.Rooms, room => room.Objects.Count > 0);
-        Assert.Contains(plan.Rooms, room => room.Lights.Count > 0);
+        Assert.Contains(plan.Rooms, room => room.Objects[ObjectLayer.Furniture].Count > 0);
+        Assert.Contains(plan.Rooms, room => room.Objects[ObjectLayer.Lighting].Count > 0);
+        Assert.Contains(plan.Rooms, room => room.Objects[ObjectLayer.Clutter].Count > 0);
     }
 
     [Fact]

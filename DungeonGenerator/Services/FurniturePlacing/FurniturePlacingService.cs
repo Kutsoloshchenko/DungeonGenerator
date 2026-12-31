@@ -43,7 +43,7 @@ internal sealed class FurniturePlacingService(
     }
 
     /// <summary>Places what is required, and then more until the room is as full as it should be.</summary>
-    private List<PlannedObject> Fill(FurnishedRoom room, List<ObjectEntry> entries, IntRange fullness)
+    private Dictionary<ObjectLayer, List<PlannedObject>> Fill(FurnishedRoom room, List<ObjectEntry> entries, IntRange fullness)
     {
         Rooms.Add(room);
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Furniture, room.Id);
