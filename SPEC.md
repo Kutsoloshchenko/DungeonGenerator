@@ -194,12 +194,14 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | clutter | food_clutter | `#F4A6A0` | bread, leftovers |
 | clutter | evil_clutter | `#8E0038` | bones, pentagrams |
 | clutter | rubble_clutter | `#6B7B3A` | broken glass, stones |
+| clutter | surface_scientific_clutter | `#197693` | open book or scroll on a table |
+| clutter | surface_food_clutter | `#EF8D86` | plate or leftovers on a table |
 | lighting | standing_light | `#FFFF00` | floor lamp, campfire, brazier |
 | lighting | surface_light | `#FFF59D` | table lamp, candle |
 | lighting | wall_light | `#C6FF00` | torch |
 | lighting | ceiling_light | `#FFFFFF` | chandelier |
 
-A passable decoration is usually a larger object that was put there on purpose. Clutter is smaller, loose or messy.
+A passable decoration is usually a larger object that was put there on purpose. Clutter is smaller, loose or messy. The two `surface_` kinds are always on a table and all others always on the floor, so the consumer can choose fitting items for each.
 
 The type name is in the manifest. For hand-made images without a manifest, the consumer has to know the type some other way.
 
@@ -228,7 +230,7 @@ Each generation step adds its own items when it is finished:
 | Windows | wallitems: the windows. The wall below them stays |
 | Furniture | furniture, and the wall decorations on wallitems |
 | Lights | lighting |
-| Clutter (later) | clutter |
+| Clutter | clutter |
 
 The console app also saves the map as `dictionary.json` next to the images, so the consumer can see the model and write code for it. It can be read back into the same classes with Newtonsoft.Json. A position is written as `"x, y"`.
 
@@ -341,7 +343,18 @@ The numbers are a first guess, to be tuned with real rooms.
 
 ### Clutter
 
-All clutter is continuous and never blocks movement. On a `standing_surface` or `bedside_surface` it is on top of it; anywhere else it is on the floor. The generator places each piece either fully on one standing surface or fully on empty floor.
+Every piece of clutter is one pixel and never blocks movement. Two pieces can be next to each other.
+
+| ID | Placed on | Likes and dislikes |
+|---|---|---|
+| general_clutter, weapon_clutter, rubble_clutter | floor | wall 1, clutter -3 |
+| scientific_clutter | floor | standing_surface 2, bedside_surface 2, wall 1, clutter -3 |
+| food_clutter | floor | standing_surface 2, clutter -3 |
+| evil_clutter | floor | standing_surface 1, bedside_surface 1, both sitting spots 1, wall 1, clutter -3 |
+| surface_scientific_clutter | standing_surface or bedside_surface | none |
+| surface_food_clutter | standing_surface | none |
+
+`clutter` stands for any clutter on the floor, of the same or another kind. It spreads the pieces out. Clutter on tables does not count for it. The distances count as for furniture.
 
 ### Lights
 
@@ -440,6 +453,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` of a room, for each hallway |
 | `HallwayObjects`, `HallwayFullness` | The same as `Objects` and `Fullness` of a room, for each hallway. If left out, hallways stay empty |
 | `HallwayLights`, `HallwayLightCoverage` | The same as `Lights` and `LightCoverage` of a room, for each hallway. If left out, hallways have no lights |
+| `HallwayClutter`, `HallwayClutterFullness` | The same as `Clutter` and `ClutterFullness` of a room, for each hallway. If left out, hallways have no clutter |
 | `Rooms` | List of room purposes, below |
 
 Each entry in `Rooms`:
@@ -464,10 +478,12 @@ Each entry in `Rooms`:
 | `Doors` | Door IDs this room allows, for a secret room `secret_door`. If left out or empty, the `Doors` of the type is used |
 | `MaxWindows` | How many wall squares of this room can be windows, all together. 0 means none, left out means no limit |
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
-| `Objects` | The furniture and clutter of the room, below |
+| `Objects` | The furniture of the room, below |
 | `Fullness` | How many of the squares of the room are covered by objects, in percent. Wall squares count too. Only required objects can go over `Max` |
 | `Lights` | The kinds of lights, a list with the fields of `Objects`. Only `AnyOf`, `Weight` and `Count.Max` are used |
 | `LightCoverage` | How many light pixels the room has, in percent of its floor squares. If left out, the room has no lights |
+| `Clutter` | The kinds of clutter, a list with the fields of `Objects`. Only `AnyOf` and `Weight` are used. The kinds of one entry are all for tables or all for the floor |
+| `ClutterFullness` | How much clutter the room has, in percent of the squares where it can be. Tables and floor are counted separately, with the same percentage. If left out, the room has no clutter |
 
 Each entry of `Objects` has these fields. They work like the ones of rooms:
 
@@ -481,7 +497,7 @@ Each entry of `Objects` has these fields. They work like the ones of rooms:
 
 **Children:** objects that belong to another one, such as the chairs of a table. The object with the list is their parent. They are placed right after it, only on squares beside it, and their numbers count for each parent, not for the room. An entry in `Children` uses `AnyOf`, `Count` and `Size`. A missing `Max` of its `Count` means the same as its `Min`. `Weight` is not used, and children have no children of their own. For now, only furniture can be a child, not clutter. The type file holds this list and not `Objects.json`, because a dining table needs more chairs than a kitchen table. An object can also be listed on its own, and then stands anywhere in the room.
 
-`Objects` can use any furniture or clutter ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built. An entry has only furniture or only clutter in its `AnyOf`.
+`Objects` can use any furniture ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built.
 
 `water`, `chasm` and `bridge` can be drawn by artists, but the generator does not place them yet.
 
@@ -556,8 +572,7 @@ A shortened `Village.json` with one room:
         { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1,
           "Children": [ { "AnyOf": ["bedside_surface"], "Count": { "Min": 0, "Max": 1 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 }
+        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
@@ -565,7 +580,13 @@ A shortened `Village.json` with one room:
         { "AnyOf": ["standing_light"], "Weight": 4 },
         { "AnyOf": ["wall_light"], "Weight": 1 }
       ],
-      "LightCoverage": { "Min": 3, "Max": 6 }
+      "LightCoverage": { "Min": 3, "Max": 6 },
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 3 },
+        { "AnyOf": ["surface_scientific_clutter"], "Weight": 1 },
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 40, "Max": 60 }
     }
   ]
 }
@@ -610,15 +631,15 @@ Windows by room, with the weights of each size:
 
 | Purpose | Per map | On floors | Size | Required | Optional | Fullness | Light coverage |
 |---|---|---|---|---|---|---|---|
-| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface with 1–4 single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration, general_clutter, scientific_clutter, food_clutter | 25–40 | 4–8 |
-| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface with 0–2 single_sitting_spot | storage, passable_decoration, food_clutter, general_clutter | 25–45 | 4–8 |
-| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot, with 0–1 bedside_surface | storage, passable_decoration, scientific_clutter | 25–45 | 3–6 |
-| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface with 2–6 single_sitting_spot | hearth, storage, wall_decoration, passable_decoration, food_clutter, general_clutter | 30–45 | 4–8 |
-| Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration, general_clutter | 30–50 | 0–4 |
-| Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration, food_clutter, general_clutter | 25–45 | 0–4 |
-| Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–4 |
+| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface with 1–4 single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
+| Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface with 0–2 single_sitting_spot | storage, passable_decoration | 25–45 | 4–8 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot, with 0–1 bedside_surface | storage, passable_decoration | 25–45 | 3–6 |
+| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface with 2–6 single_sitting_spot | hearth, storage, wall_decoration, passable_decoration | 30–45 | 4–8 |
+| Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration | 30–50 | 0–4 |
+| Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration | 25–45 | 0–4 |
+| Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration | 15–35 | 0–4 |
 | Hall | 0–1, rare | 0 and up | 6–8 × 6–10 | none | standing_surface, single_sitting_spot, double_sitting_spot, hearth, storage, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
-| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface, general_clutter, scientific_clutter, weapon_clutter, evil_clutter | 15–35 | 0–6 |
+| SecretRoom | secret rooms only | any | 4–5 × 4–5 | storage | standing_surface | 15–35 | 0–6 |
 
 How many of each object a room has, as `Min`–`Max`. Decorations have no limit. Hallways have a fullness of 0–30% and the decorations of a Hall.
 
@@ -657,6 +678,19 @@ Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `P
 | Secret paddings | 50 | 35 | 15 |
 
 Default has no secret room of its own (see "Secret rooms and padding" in section 10).
+
+Clutter by room, with the weights of each kind and the `ClutterFullness` in percent:
+
+| Rooms | Clutter | Fullness |
+|---|---|---|
+| LivingRoom | general 4, scientific 2, food 1, surface_scientific 2, surface_food 2 | 40–60 |
+| Kitchen | general 1, food 3, surface_food 4 | 30–50 |
+| Bedroom | general 3, scientific 1, surface_scientific 1 | 40–60 |
+| DiningRoom | general 1, food 2, surface_food 3 | 20–50 |
+| Cellar, Attic, Storage | general 3, rubble 2, scientific 1, weapon 1 | 40–65 |
+| Hall | general 3, scientific 1, food 1, surface_scientific 2, surface_food 2 | 30–45 |
+| SecretRoom | scientific 1, weapon 1, evil 1 | 40–65 |
+| Hallways | general 2, rubble 1 | 20–40 |
 
 #### Crypt (later)
 
@@ -992,7 +1026,7 @@ One wall never mixes sizes, but different walls and rooms can have different one
 1. Draw the floor, walls, doors and windows from the plan.
 2. Place the furniture, as described below.
 3. Place the lights, as described below.
-4. Place clutter. How this works in detail is still open.
+4. Place the clutter, as described below.
 5. Draw the layers and export.
 
 For a single room, the purpose, size and shape come from the settings or are rolled, and it gets at least one door. All its walls count as outside walls.
@@ -1018,7 +1052,7 @@ Furniture is placed after the windows, one room at a time. Like the windows, thi
 1. Mark the squares.
 2. Place the `Min` of every entry in `Objects`, in the order of the file. Each object gets its children right after it is placed, before the next object.
 3. Calculate how much of the floor is covered now, children included. Roll the fullness between that and the `Max` of `Fullness`, or between its `Min` and `Max` if less than the `Min` is covered. If the `Max` is already reached, the room is finished. The rolled fullness, rounded down to whole squares, gives the number of squares that are left for more objects.
-4. Pick an entry by weight that is below its `Max` and has an object small enough for the squares that are left. Only such objects and sizes are rolled: with one square left, that can be a chair or a storage of one square, but not a bench. An entry with children is only picked if the object and the `Min` of its children are small enough together. Place the object and its children, and subtract their squares. Children above their `Min` are only added while there are squares left. Repeat until no square is left or no entry can be picked. An entry that finds no place in the room is not picked again. Clutter is left out here, because it is placed after the furniture.
+4. Pick an entry by weight that is below its `Max` and has an object small enough for the squares that are left. Only such objects and sizes are rolled: with one square left, that can be a chair or a storage of one square, but not a bench. An entry with children is only picked if the object and the `Min` of its children are small enough together. Place the object and its children, and subtract their squares. Children above their `Min` are only added while there are squares left. Repeat until no square is left or no entry can be picked. An entry that finds no place in the room is not picked again.
 
 So only required objects and their children can take a room over its `Max`. A room can end below its `Min` when nothing small enough is left to pick or finds a place.
 
@@ -1058,6 +1092,25 @@ The goal is lights in logical places, of kinds that suit the room, and roughly a
 4. The place with the highest sum of likes and dislikes wins. Between equal places, chance decides.
 
 All lights are one pixel now. A larger one would count for as many zones as it has pixels. That is added together with the first such light. The minimum distance of 3 is a first guess.
+
+### Placing clutter
+
+Clutter is placed after the lights, one room or hallway at a time, with `HallwayClutter` and `HallwayClutterFullness` for hallways. Corridors and paddings get none. This step continues with the marks that the furniture and lights left. How much furniture a room has makes no difference.
+
+**Steps for each room or hallway:**
+
+1. Roll one percentage from `ClutterFullness`.
+2. Fill the tables, with the entries whose objects have `StandsOn`.
+3. Fill the floor, with all other entries.
+
+**Filling the tables or the floor:**
+
+1. Count the squares that its entries can use. On tables, those are the squares of the objects in `StandsOn` without a table light. On the floor, those are all squares that are not marked as closed. A square below a wall light or a ceiling light can be used.
+2. The percentage of these squares, rounded up, is the number of pieces. So a bedside table without a light always gets one, if the room lists clutter for it.
+3. Pick an entry by weight and roll one of its kinds. The piece goes to the free square it likes best. Between equal squares, chance decides. If a kind has no free square, the other kinds of the entry are tried. If none has one, the entry is not picked again.
+4. Repeat until the number is reached or no entry is left.
+
+There is never a warning, because clutter is always optional.
 
 ### Stairs between floors
 
