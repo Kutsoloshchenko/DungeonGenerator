@@ -13,18 +13,21 @@ public class GeneratedMapTests
     private static MapPlan Plan => Village.Value.Plan!;
 
     [Fact]
-    public void Every_floor_has_all_five_layers()
+    public void Every_floor_has_all_six_layers()
     {
         Assert.Equal((Plan.Width, Plan.Height), (Map.Width, Map.Height));
         Assert.Equal(Enumerable.Range(Plan.BottomFloor, Plan.TopFloor - Plan.BottomFloor + 1), Map.Floors.Keys.Order());
         Assert.All(Map.Floors.Values, floor => Assert.Equal(
-            [ObjectLayer.Architecture, ObjectLayer.WallItems, ObjectLayer.Furniture, ObjectLayer.Clutter, ObjectLayer.Lighting],
+            [
+                ObjectLayer.Architecture, ObjectLayer.Stairs, ObjectLayer.WallItems, ObjectLayer.Furniture, ObjectLayer.Clutter,
+                ObjectLayer.Lighting
+            ],
             floor.Layers.Keys.Order()));
     }
 
     [Fact]
     public void Every_step_adds_its_items() => Assert.All(
-        [ObjectLayer.Architecture, ObjectLayer.WallItems, ObjectLayer.Furniture, ObjectLayer.Lighting],
+        [ObjectLayer.Architecture, ObjectLayer.Stairs, ObjectLayer.WallItems, ObjectLayer.Furniture, ObjectLayer.Lighting],
         layer => Assert.Contains(Map.Floors.Values, floor => floor.Layers[layer].Count > 0));
 
     [Fact]
@@ -53,6 +56,26 @@ public class GeneratedMapTests
         {
             Assert.Equal(window.Item, Map.Floors[window.Floor].Layers[ObjectLayer.WallItems][window.Square]);
             Assert.Equal("outside_wall", Map.Floors[window.Floor].Layers[ObjectLayer.Architecture][window.Square]);
+        });
+    }
+
+    [Fact]
+    public void Stairs_and_ladders_are_above_the_wall_or_floor()
+    {
+        List<TestHouse> houses = TestHouse.LoadAll();
+        Assert.Contains(houses, house => house.Plan.Stairs.Count > 0);
+
+        Assert.All(houses, house =>
+        {
+            GeneratedMap map = house.GetMap();
+
+            Assert.All(house.Plan.Stairs, stairs => Assert.All(stairs.Squares, square =>
+            {
+                bool isWall = house.Plan.GetRoomsAndHallways()
+                    .Exists(space => space.Floor == stairs.Floor && space.WallSquares.Contains(square));
+                Assert.StartsWith(stairs.Item, map.Floors[stairs.Floor].Layers[ObjectLayer.Stairs][square]);
+                Assert.EndsWith(isWall ? "_wall" : "_floor", map.Floors[stairs.Floor].Layers[ObjectLayer.Architecture][square]);
+            }));
         });
     }
 

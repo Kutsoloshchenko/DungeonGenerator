@@ -248,6 +248,8 @@ These are stairs of 1 x 2, 1 x 3 and 2 x 2, stairs that turn in a corner, and a 
 
 In the map, stairs have an entrance and a middle: `stairs_up_entrance`, `stairs_up_middle`, `stairs_down_entrance` and `stairs_down_middle`. The entrance is where you step on, on that floor. Both floors have the stairs on the same squares, with the entrances at different ends.
 
+Stairs and ladders have their own layer, `Stairs`. The wall or floor they stand on is still on `Architecture` below them, so draw the wall there as everywhere else.
+
 ### Easy to miss
 
 - Every type can have secret rooms and decoys on `Adjacent` floors, even if its file does not mention them. It then gets a standard secret room and standard chances. For none, set `NumberOfSecretRooms` and `NumberOfSecretPaddings` in the type file to `[{ "Weight": 1, "Min": 0, "Max": 0 }]`. Leftover space can still become a decoy.
@@ -299,7 +301,7 @@ foreach (GeneratedRoom room in floor.Rooms)
 }
 ```
 
-- **Layers:** `Architecture`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all five. A square has at most one item in each layer.
+- **Layers:** `Architecture`, `Stairs`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all six. A square has at most one item in each layer.
 - **Positions:** 0,0 is the top left square of the map, on every floor. `Point` is `System.Drawing.Point`, which is part of .NET and works on every system.
 - **Rooms:** every room and hallway with all its squares, wall squares too. No square is in two rooms. Secret rooms are listed too. Decoys are only in the layers.
 - **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item.
@@ -315,7 +317,7 @@ Every room and hallway has its own walls. Its outermost squares are its **wall s
 ```
 
 - **Where to draw a wall:** on every edge between a wall square and a square that is not in the same room. Between two rooms that is one line, in the middle of the two wall squares. `Rooms` tells you which room a square belongs to.
-- **Wall squares are normal space.** A bed or a wardrobe can stand on them, and nothing has to be shifted.
+- **Wall squares are normal space.** A bed, a wardrobe or stairs can stand on them, and nothing has to be shifted.
 - **Two kinds:** `outside_wall` borders the empty space around the house, and `inside_wall` is every other wall. If a square borders both, it is an `outside_wall`.
 - **Doors** have squares on both sides of the wall, one or more in each room. The door itself is on the line between them. Only the way in from outside has squares on one side. Nothing stands on the squares of a door, except things that hide a secret door.
 - **Windows and wall decorations** are on the layer `WallItems`, on a wall square. The wall is still on `Architecture` below them, and furniture can stand on the same square.
@@ -333,7 +335,7 @@ public sealed record GeneratedFloor(
 
 public sealed record GeneratedRoom(string Name, HashSet<Point> Squares);
 
-public enum ObjectLayer { None, Architecture, WallItems, Furniture, Clutter, Lighting }
+public enum ObjectLayer { None, Architecture, Stairs, WallItems, Furniture, Clutter, Lighting }
 ```
 
 **`dictionary.json`** is this same object, saved by the test app next to the images of each map. Shortened, it looks like this:
@@ -346,6 +348,7 @@ public enum ObjectLayer { None, Architecture, WallItems, Furniture, Clutter, Lig
     "0": {
       "Layers": {
         "Architecture": { "0, 0": "outside_wall", "1, 0": "door", "2, 3": "inside_wall", "1, 1": "solid_floor" },
+        "Stairs": { "5, 0": "stairs_up_entrance", "6, 0": "stairs_up_middle" },
         "WallItems": { "0, 2": "window" },
         "Furniture": { "3, 2": "standing_surface" },
         "Clutter": { "4, 3": "general_clutter" },
@@ -380,11 +383,11 @@ For now, the library only returns the two settings files, and the test app makes
 | `GenerationSettings.input.json` | Your settings, exactly as you passed them in |
 | `GenerationSettings.resolved.json` | Your settings with every rolled value filled in. With the same seed, they give the same map again |
 
-`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has five layers: `architecture`, `wallitems`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
+`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has six layers: `architecture`, `stairs`, `wallitems`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
 
 - **Floors:** all floors of a map have the same image size, so they lie exactly on top of each other. A smaller floor has transparent space around it. The first floor below the ground is `floor_-1`.
 - **Room files:** they are only as large as the room. Each has its own walls, and its own side of the doors.
-- **Reading a file:** use the separate layers, because in the merged image and the preview a light hides its table, clutter on a table hides the table, and furniture hides the wall and the window behind it.
+- **Reading a file:** use the separate layers, because in the merged image and the preview a light hides its table, clutter on a table hides the table, and furniture hides the wall and the window behind it. Stairs hide the wall or floor below them too.
 
 ### The pictures are ambiguous on purpose
 

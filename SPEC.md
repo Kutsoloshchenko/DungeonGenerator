@@ -125,11 +125,12 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 
 ## 4. Layers
 
-Bottom to top. All five exist in every file, even when empty.
+Bottom to top. All six exist in every file, even when empty.
 
 | Layer | Contains |
 |---|---|
-| `architecture` | Floors, walls, doors, stairs and terrain. Each square is exactly one of these |
+| `architecture` | Floors, walls, doors and terrain. Each square is exactly one of these |
+| `stairs` | Stairs and ladders. The wall or floor they stand on is on the layer below |
 | `wallitems` | What is on a wall: windows and wall decorations. The wall is on the layer below, and furniture can stand on the same square |
 | `furniture` | Everything placed in a room, including decorations |
 | `clutter` | Small items on a surface or on the floor |
@@ -139,7 +140,7 @@ Bottom to top. All five exist in every file, even when empty.
 
 A pixel that is transparent on every layer is empty space outside the map.
 
-There is no floor pixel under a door or staircase, because the architecture layer holds one thing per square.
+There is no wall or floor pixel under a door, because the architecture layer holds one thing per square. Stairs have their own layer, because they stand on wall squares, and the consumer needs to know that there is a wall.
 
 ## 5. Items and colors
 
@@ -162,14 +163,14 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | architecture | open_doorway | `#FFCBA4` | archway, missing door |
 | architecture | secret_door | `#FF0090` | looks like a wall until found |
 | architecture | bridge | `#D2A45A` | floor over water or a chasm |
-| architecture | stairs_up_entrance | `#0050FF` | first step, where you step on to go up |
-| architecture | stairs_up_middle | `#7DA2FF` | the rest of these stairs |
-| architecture | stairs_down_entrance | `#001E8C` | first step, where you step on to go down |
-| architecture | stairs_down_middle | `#5B6BB8` | the rest of these stairs |
-| architecture | ladder_up | `#00C8B4` | |
-| architecture | ladder_down | `#006E64` | |
-| architecture | secret_ladder_up | `#00FF6A` | looks like a ceiling until found |
-| architecture | secret_ladder_down | `#5C4A00` | trapdoor; looks like a floor until found |
+| stairs | stairs_up_entrance | `#0050FF` | first step, where you step on to go up |
+| stairs | stairs_up_middle | `#7DA2FF` | the rest of these stairs |
+| stairs | stairs_down_entrance | `#001E8C` | first step, where you step on to go down |
+| stairs | stairs_down_middle | `#5B6BB8` | the rest of these stairs |
+| stairs | ladder_up | `#00C8B4` | |
+| stairs | ladder_down | `#006E64` | |
+| stairs | secret_ladder_up | `#00FF6A` | looks like a ceiling until found |
+| stairs | secret_ladder_down | `#5C4A00` | trapdoor; looks like a floor until found |
 | architecture | pillar | `#64748B` | |
 | architecture | water | `#3A86FF` | |
 | architecture | chasm | `#120A1F` | |
@@ -219,14 +220,14 @@ Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`
 
 Each floor of the result has:
 
-- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all five layers, even when one is empty.
+- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all six layers, even when one is empty.
 - **Rooms:** the name and all squares of each room and hallway, wall squares too. Secret rooms are listed too, paddings are not. No square is in two rooms.
 
 Each generation step adds its own items when it is finished:
 
 | Step | Adds |
 |---|---|
-| Map plan | architecture: walls, then floors, then doors, stairs and ladders |
+| Map plan | architecture: walls, then floors, then doors. Then the stairs and ladders on stairs |
 | Windows | wallitems: the windows. The wall below them stays |
 | Furniture | furniture, and the wall decorations on wallitems |
 | Lights | lighting |
@@ -256,7 +257,7 @@ The number after `floor_` is the floor number, so the first underground floor is
 Every run also returns `manifest.json` and two settings files: `GenerationSettings.input.json`, exactly as passed in by the caller, and `GenerationSettings.resolved.json`, with every field filled in.
 
 - **Full map:** all layers filled in.
-- **Architecture map:** the same map with only the `architecture` and `wallitems` layers filled in, because the windows are on `wallitems`. The other layers exist but are empty.
+- **Architecture map:** the same map with only the `architecture`, `stairs` and `wallitems` layers filled in, because the windows are on `wallitems`. The other layers exist but are empty.
 
 Both are always generated, and the consumer decides which to use.
 
@@ -285,7 +286,7 @@ Holds only what pixels cannot show:
 - **Fixed:** the item always has the listed size and may be rotated by 90°.
 - **Continuous:** all pixels of one color that touch side by side are one object, in any shape. One pixel of `standing_surface` is a small table, two are always one table, and an L-shape can be a shop counter. Diagonal contact does not count. The type file sets how many pixels an object may have.
 
-### Architecture
+### Architecture and stairs
 
 | ID | Shape | Can be walked on |
 |---|---|---|
@@ -407,7 +408,7 @@ Rules/
 - **`Types/*.json`:** one file per type. The file name without `.json` is the type name used in `GenerationSettings`.
 - **`Objects.json`:** shared by all types. It holds the color and layer of every ID in section 5, and its shape and placement from section 8. Keeping it in one place gives each color a single meaning in every type.
 
-New furniture, clutter and lights can be added without a rebuild: add the item to `Objects.json`, then use its ID in the type file. The consumer has to learn the new color. Before adding one, check whether an existing ID already covers its purpose. New architecture needs a rebuild.
+New furniture, clutter and lights can be added without a rebuild: add the item to `Objects.json`, then use its ID in the type file. The consumer has to learn the new color. Before adding one, check whether an existing ID already covers its purpose. New architecture and new parts of stairs need a rebuild.
 
 ### Which file is loaded
 

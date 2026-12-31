@@ -24,7 +24,8 @@ internal sealed class MapExporter(Dictionary<string, ObjectRules> objects)
         foreach ((int number, GeneratedFloor floor) in map.Floors)
         {
             LayeredImage full = Draw(floor, area, (_, _) => true);
-            LayeredImage architecture = Draw(floor, area, (layer, _) => layer is ObjectLayer.Architecture or ObjectLayer.WallItems);
+            LayeredImage architecture = Draw(
+                floor, area, (layer, _) => layer is ObjectLayer.Architecture or ObjectLayer.Stairs or ObjectLayer.WallItems);
 
             files[$"floor_{number}_full.ora"] = OraWriter.Write(full);
             files[$"floor_{number}_architecture.ora"] = OraWriter.Write(architecture);

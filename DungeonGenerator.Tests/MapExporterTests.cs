@@ -9,7 +9,7 @@ namespace DungeonGenerator.Tests;
 public class MapExporterTests
 {
     /// <summary>The layers as they are in a file, where the top one is first.</summary>
-    private static readonly string[] LayerNames = ["lighting", "clutter", "furniture", "wallitems", "architecture"];
+    private static readonly string[] LayerNames = ["lighting", "clutter", "furniture", "wallitems", "stairs", "architecture"];
 
     private static readonly Dictionary<string, ObjectRules> Shipped = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
@@ -69,6 +69,7 @@ public class MapExporterTests
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Clutter),
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Furniture),
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.WallItems),
+                square => FindStairs(floor.Plan, floor.Floor, square),
                 square => FindArchitecture(floor.Plan, floor.Floor, square)
             ];
             byte[] full = floor.Files[$"floor_{floor.Floor}_full.ora"];
@@ -139,7 +140,7 @@ public class MapExporterTests
             using ZipArchive zip = new(new MemoryStream(file.Value));
             Assert.Equal(
                 [
-                    "mimetype", "stack.xml", "data/architecture.png", "data/wallitems.png", "data/furniture.png",
+                    "mimetype", "stack.xml", "data/architecture.png", "data/stairs.png", "data/wallitems.png", "data/furniture.png",
                     "data/clutter.png", "data/lighting.png", "mergedimage.png", "Thumbnails/thumbnail.png"
                 ],
                 zip.Entries.Select(entry => entry.FullName));
@@ -202,6 +203,15 @@ public class MapExporterTests
         return item is null ? null : Shipped[item].Color;
     }
 
+    /// <summary>The color of the stairs or ladder on a square.</summary>
+    private static string? FindStairs(MapPlan plan, int floor, Point square)
+    {
+        string? item = plan.GetStairs(floor).Where(stairs => stairs.Squares.Contains(square)).Select(stairs =>
+                stairs.Entrance.Count == 0 ? stairs.Item : stairs.Item + (stairs.Entrance.Contains(square) ? "_entrance" : "_middle"))
+                .SingleOrDefault();
+        return item is null ? null : Shipped[item].Color;
+    }
+
     /// <summary>The color of the architecture on a square. What replaces something else is looked up first.</summary>
     private static string? FindArchitecture(MapPlan plan, int floor, Point square)
     {
@@ -209,12 +219,8 @@ public class MapExporterTests
         List<PlannedCorridor> passages = plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor).ToList();
         List<Rectangle> paddings = plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList();
 
-        string? item = plan.GetStairs(floor).Where(stairs => stairs.Squares.Contains(square)).Select(stairs =>
-                stairs.Entrance.Count == 0 ? stairs.Item : stairs.Item + (stairs.Entrance.Contains(square) ? "_entrance" : "_middle"))
-                .SingleOrDefault()
-
-            ?? rooms.SelectMany(room => room.Connections).Concat(passages.SelectMany(passage => passage.Connections))
-                .FirstOrDefault(door => door.Squares.Contains(square))?.Door;
+        string? item = rooms.SelectMany(room => room.Connections).Concat(passages.SelectMany(passage => passage.Connections))
+            .FirstOrDefault(door => door.Squares.Contains(square))?.Door;
 
         if (item is null && (rooms.Exists(room => room.FloorSquares.Contains(square))
             || passages.Exists(passage => passage.Squares.Contains(square) && !passage.WallSquares.Contains(square))
