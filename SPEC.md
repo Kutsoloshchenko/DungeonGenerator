@@ -301,7 +301,7 @@ Holds only what pixels cannot show:
 | ladder_up, ladder_down, secret_ladder_up, secret_ladder_down | 1×1 | yes |
 | pillar | 1×1 | no |
 
-**Stairs** are read like a table: entrance and middle squares of one direction that touch are one staircase. Normal stairs have a row of entrances at one short end, as wide as the stairs, and the middle behind it. A spiral staircase is a 2×2 square with one entrance and three middle squares. Stairs of 2×2 have two entrances, so the two are never mixed up.
+**Stairs** are read like a table: entrance and middle squares of one direction that touch are one staircase. Straight stairs have a row of entrances at one short end, as wide as the stairs, and the middle behind it. Turning stairs are an L of three squares, with the entrance at one end of it. A spiral staircase is a 2×2 square with one entrance and three middle squares. Stairs of 2×2 have two entrances, so the two are never mixed up.
 
 ### Furniture
 
@@ -436,7 +436,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `NumberOfRooms` | Groups of room counts, each with a `Weight`, `Min` and `Max`. A group is picked by weight, then a count inside it |
 | `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. If left out or empty, the standard chances are used (section 10, "Secret rooms and padding"). For none, use a group from 0 to 0 |
 | `CorridorWidth` | Range for how wide corridors are, without walls. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
-| `HallwayWidth` | Range for how wide hallways are, without walls. At least 2, and stairs need 3. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
+| `HallwayWidth` | Range for how wide hallways are, without walls. At least 2. A hallway with stairs in it is made wide enough for them. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
 | `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall; left out means room count alone never adds one. Dead ends can still require one (section 10) |
 | `BottomFloor`, `TopFloor` | Ranges for the floor numbers |
@@ -445,7 +445,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `RoomCoverage` | How much of the largest floor its rooms cover, in percent, if it uses `Corridor`. The floor stops shrinking once it is reached. Low means far apart; empty means as close together as the rooms and corridors allow. A `Min` of 0 is the same as leaving it out. To get sparse maps, set a `Min` above 0: with only a `Max`, that coverage is used |
 | `FloorShapes`, `ConnectionTypes` | Values that can be rolled. One value means it is always used; empty means any |
 | `UndergroundConnectionTypes` | The same for floors below 0; empty means they match the other floors |
-| `FloorLinks` | The kinds of stairs and ladders between floors (section 10, "Stairs between floors"). A ladder is also used where stairs do not fit, even if it is not listed |
+| `FloorLinks` | The kinds of stairs and ladders between floors, each with a `Weight`. `Drawing` is what the stairs look like, and `Width` makes them wider (section 10, "Stairs between floors"). Any kind can be left out or added. A ladder is also used where stairs do not fit, even if it is not listed |
 | `LargestFloorLinks` | The same for the way up from the largest floor, which can have more impressive stairs. If left out, `FloorLinks` counts for it too |
 | `Doors` | Door IDs that can be used: `door`, `double_door`, `gate`, `open_doorway`. Used for rooms without their own list, and for the way into the map (section 10) |
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
@@ -538,13 +538,16 @@ A shortened `Village.json` with one room:
   "ConnectionTypes": ["Adjacent"],
   "UndergroundConnectionTypes": ["Adjacent"],
   "LargestFloorLinks": [
-    { "Item": "stairs", "Width": 1, "Length": 2, "Weight": 45 },
-    { "Item": "spiral_stairs", "Weight": 30 },
-    { "Item": "stairs", "Width": 2, "Length": 2, "Weight": 20 },
+    { "Item": "stairs", "Drawing": [".UE."], "Weight": 30 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 15 },
+    { "Item": "stairs", "Drawing": [".UE."], "Width": 2, "Weight": 20 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 30 },
     { "Item": "ladder", "Weight": 5 }
   ],
   "FloorLinks": [
-    { "Item": "stairs", "Width": 1, "Length": 2, "Weight": 45 },
+    { "Item": "stairs", "Drawing": [".UE."], "Weight": 25 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 5 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 15 },
     { "Item": "ladder", "Weight": 55 }
   ],
   "Doors": ["door"],
@@ -744,12 +747,12 @@ This section describes the "smallest first" workflow.
 5. **Floors:** the floors the list needs come first, then additional ones (see "Choosing the floors").
 6. **Optional rooms:** fill the rest of the room count by weight, without passing any maximum. Only purposes that can go on the chosen floors are picked, so an optional room never adds a floor.
 7. **Rooms on floors:** put every room on a floor its rules allow (see "Order of the rooms").
-8. **Shapes and stairs:** choose the shape of each room, and the kind of stairs or ladder between each pair of floors (see "Stairs between floors").
+8. **Shapes and stairs:** choose the shape of each room, the kind of stairs or ladder between each pair of floors, and where the stairs stand (see "Stairs between floors").
 9. **Start size:** the size the floors start with, before they shrink (see "Start size").
 10. **Place every floor** with all rooms at their smallest size, starting with the largest floor (see "Placing the rooms").
 11. **Grow and shrink:** make rooms larger and floors smaller, until they match (see "Growing and shrinking").
-12. **Stairs and ladders:** line up and link the finished floors one pair at a time, starting at the largest floor (see "Stairs between floors").
-13. **Virtual rooms:** finish the spaces of the stairs, and find a use for the space that is left over (see "Virtual rooms").
+12. **Stairs and ladders:** link the finished floors one pair at a time, starting at the largest floor. Stairs already have their place, and ladders get one now (see "Stairs between floors").
+13. **Virtual rooms:** find a use for the space that is left over (see "Virtual rooms").
 14. **Connections:** choose which rooms are linked and the exact position of each door, and shorten the corridors.
 15. **Outside walls:** add the way in (see "The way in"), and mark which wall squares of each room face the outside.
 
@@ -809,19 +812,21 @@ A wall square of a room is a square that has a square of something else beside i
 
 **Room shapes:** when a room gets its floor, its shapes are taken from its `Shapes` list, and one is chosen. On an `Adjacent` floor, Round and Cave are left out. A room with no shape left cannot go on that floor, and a purpose with no possible floor is not picked at all. A room that later moves to another floor gets its shape again in the same way. So a type file should list Rectangle for any room that every map needs.
 
-**Start size:** the size set by the caller, or a size worked out by the generator. It is a maximum, and the map can come out smaller. The generator uses the space the neediest floor would need with all its rooms at their largest, secret rooms and paddings included, and with the widest hallway or corridors. The spaces of its stairs are added on top. The proportions are rolled from `LengthToWidth`. If the caller set the size, the spaces of the stairs are taken out of it, and the rooms share the rest. If the caller set only one side, the other is worked out to match. If the largest floor uses `Corridor` and has a `RoomCoverage`, the start size leaves enough space for it.
+**Start size:** the size set by the caller, or a size worked out by the generator. It is a maximum, and the map can come out smaller. The generator uses the space the neediest floor would need with all its rooms at their largest, secret rooms and paddings included, and with the widest hallway or corridors. The space for its stairs is counted too. The proportions are rolled from `LengthToWidth`. If the caller set only one side, the other is worked out to match. If the largest floor uses `Corridor` and has a `RoomCoverage`, the start size leaves enough space for it.
 
 **Placing the rooms:** every floor is placed before any floor shrinks. The largest floor has the start size. Every other floor may use all of the space inside the largest one, so not the missing corner of an L-shape. Rooms have their smallest size, and hallways and corridors their narrowest width. These steps are tried in order:
 
-1. Place all rooms of the floor, with their shapes. Several sub-seeds are tried. On an `Adjacent` floor, the spaces of its stairs come first and are never left out. Ladders play no part yet.
+1. Place all rooms of the floor, with their shapes. Several sub-seeds are tried. On an `Adjacent` floor, the stairs already have their place, and the rooms are laid out around them. If that does not work, the stairs get up to 5 other places, and then they become a ladder. Ladders play no part yet.
 2. Make all rooms of the floor rectangles, and try again.
 3. Place the rooms one by one in the order above, and keep those that fit. The others are left over.
 
 Each room that is left over is then tried on every other floor its rules allow, floors that are already placed included. Every floor keeps at least one room. A padding that fits nowhere is left out with a warning. Before any other room is given up, its floor is cut in many more ways. If that does not help either, it is an error. Rooms are never dropped quietly, so a map always has the number of rooms that was set or rolled.
 
+A room matters more than stairs. If this ends in an error, all floors are placed once more with ladders instead of stairs, and only then it counts.
+
 **Growing and shrinking:** the largest floor goes first, then the others, going outward from it. Each floor repeats these steps:
 
-1. Some random rooms grow by one row or column. A room stops at its largest size. The space of a staircase never grows. A hallway grows in the same way, up to the `Max` of `HallwayWidth`.
+1. Some random rooms grow by one row or column. A room stops at its largest size. A hallway grows wider in the same way, up to the `Max` of `HallwayWidth`. A stairwell never gets wider.
 2. The spare space is halved, in width and in height. `LengthToWidth` is kept where possible.
 
 It ends when there is no spare space left. If no room can grow any more, the floor shrinks to what its rooms use. For example:
@@ -834,13 +839,14 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 
 - A floor never gets smaller than what its rooms use.
 - The largest floor never gets smaller than what any other floor needs with its rooms at their smallest. If the rooms of the largest floor do not fill that space, the rest becomes virtual rooms on `Adjacent` floors.
-- Other floors stay inside the largest one. They are a single rectangle, apart from a landing at their edge and parts that were cut off. Where exactly they lie is decided when they get their stairs.
+- Other floors stay inside the largest one. They are a single rectangle, apart from a landing at their edge and parts that were cut off. A floor with stairs lies in the same corner as its neighbor. Where a floor with a ladder lies is decided when it gets the ladder.
+- Stairs hold a floor in a corner of its neighbor. If the neighbor is not the largest floor, the floor can only be larger than it on a side where the neighbor's own stairs are at the same side of the house. Otherwise it would stick out of the largest floor.
 - Rooms grow by moving the cuts between them (see "Layouts"), not one by one. So rooms never run into each other, and growing cannot fail.
 - On a `Corridor` floor that is the largest, a coverage is rolled from `RoomCoverage`. The floor stops shrinking once its rooms cover that much.
 
 **Room sizes:** a room is never smaller than its range. On `Corridor` floors it is never larger either. On `Adjacent` floors, neighbors can share one depth, so each side can be up to 2 squares over the range. For example, a room of at most 7×8 can become 9×10. This is the same for every floor shape. Secret rooms and paddings stay inside their range, because a large one would stand out. Space that is left over becomes a virtual room.
 
-**Virtual rooms:** a virtual room is space on an `Adjacent` floor that no room may take: the space of a staircase, or leftover space. It only exists during planning. The space of a staircase is finished first, as described in "Stairs between floors". When all floors have their stairs, each other virtual room is divided like a floor, in two rounds. **The first round is switched off for now,** because only about 1 of 9,500 maps got a hall from it. The code is kept, marked as obsolete.
+**Virtual rooms:** a virtual room is leftover space on an `Adjacent` floor that no room takes. It only exists during planning. When all floors have their stairs and ladders, each virtual room is divided like a floor, in two rounds. **The first round is switched off for now,** because only about 1 of 9,500 maps got a hall from it. The code is kept, marked as obsolete.
 
 1. **At most one hall:** if a room with `IsHall` can be on this floor and fits in its size range, with a door to an open room or hallway, one is placed. What is left stays a virtual room. The `Max` of its `Count` is not checked, because it is an extra room, but `MaxPerFloor` is. No hall is added if the only room on the floor is a dead end with stairs or a ladder in it. If several halls are possible, each is equally likely.
 2. **Everything else.** First come decoys, at most 2 extra ones per floor. The rest is cut off the floor, with a warning that the shape can be irregular.
@@ -1125,27 +1131,40 @@ There is never a warning, because clutter is always optional.
 
 **Kinds:** the type file lists them with a weight, and one is rolled for each pair of floors. The way up from the largest floor uses `LargestFloorLinks`, all other pairs use `FloorLinks`.
 
-| `Item` | Squares | Space that is set aside |
-|---|---|---|
-| `stairs` | `Width` × `Length`. `Width` is 1 to 3, and 1 if left out. `Length` is at least 2, and 2 if left out | the length and one more square, and as wide as the stairs, but at least 2 wide |
-| `spiral_stairs` | 2×2 | 2×3 |
-| `ladder` | 1×1 | none |
+- `Item` is `stairs` or `ladder`. A ladder is always 1×1.
+- `Drawing` shows the stairs from above, with one text for each row of squares. It is `[".UE."]` if left out.
+- `Width` 2 adds a second row to straight stairs, on the side away from the wall. It is 1 if left out. Turning stairs do not use it.
 
-**Entrances:** the entrance is the first step, so it is part of the length. The two floors use the same squares for the stairs, but opposite ends as the entrance: you step on at one end and off at the other. In front of every entrance is an open square. It can be a wall square of the room, and a door can be on it. The other end can be against a wall. A spiral staircase has one entrance on each floor, on any of its squares with an open square beside it.
+| In a drawing | Means |
+|---|---|
+| `U` | the entrance on the lower floor |
+| `E` | the entrance on the upper floor |
+| `m` | the middle, for longer or turning stairs |
+| `.` | a square that stays open, in front of an entrance |
+| space | not part of the stairs |
+
+The first row is at the wall, and its left end is at the corner of the house. So where a drawing starts decides where the stairs can stand: with a dot, anywhere along the wall, and with anything else, only right in the corner.
 
 ```
-Lower floor  . U m      U entrance, m middle,
-Upper floor    m D .    D entrance, . open square
+.UE.     .UmE.     mE.
+                   U
+                   .
+1×2      1×3       turning, in a corner
 ```
 
-**On `Adjacent` floors:**
+These drawings are the ones that are used and tested. A type file can have others, and they are not checked for mistakes. If a kind is left out, the others are picked more often.
 
-1. **Set the space aside:** stairs of both kinds get a space of exactly their size on both floors, turned the same way. It is placed as a virtual room, before the rooms and as part of the same layout, so it never moves apart from them. It does not count towards the largest size of any room. It touches a hallway or open room.
-2. **Line up the floors:** the largest floor is done first, then the floors above it going up, then the floors below it going down. So each floor only has to line up with the one before it. The new floor can be moved and mirrored until the stairs are on the same squares, as long as it stays inside the largest one.
-3. **If they do not line up,** the smaller kinds of the same list are tried in the same spaces, from large to small, and then a ladder. A space that is not used after all becomes a normal virtual room.
-4. **Merge or stairwell,** for each floor on its own. If a hallway, or a room with `PassThrough` and `AllowStairs`, is beside the space, and both together have a shape that is allowed there, they become one. The room can go over its largest size because of this. Otherwise the space becomes a stairwell: a small hallway, not a room, which does not count towards `NumberOfRooms`.
+**Entrances:** the entrance is the first step, so it is part of the stairs. The two floors use the same squares, but different ends as the entrance: you step on at one end and off at the other. Which end is on which floor is random. In front of every entrance is an open square. It can be a wall square of the room, and a door can be on it. On each floor, all squares except its own entrance count as the middle.
 
-**Ladders** go into the finished floor. The first of these that works on both floors is used:
+**On `Adjacent` floors,** stairs always stand against an outside wall. Both floors share a corner of the house, and the stairs are at the same distance from it on both. So they line up whatever size the floors get.
+
+1. **Choose the place,** before any room is placed: a corner of the house, one of its two walls, and a distance along that wall. Turning stairs have no distance. If a floor has stairs up and down, the second ones are usually at the other end of the same wall, and otherwise at the other wall of the same corner.
+2. **Place the rooms around it:** the stairs stand in an open room with `AllowStairs` if the floor has one, and that room gets the corner. Otherwise they stand in the hallway, which then runs along that wall. A floor with neither gets a stairwell: a hallway only as wide as the stairs need, along that side of the floor. It is not a room and does not count towards `NumberOfRooms`. There is always a way past the stairs.
+3. **If the rooms do not fit,** see "Placing the rooms". The stairs move, and then become a ladder.
+4. **Link the floors:** the largest floor is done first, then the floors above it going up, then the floors below it going down. Each new floor is moved so that its corner is over the one of the floor before it.
+5. **Make them wider:** stairs with `Width` 2 get their second row if both floors still work with it. Otherwise they stay 1 wide.
+
+**Ladders** go into the finished floor, which can be moved and mirrored for it. The floors behind it are mirrored too, so that their stairs still fit. The first of these that works on both floors is used:
 
 1. An open room, hallway or virtual room, whatever its `AllowStairs`. In a virtual room, it gets a landing of the size it needs, and the rest stays a virtual room.
 2. A new landing at the edge, in the same spot on both floors, where it touches an open room or hallway on each. It uses a missing corner of the floor if it can. It makes the floor larger, but never larger than the start size, and on other floors never outside the largest one, whose own new landing counts as part of it.
@@ -1153,14 +1172,20 @@ Upper floor    m D .    D entrance, . open square
 4. A longer landing, with up to 4 free squares, because the open rooms of the two floors can be too far apart for the smallest one.
 5. If nothing works, it is an error.
 
-A landing is a small hallway like a stairwell. It has the ladder and one free square, so it is 2×3. The only normal room on a floor counts as open, so a ladder there needs no warning. Hidden floors keep their own rule for secret ladders.
+A landing is a small hallway. It has the ladder and one free square, so it is 2×3. The only normal room on a floor counts as open, so a ladder there needs no warning. Hidden floors keep their own rule for secret ladders.
 
 **For stairs and ladders:**
 
 - **Free squares:** they never split the free squares around them, so nobody has to cross them to get past. In a hallway 1 wide, a ladder stands at an end.
 - **Doors:** no door opens onto stairs or a ladder, on either floor. This includes the secret ladders of hidden floors, secret doors and the way into the map.
 
-`Corridor` floors set no space aside. They only get stairs of 1×2 or ladders, in an open room or a corridor, and stairs there have the same entrances. If only one of two linked floors is `Adjacent`, only that one can get a landing.
+`Corridor` floors choose no place beforehand. They only get straight stairs of 1×2 or ladders, in an open room or a corridor, and stairs there have the same entrances. If only one of two linked floors is `Adjacent`, they get a ladder, and only that one can get a landing.
+
+**Planned for later:**
+
+- **A stair tower** for houses with 4 or more floors, counted from floor 0. It is at the side or in the middle, and is the same on every floor.
+- **Grand stairs,** 3 or more wide, for a manor. They stand in the middle of the house, once, and the house has other stairs too.
+- **Spiral stairs** of 2×2.
 
 ### Randomness
 

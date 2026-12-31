@@ -136,13 +136,13 @@ A small type that works with today's version:
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [{ "Weight": 1, "Min": 4, "Max": 7 }],
-  "HallwayWidth": { "Min": 3, "Max": 3 },
+  "HallwayWidth": { "Min": 2, "Max": 2 },
   "PreferHallways": true,
   "BottomFloor": { "Min": 0, "Max": 0 },
   "TopFloor": { "Min": 0, "Max": 1 },
   "LengthToWidth": { "Max": 2 },
   "ConnectionTypes": ["Adjacent"],
-  "FloorLinks": ["stairs"],
+  "FloorLinks": [{ "Item": "stairs", "Drawing": [".UE."] }],
   "Doors": ["double_door", "door"],
   "Windows": ["window"],
   "Rooms": [
@@ -199,7 +199,8 @@ A small type that works with today's version:
 |---|---|
 | `NumberOfRooms` | Groups of room counts. A group is picked by weight, then a number inside it |
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
-| `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2, or 3 if stairs should fit. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
+| `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
+| `FloorLinks`, `LargestFloorLinks` | The kinds of stairs and ladders between floors (see [Stairs](#stairs)). `LargestFloorLinks` is for the way up from the largest floor, and can be left out |
 | `Windows` | The kinds of windows this type uses. Empty means none |
 | `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
 | `Count` | How many of this room a map has. No `Max` means no limit |
@@ -223,7 +224,31 @@ A small type that works with today's version:
 | `Clutter` | The kinds of clutter and how often each is picked. The `surface_` kinds go on tables, all others on the floor. Do not mix the two in one `AnyOf` |
 | `ClutterFullness` | How much clutter a room gets, in percent of the squares where it can be, rounded up. The same percentage is used for the free squares of tables and for the free floor. How much furniture the room has makes no difference |
 
-**Easy to miss**
+### Stairs
+
+Stairs are small drawings in the type file, seen from above. Each has a `Weight`, which is how often it is picked. You can leave any of them out, change the weights, or add your own:
+
+```json
+"FloorLinks": [
+  { "Item": "stairs", "Drawing": [".UE."], "Weight": 30 },
+  { "Item": "stairs", "Drawing": [".UmE."], "Weight": 15 },
+  { "Item": "stairs", "Drawing": [".UE."], "Width": 2, "Weight": 20 },
+  { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 30 },
+  { "Item": "ladder", "Weight": 5 }
+]
+```
+
+These are stairs of 1 x 2, 1 x 3 and 2 x 2, stairs that turn in a corner, and a ladder.
+
+- **Letters:** `U` is the entrance on the lower floor, `E` the entrance on the upper floor, `m` the middle, and `.` a square that stays open in front of an entrance.
+- **Position:** the first text is the row at the wall, and it starts at a corner of the house. If it starts with a dot, the stairs can also stand further along the wall. If not, they are always right in the corner.
+- **`Width`:** 2 adds a second row to straight stairs, away from the wall, if there is space.
+- **Ladders** are also used where no stairs fit, even if they are not in the list.
+- Only these drawings have been tried so far. Others are not checked for mistakes.
+
+In the map, stairs have an entrance and a middle: `stairs_up_entrance`, `stairs_up_middle`, `stairs_down_entrance` and `stairs_down_middle`. The entrance is where you step on, on that floor. Both floors have the stairs on the same squares, with the entrances at different ends.
+
+### Easy to miss
 
 - Every type can have secret rooms and decoys on `Adjacent` floors, even if its file does not mention them. It then gets a standard secret room and standard chances. For none, set `NumberOfSecretRooms` and `NumberOfSecretPaddings` in the type file to `[{ "Weight": 1, "Min": 0, "Max": 0 }]`. Leftover space can still become a decoy.
 - Type files are not checked, and missing fields are not filled in. Always give `ShortSide` and `LongSide` a `Min` and a `Max`.
@@ -392,9 +417,9 @@ The library goes from the big decisions to the small ones:
 
 1. **Rooms:** decide how many there are, and list the rooms the map must have, secret rooms included.
 2. **Floors:** add the floors those rooms need, then maybe more. Fill up with optional rooms, and put each room on a floor its rules allow.
-3. **Layout:** place every room at its smallest size. The map starts at the size you set, or one worked out from the rooms.
+3. **Layout:** choose where the stairs stand, then place every room around them at its smallest size. The map starts at the size you set, or one worked out from the rooms.
 4. **Size:** let the rooms grow and the floors shrink until they match. So a map can come out smaller than the size you set, but never larger.
-5. **Stairs:** link the floors with stairs or ladders, now that every floor has its final size.
+5. **Stairs and ladders:** put the floors over each other so that the stairs line up, and find places for the ladders.
 6. **Leftover space:** turn it into decoys, cut it off, or make it solid wall.
 7. **Connections:** add doors and the way in.
 8. **Windows:** add them to the outside walls, from floor 0 up. All windows in one wall of a room have the same size and are spread evenly. Secret rooms and decoys never have any.
@@ -413,13 +438,13 @@ There are two kinds of layout. One map can use both, such as a house with caves 
 
 `Corridor` will be replaced by a new layout for wild places, with a new name. Please do not build on its details yet.
 
-**If the rooms do not fit,** you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. In a test with maps of at most 13 x 12 squares and only stairs, this happened to 79 of 300 villages. At 11 x 10, it was 148. Leave the size out if you do not need a certain one.
+**If the rooms do not fit,** you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. In a test with maps of at most 14 x 12 squares, this happened to 185 of 600 villages. Without a set size, it happened to none. Leave the size out if you do not need a certain one.
 
 On `Adjacent` floors:
 
 - **Room sizes:** a normal room can come out up to 2 squares larger on a side than its type allows, so that no gaps are left between neighbors.
-- **Stairs** go in a hallway, a hall or another room with `AllowStairs`. If there is no place, the floor gets a landing, a small extra hallway at its edge. It can stick out of the house like a small tower.
-- **Ladders** are used if stairs do not fit, and some are rolled. If the only place left is a dead end, you get a warning.
+- **Stairs** always stand against an outside wall. They are in a room with `AllowStairs` if the floor has one, such as a living room, and otherwise in a hallway. A floor with neither gets a narrow hallway along one side for them.
+- **Ladders** are used if stairs do not fit, and some are rolled. If there is no place for one, the floor gets a landing, a small extra hallway at its edge, which can stick out of the house. If the only place left is a dead end, you get a warning.
 - **Irregular shapes:** if a part of a floor is cut off, you get a warning, because the outline of that floor can be irregular.
 
 ### Example floor
@@ -427,58 +452,63 @@ On `Adjacent` floors:
 Proof of concept: real output of the current version, drawn as text by our test app. This is the ground floor of a village house with seed 9. The same seed may give a different map in later versions.
 
 ```
-Floor 0, 17 x 13
-= Hallway1, 3 wide
-A LivingRoom1, 10 x 8, LShape
-B Kitchen1, 7 x 5, Rectangle
-C DiningRoom1, 7 x 5, Rectangle
+Floor 0, 22 x 12
+A LivingRoom1, 9 x 7, Rectangle
+B Kitchen1, 6 x 7, Rectangle
+C DiningRoom1, 7 x 7, Rectangle
 E Storage1, 5 x 5, Rectangle
-% Secret padding, 5 x 5
+% Secret padding, 4 x 5
 stairs_up to floor 1
-#D##+++#####+++##
-#AAAAAAAAOOCCCCC#
-+AA########CCCCC+
-+A#########CCCCC#
-+AOOBBBBBOO##++##
-+A##BBBBB####....
-#A##BBBBBOOUU....
-###D#######+#....
-###D######.......
-#EEE##%%%#.......
-#EEE##%%%#.......
-#EEE##%%%#.......
-##########.......
+##++####++#####+++##::
+#BBBB##CCCCC##AAAAAAAU
++BBBB##CCCCC##AAAAAAAD
++BBBBDDCCCCCOOAAAAAAA+
+#BBBB##CCCCC##AAAAAAA+
+#BBBB##CCCCC##AAAAAAA#
+##++####+++###D#######
+.............#D#######
+.............#EEE##%%#
+.............#EEE##%%#
+.............#EEE##%%#
+.............#########
 ```
 
-`#` wall square, `D` door, `O` open doorway, `+` window, `U` stairs up, `=` hallway, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
+`#` wall square, `D` door, `O` open doorway, `+` window, `U` entrance of the stairs up, `:` middle of the stairs, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
 
-The living room (A) is L-shaped around the kitchen, with the way in at the top left. The walls between two rooms are two squares thick, one for each room, and so are the doors. The stairs stand in a small hallway that sticks out on the right. It is so small that nearly all its squares are wall squares. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
+The house is L-shaped, with the storage and the secret padding in its smaller part. The way in is on the right, in the living room (A). The walls between two rooms are two squares thick, one for each room, and so are the doors. The stairs turn in the top right corner, which is also a corner of the floor above. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
-The same floor with its furniture and lights. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The app also draws the clutter, which is left out here to keep the picture readable:
+The same floor with its furniture, lights and clutter. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The signs such as `!` and `$` are clutter:
 
 ```
-C hearth, 1
-E passable_decoration, 2
-F single_sitting_spot, 10
-G standing_surface, 3
-H storage, 9
-I wall_decoration, 1
-J work_spot, 1
-2 surface_light, 2
-3 wall_light, 5
-#D##+++##H##+++##
-# EFGGGF OO     #
-+  ##3F##H#F FFF+
-+ #####HHH#2GG2G#
-+ OO     OO##+FF#
-+EI#     3#3#....
-# I3FG   OOUU....
-###D#GJ#HH#+#....
-H#HD######.......
-H   ##%%%#.......
-H   3#%%%#.......
-#   H#%%%#.......
-H###H#####.......
+B double_sitting_spot, 1
+E hearth, 2
+F passable_decoration, 7
+G single_sitting_spot, 11
+H standing_surface, 5
+I storage, 7
+J wall_decoration, 6
+K work_spot, 2
+! food_clutter, 13
+$ general_clutter, 5
+& scientific_clutter, 4
+* surface_food_clutter, 3
+@ weapon_clutter, 1
+1 ceiling_light, 1
+2 standing_light, 1
+3 surface_light, 1
+4 wall_light, 5
+K4HK#I#!++#4#EB&++#&::
+# H! IG*G! F#JB F!*1HU
++!GF #JHFF FJ&  F  G D
+!HH*GDD3G  FOO  F  !2+
+# !G !!HG   ##  F  H $
+4    IJHG! FF#      F#
+I#++4I#!+++$E#D$#J#!JI
+.............IDIII####
+.............I&  @#%%#
+.............I   4#%%#
+.............$   ##%%#
+.............I#$######
 ```
 
 ## What works today
@@ -567,7 +597,19 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
   "FloorShapes": ["Rectangle", "LShape"],
   "ConnectionTypes": ["Adjacent"],
   "UndergroundConnectionTypes": ["Adjacent"],
-  "FloorLinks": ["stairs", "ladder"],
+  "LargestFloorLinks": [
+    { "Item": "stairs", "Drawing": [".UE."], "Weight": 30 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 15 },
+    { "Item": "stairs", "Drawing": [".UE."], "Width": 2, "Weight": 20 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 30 },
+    { "Item": "ladder", "Weight": 5 }
+  ],
+  "FloorLinks": [
+    { "Item": "stairs", "Drawing": [".UE."], "Weight": 25 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 5 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 15 },
+    { "Item": "ladder", "Weight": 55 }
+  ],
   "Doors": ["door"],
   "Windows": ["window"],
   "Hallway": {
