@@ -59,7 +59,7 @@
     { "Item": "general_clutter", "Weight": 2 },
     { "Item": "rubble_clutter", "Weight": 1 }
   ],
-  "HallwayClutterFullness": { "Min": 20, "Max": 40 },
+  "HallwayClutterFullness": { "Min": 5, "Max": 15 },
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -106,7 +106,7 @@
         { "Item": "surface_food_clutter", "Weight": 2 },
         { "Item": "food_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 60 }
+      "ClutterFullness": { "Min": 15, "Max": 30 }
     },
     {
       "Purpose": "Kitchen",
@@ -141,7 +141,7 @@
         { "Item": "surface_food_clutter", "Weight": 4 },
         { "Item": "food_clutter", "Weight": 3 }
       ],
-      "ClutterFullness": { "Min": 30, "Max": 50 }
+      "ClutterFullness": { "Min": 15, "Max": 30 }
     },
     {
       "Purpose": "Bedroom",
@@ -182,7 +182,7 @@
         { "Item": "surface_scientific_clutter", "Weight": 1 },
         { "Item": "scientific_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 60 }
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     },
     {
       "Purpose": "DiningRoom",
@@ -222,7 +222,7 @@
         { "Item": "surface_food_clutter", "Weight": 3 },
         { "Item": "food_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 20, "Max": 50 }
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     },
     {
       "Purpose": "Cellar",
@@ -253,7 +253,7 @@
         { "Item": "weapon_clutter", "Weight": 1 },
         { "Item": "rubble_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     },
     {
       "Purpose": "Attic",
@@ -288,7 +288,7 @@
         { "Item": "weapon_clutter", "Weight": 1 },
         { "Item": "rubble_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     },
     {
       "Purpose": "Storage",
@@ -318,7 +318,7 @@
         { "Item": "weapon_clutter", "Weight": 1 },
         { "Item": "rubble_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     },
     {
       "Purpose": "Hall",
@@ -364,7 +364,7 @@
         { "Item": "scientific_clutter", "Weight": 1 },
         { "Item": "food_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 30, "Max": 45 }
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     },
     {
       "Purpose": "SecretRoom",
@@ -392,7 +392,7 @@
         { "Item": "weapon_clutter", "Weight": 1 },
         { "Item": "evil_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     }
   ]
 }

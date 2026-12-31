@@ -63,7 +63,7 @@ internal static class StandardObjects
             new ObjectEntry { Item = "weapon_clutter", Weight = 1 },
             new ObjectEntry { Item = "evil_clutter", Weight = 1 }
         ],
-        ClutterFullness = new IntRange { Min = 40, Max = 65 }
+        ClutterFullness = new IntRange { Min = 20, Max = 35 }
     };
 
     /// <summary>The weights for none, one and two.</summary>
