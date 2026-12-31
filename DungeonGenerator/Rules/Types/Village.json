@@ -164,7 +164,7 @@
             { "Item": "single_sleeping_spot", "Weight": 1,
               "Children": [ { "Item": "bedside_surface", "Count": { "Min": 0, "Max": 1 } } ] },
             { "Item": "double_sleeping_spot", "Weight": 1,
-              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 0, "Max": 1 } } ] }
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 1, "Max": 2 } } ] }
           ],
           "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
         { "Item": "storage", "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },

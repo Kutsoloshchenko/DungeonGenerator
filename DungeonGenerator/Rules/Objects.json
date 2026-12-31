@@ -25,7 +25,7 @@
   "double_sleeping_spot": {
     "Layer": "Furniture", "Color": "#1E9E30", "FixedSize": "2, 2", "BlocksMovement": true,
     "Likes": {
-      "touches_wall": 100, "corner": 2, "hearth": -2,
+      "touches_wall": 100, "corner": -2, "hearth": -2,
       "single_sleeping_spot": -3, "double_sleeping_spot": -3, "giant_sleeping_spot": -3
     }
   },
@@ -52,7 +52,7 @@
   },
   "bedside_surface": {
     "Layer": "Furniture", "Color": "#9C5FFF", "FixedSize": "1, 1", "BlocksMovement": true,
-    "Likes": { "wall": 1 }
+    "Likes": { "wall": 1, "bedside_surface": -2 }
   },
   "storage": {
     "Layer": "Furniture", "Color": "#FFC107", "BlocksMovement": true, "HasOpenFront": true,
