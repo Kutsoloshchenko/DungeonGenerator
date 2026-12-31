@@ -34,7 +34,7 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
             {
                 // Hallways have no ID. Theirs are negative, so they are never the same as those of rooms.
                 List<WindowWall> walls = GetWalls(hallway.Floor, hallway.Squares, hallway.OutsideWalls);
-                hallway.Windows = PlaceIn(walls, rules.HallwayMaxWindows, rules.HallwayWindowSizes, -1 - index);
+                hallway.Windows = PlaceIn(walls, rules.Hallway.MaxWindows, rules.Hallway.WindowSizes, -1 - index);
             }
         }
     }

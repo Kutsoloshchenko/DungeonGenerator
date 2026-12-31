@@ -38,7 +38,7 @@ internal sealed class FurniturePlacingService(
                 // Hallways have no ID. Theirs are negative, so they are never the same as those of rooms.
                 Id = -1 - index, Name = $"{hallway.Name} on floor {hallway.Floor}"
             };
-            hallway.Objects = Fill(place, rules.HallwayObjects, rules.HallwayFullness);
+            hallway.Objects = Fill(place, rules.Hallway.Objects, rules.Hallway.Fullness);
         }
     }
 

@@ -1,6 +1,6 @@
 namespace DungeonGenerator;
 
-/// <summary>The rules for one room purpose, such as a bedroom.</summary>
+/// <summary>The rules for one room purpose, such as a bedroom, or for the hallways.</summary>
 public sealed class RoomRules
 {
     /// <summary>The name used by <see cref="GenerationSettings.RoomPurpose"/>.</summary>

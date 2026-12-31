@@ -64,7 +64,7 @@ public class FurniturePlacingServiceTests
             .. from hallway in plan.Hallways
                select new Place($"{name}, seed {seed}, {hallway.Name}", hallway.Squares,
                    GetStairs(hallway.Floor, hallway.Squares), hallway.Connections, hallway.Windows, TestRooms.GetFurniture(hallway.Objects),
-                   GetFurniture(rules.HallwayObjects), rules.HallwayFullness, [])
+                   GetFurniture(rules.Hallway.Objects), rules.Hallway.Fullness, [])
         ];
 
         List<PlannedStairs> GetStairs(int floor, HashSet<Point> squares) =>
@@ -752,8 +752,7 @@ public class FurniturePlacingServiceTests
         TypeRules rules = new()
         {
             Rooms = [new RoomRules { Purpose = "Den", Objects = [.. entries], Fullness = fullness }],
-            HallwayObjects = [.. entries],
-            HallwayFullness = fullness
+            Hallway = new() { Objects = [.. entries], Fullness = fullness }
         };
 
         return Enumerable.Range(1, 50).Select(seed =>

@@ -33,33 +33,35 @@
   "UndergroundConnectionTypes": ["Adjacent"],
   "FloorLinks": ["stairs", "ladder"],
   "Doors": ["door"],
-  "HallwayDoors": ["open_doorway"],
   "Windows": ["window"],
-  "HallwayMaxWindows": 12,
-  "HallwayWindowSizes": [
-    { "Size": 1, "Weight": 40 },
-    { "Size": 2, "Weight": 40 },
-    { "Size": 3, "Weight": 20 }
-  ],
-  "HallwayObjects": [
-    { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
-    { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
-    { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-    { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-    { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-    { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
-  ],
-  "HallwayFullness": { "Min": 0, "Max": 30 },
-  "HallwayLights": [
-    { "Item": "standing_light", "Weight": 1 },
-    { "Item": "wall_light", "Weight": 9 }
-  ],
-  "HallwayLightCoverage": { "Min": 4, "Max": 10 },
-  "HallwayClutter": [
-    { "Item": "general_clutter", "Weight": 2 },
-    { "Item": "rubble_clutter", "Weight": 1 }
-  ],
-  "HallwayClutterFullness": { "Min": 5, "Max": 15 },
+  "Hallway": {
+    "Doors": ["open_doorway"],
+    "MaxWindows": 12,
+    "WindowSizes": [
+      { "Size": 1, "Weight": 40 },
+      { "Size": 2, "Weight": 40 },
+      { "Size": 3, "Weight": 20 }
+    ],
+    "Objects": [
+      { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+      { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+      { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+      { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+      { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+      { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+    ],
+    "Fullness": { "Min": 0, "Max": 30 },
+    "Lights": [
+      { "Item": "standing_light", "Weight": 1 },
+      { "Item": "wall_light", "Weight": 9 }
+    ],
+    "LightCoverage": { "Min": 4, "Max": 10 },
+    "Clutter": [
+      { "Item": "general_clutter", "Weight": 2 },
+      { "Item": "rubble_clutter", "Weight": 1 }
+    ],
+    "ClutterFullness": { "Min": 5, "Max": 15 }
+  },
   "Rooms": [
     {
       "Purpose": "LivingRoom",

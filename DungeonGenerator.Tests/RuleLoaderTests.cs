@@ -20,7 +20,7 @@ public sealed class RuleLoaderTests : IDisposable
 
         Assert.True(rules.PreferHallways);
         Assert.Equal(["door"], rules.Doors);
-        Assert.Equal(["open_doorway"], rules.HallwayDoors);
+        Assert.Equal(["open_doorway"], rules.Hallway.Doors);
         Assert.Equal(["door"], rules.GetRoom("Bedroom").Doors);
         Assert.Equal(["door", "open_doorway"], rules.GetRoom("Kitchen").Doors);
         Assert.Equal((1, 3), (rules.CorridorWidth.Min, rules.CorridorWidth.Max));
@@ -30,7 +30,7 @@ public sealed class RuleLoaderTests : IDisposable
 
         RoomRules bedroom = rules.Rooms.Single(room => room.Purpose == "Bedroom");
         Assert.Equal(4, bedroom.ScalesEvery);
-        Assert.Equal((6, 12), (bedroom.MaxWindows, rules.HallwayMaxWindows));
+        Assert.Equal((6, 12), (bedroom.MaxWindows, rules.Hallway.MaxWindows));
         Assert.Equal([(1, 25), (2, 60), (3, 15)], bedroom.WindowSizes.Select(size => (size.Size, size.Weight)));
         Assert.Equal((0, null), (bedroom.OnFloors.Min, bedroom.OnFloors.Max));
         Assert.Equal((25, 45), (bedroom.Fullness.Min, bedroom.Fullness.Max));
@@ -40,12 +40,12 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.All(bedroom.Objects[0].AnyOf, choice => Assert.Equal("bedside_surface", Assert.Single(choice.Children).Item));
         Assert.Equal("storage", bedroom.Objects[1].Item);
         Assert.Equal("single_sitting_spot", Assert.Single(rules.GetRoom("DiningRoom").Objects[0].Children).Item);
-        Assert.Equal((0, 30), (rules.HallwayFullness.Min, rules.HallwayFullness.Max));
-        Assert.Equal(6, rules.HallwayObjects.Count);
+        Assert.Equal((0, 30), (rules.Hallway.Fullness.Min, rules.Hallway.Fullness.Max));
+        Assert.Equal(6, rules.Hallway.Objects.Count);
         Assert.Equal([("surface_light", 5), ("standing_light", 4), ("wall_light", 1)],
             bedroom.Lights.Select(entry => (entry.Item, entry.Weight)));
         Assert.Equal((3, 6), (bedroom.LightCoverage.Min, bedroom.LightCoverage.Max));
-        Assert.Equal((4, 10), (rules.HallwayLightCoverage.Min, rules.HallwayLightCoverage.Max));
+        Assert.Equal((4, 10), (rules.Hallway.LightCoverage.Min, rules.Hallway.LightCoverage.Max));
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class RuleLoaderTests : IDisposable
         IEnumerable<string> used = new[] { "Village", "Default" }
             .Select(type => RuleLoader.Load(1, type, RulesFolder.Shipped).Rules)
             .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects.Concat(room.Lights).Concat(room.Clutter))
-                .Concat(rules.HallwayObjects).Concat(rules.HallwayLights).Concat(rules.HallwayClutter))
+                .Concat(rules.Hallway.Objects).Concat(rules.Hallway.Lights).Concat(rules.Hallway.Clutter))
             .SelectMany(entry => entry.Choices)
             .SelectMany(choice => choice.Children.SelectMany(child => child.Choices).Prepend(choice))
             .Select(choice => choice.Item);

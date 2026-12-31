@@ -52,8 +52,8 @@ public class WindowPlacingServiceTests
 
         if (!hasLimits)
         {
-            rules.HallwayMaxWindows = null;
-            rules.HallwayWindowSizes = [];
+            rules.Hallway.MaxWindows = null;
+            rules.Hallway.WindowSizes = [];
             rules.Rooms.ForEach(room => (room.MaxWindows, room.WindowSizes) = (null, []));
         }
 
@@ -69,7 +69,7 @@ public class WindowPlacingServiceTests
                    room.Squares, room.OutsideWalls, room.Windows, rule.MaxWindows, rule.WindowSizes),
             .. from hallway in plan.Hallways
                select new Place($"{name}, seed {seed}, hallway on floor {hallway.Floor}", plan, rules, hallway.Floor, false,
-                   hallway.Squares, hallway.OutsideWalls, hallway.Windows, rules.HallwayMaxWindows, rules.HallwayWindowSizes)
+                   hallway.Squares, hallway.OutsideWalls, hallway.Windows, rules.Hallway.MaxWindows, rules.Hallway.WindowSizes)
         ];
     }
 

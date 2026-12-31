@@ -41,7 +41,7 @@ public class LightPlacingServiceTests
                    TestRooms.GetFurniture(room.Objects), room.Objects[ObjectLayer.Lighting], rule.Lights, rule.LightCoverage),
             .. from hallway in plan.Hallways
                select Make(hallway.Name, hallway.Floor, hallway.Squares, hallway.WallSquares, hallway.Connections, hallway.Windows,
-                   TestRooms.GetFurniture(hallway.Objects), hallway.Objects[ObjectLayer.Lighting], rules.HallwayLights, rules.HallwayLightCoverage)
+                   TestRooms.GetFurniture(hallway.Objects), hallway.Objects[ObjectLayer.Lighting], rules.Hallway.Lights, rules.Hallway.LightCoverage)
         ];
 
         Place Make(string room, int floor, HashSet<Point> squares, HashSet<Point> walls, List<PlannedConnection> doors,
@@ -310,8 +310,11 @@ public class LightPlacingServiceTests
         PlannedCorridor hallway = new() { Squares = squares, WallSquares = SquareGeometry.GetWallSquares(squares) };
         TypeRules rules = new()
         {
-            HallwayLights = [new ObjectEntry { Item = "lamp", Weight = 1 }],
-            HallwayLightCoverage = new IntRange { Min = 7, Max = 7 }
+            Hallway = new()
+            {
+                Lights = [new ObjectEntry { Item = "lamp", Weight = 1 }],
+                LightCoverage = new IntRange { Min = 7, Max = 7 }
+            }
         };
 
         PlaceAll(1, rules, new() { ["lamp"] = MakeLight(new() { HangsFromCeiling = true }) }, new MapPlan { Hallways = [hallway] });

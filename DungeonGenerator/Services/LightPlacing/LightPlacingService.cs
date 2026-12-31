@@ -26,7 +26,7 @@ internal sealed class LightPlacingService(
 
         foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
         {
-            AddLights(place, hallway.Squares, rules.HallwayLights, rules.HallwayLightCoverage);
+            AddLights(place, hallway.Squares, rules.Hallway.Lights, rules.Hallway.LightCoverage);
         }
     }
 

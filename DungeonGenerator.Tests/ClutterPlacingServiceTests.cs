@@ -39,7 +39,7 @@ public class ClutterPlacingServiceTests
                select Make(room.Name, room.Floor, room.Squares, room.Connections, room.Objects, rule.Clutter, rule.ClutterFullness),
             .. from hallway in plan.Hallways
                select Make(hallway.Name, hallway.Floor, hallway.Squares, hallway.Connections, hallway.Objects,
-                   rules.HallwayClutter, rules.HallwayClutterFullness)
+                   rules.Hallway.Clutter, rules.Hallway.ClutterFullness)
         ];
 
         Place Make(string room, int floor, HashSet<Point> squares, List<PlannedConnection> doors,
@@ -183,7 +183,7 @@ public class ClutterPlacingServiceTests
     {
         HashSet<Point> squares = SquareGeometry.GetSquares([new(1, 1, 10, 3)]);
         PlannedCorridor hallway = new() { Squares = squares, WallSquares = SquareGeometry.GetWallSquares(squares) };
-        TypeRules rules = new() { HallwayClutter = [MakeEntry("bone")], HallwayClutterFullness = new IntRange { Min = 10 } };
+        TypeRules rules = new() { Hallway = new() { Clutter = [MakeEntry("bone")], ClutterFullness = new IntRange { Min = 10 } } };
 
         PlaceAll(1, rules, Objects, new MapPlan { Hallways = [hallway] });
 

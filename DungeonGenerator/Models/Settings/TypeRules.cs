@@ -88,35 +88,14 @@ public sealed class TypeRules
     /// </summary>
     public List<string> Doors { get; set; } = [];
 
-    /// <summary>Door IDs that hallways allow. Empty means the same as <see cref="Doors"/>.</summary>
-    public List<string> HallwayDoors { get; set; } = [];
-
     /// <summary>Window IDs that can be used in outside walls. Empty means no windows.</summary>
     public List<string> Windows { get; set; } = [];
 
-    /// <summary>The same as <see cref="RoomRules.MaxWindows"/>, for each hallway.</summary>
-    public int? HallwayMaxWindows { get; set; }
-
-    /// <summary>The same as <see cref="RoomRules.WindowSizes"/>, for hallways.</summary>
-    public List<WindowSize> HallwayWindowSizes { get; set; } = [];
-
-    /// <summary>The same as <see cref="RoomRules.Objects"/>, for each hallway. Empty means that hallways stay empty.</summary>
-    public List<ObjectEntry> HallwayObjects { get; set; } = [];
-
-    /// <summary>The same as <see cref="RoomRules.Fullness"/>, for each hallway.</summary>
-    public IntRange HallwayFullness { get; set; } = new();
-
-    /// <summary>The same as <see cref="RoomRules.Lights"/>, for each hallway.</summary>
-    public List<ObjectEntry> HallwayLights { get; set; } = [];
-
-    /// <summary>The same as <see cref="RoomRules.LightCoverage"/>, for each hallway. Empty means that hallways have no lights.</summary>
-    public IntRange HallwayLightCoverage { get; set; } = new();
-
-    /// <summary>The same as <see cref="RoomRules.Clutter"/>, for each hallway.</summary>
-    public List<ObjectEntry> HallwayClutter { get; set; } = [];
-
-    /// <summary>The same as <see cref="RoomRules.ClutterFullness"/>, for each hallway. Empty means that hallways have no clutter.</summary>
-    public IntRange HallwayClutterFullness { get; set; } = new();
+    /// <summary>
+    /// The rules for every hallway. Only Doors, MaxWindows, WindowSizes, Objects, Fullness, Lights, LightCoverage, Clutter and
+    /// ClutterFullness are used. The other fields are ignored.
+    /// </summary>
+    public RoomRules Hallway { get; set; } = new();
 
     public List<RoomRules> Rooms { get; set; } = [];
 

@@ -41,7 +41,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         }),
         .. plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway =>
         {
-            List<string> doors = rules.HallwayDoors.Count > 0 ? rules.HallwayDoors : rules.Doors;
+            List<string> doors = rules.Hallway.Doors.Count > 0 ? rules.Hallway.Doors : rules.Doors;
             return new DoorArea(ConnectionTarget.Hallway, null, true, doors, hallway.Squares, hallway.Connections);
         }),
         .. plan.Corridors.Where(corridor => corridor.Floor == floor)

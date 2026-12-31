@@ -18,7 +18,7 @@ internal sealed class ClutterPlacingService(
 
         foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
         {
-            AddClutter(place, rules.HallwayClutter, rules.HallwayClutterFullness);
+            AddClutter(place, rules.Hallway.Clutter, rules.Hallway.ClutterFullness);
         }
     }
 
