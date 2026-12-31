@@ -17,13 +17,27 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
 
     /// <summary>Cuts a floor with one sub-seed.</summary>
     /// <returns>For each part of the floor shape, the ways to lay out its rooms. Null if a room could not be reached.</returns>
-    public List<List<FloorPiece>>? Split(int floor, List<PlannedRoom> rooms, int index, bool isLargest)
+    /// <param name="withStairs">Whether the floor gets its stairs.</param>
+    public List<List<FloorPiece>>? Split(
+        int floor, List<PlannedRoom> rooms, int index, bool isLargest, bool withStairs = true)
     {
-        // Only the proportions of the parts matter here, so any large size works.
-        FloorOutline outline = FloorOutline.Make(
-            new SeededRandom(GetOutlineSeed(index)), floor == map.LargestFloor ? map.Shape : FloorShape.Rectangle, new Size(200, 200));
+        FloorOutline outline = MakeOutline(index, floor == map.LargestFloor ? map.Shape : FloorShape.Rectangle);
+        Rectangle space = outline.FloorSpaces[floor == map.LargestFloor ? GetSpaceIndex(index) : 0];
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.SmallestLayout, floor * CutTries + index);
-        return map.GetGenerator(floor).Splitter.Split(random, rooms, map.GetStairSpaces(floor), outline, isLargest);
+        return map.GetGenerator(floor).Splitter.Split(
+            random, rooms, outline, space, withStairs ? map.GetStairs(floor) : [], isLargest);
+    }
+
+    // Only the proportions of the parts matter here, so any large size works.
+    private FloorOutline MakeOutline(int index, FloorShape shape) =>
+        FloorOutline.Make(new SeededRandom(GetOutlineSeed(index)), shape, new Size(200, 200));
+
+    /// <summary>The space of the largest floor that the others go in. It is the largest one until they are placed.</summary>
+    private int GetSpaceIndex(int index)
+    {
+        FloorOutline outline = MakeOutline(index, map.Shape);
+        return map.Drafts.GetValueOrDefault(map.LargestFloor)?.SpaceIndex
+            ?? outline.FloorSpaces.IndexOf(outline.GetFloorSpacesBySize()[0]);
     }
 
     /// <summary>The ways to cut the largest floor that fit in the start size.</summary>
@@ -36,6 +50,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
         for (int index = 0; index < GetTries(isLastChance); index++)
         {
             long outlineSeed = GetOutlineSeed(index);
+            int spaceIndex = GetSpaceIndex(index);
 
             if (Split(map.LargestFloor, rooms, index, false) is not { } parts)
             {
@@ -68,7 +83,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             {
                 FloorDraft made = MakeDraft(chosen);
 
-                if (map.LayOut(made, map.LargestFloor, map.StartSize) is not null)
+                if (WorksAt(made, map.LargestFloor, map.StartSize))
                 {
                     yield return made;
                 }
@@ -77,7 +92,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             // A floor shape can still miss its last parts here.
             FloorDraft MakeDraft(List<FloorPiece> pieces) => new(outlineSeed, map.Shape, rooms, pieces)
             {
-                OtherFloors = before?.OtherFloors ?? [], SpaceIndex = before?.SpaceIndex ?? 0
+                OtherFloors = before?.OtherFloors ?? [], SpaceIndex = spaceIndex
             };
         }
     }
@@ -111,7 +126,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             });
             FloorDraft draft = MakeDraft(chosen);
 
-            if (map.LayOut(draft, floor, space) is not null)
+            if (WorksAt(draft, floor, space))
             {
                 yield return draft;
             }
@@ -119,6 +134,13 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
             FloorDraft MakeDraft(FloorPiece piece) => new(GetOutlineSeed(index), FloorShape.Rectangle, rooms, [piece]);
         }
     }
+
+    /// <summary>
+    /// Whether a floor works before it shrinks. The rooms cannot reach all corners with stairs then, so with those only the
+    /// smallest size counts, which <see cref="SmallestPlacer"/> checks.
+    /// </summary>
+    private bool WorksAt(FloorDraft draft, int floor, Size size) =>
+        map.GetStairs(floor).Count > 0 || map.LayOut(draft, floor, size) is not null;
 
     private static int GetTries(bool isLastChance) => isLastChance ? LastCutTries : CutTries;
 

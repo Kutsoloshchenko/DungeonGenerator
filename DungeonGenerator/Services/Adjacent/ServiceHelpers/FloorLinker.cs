@@ -4,8 +4,8 @@ namespace DungeonGenerator;
 
 /// <summary>
 /// Puts a finished floor over the one next to it, so that the stairs or ladder between them are on the same squares.
-/// Planning step 12. Stairs only go in the spaces that were set aside for them. If those do not line up, there is a ladder,
-/// and <see cref="LadderSteps"/> has everything that is tried for it, in order.
+/// Planning step 12. Stairs have a fixed distance from a corner that both floors share, so only the floor has to be moved. A
+/// ladder needs a search, and <see cref="LadderSteps"/> has everything that is tried for it, in order.
 /// </summary>
 /// <param name="floor">The floor that can still be moved and mirrored. The one next to it already has its place.</param>
 internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, FloorStack stack, int floor)
@@ -31,10 +31,13 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
         .. Enumerable.Range(2, MostFreeSquares - 1).Select(free => new LadderStep(InNewLanding: true, FreeSquares: free))
     ];
 
-    /// <summary>A place for the stairs or ladder on one floor.</summary>
-    /// <param name="Layout">The floor with it. Null if that does not work. Only checked when needed, because it takes long.</param>
+    /// <summary>A place for a ladder on one floor.</summary>
+    /// <param name="Layout">The floor with a landing for it if it needs one. Null if that does not work. Only checked when needed, because it takes long.</param>
     /// <param name="Landing">The new landing at the edge if there is one.</param>
-    private sealed record LinkPlace(PlacedLink Link, Lazy<FloorLayout?> Layout, Rectangle? Landing);
+    private sealed record LinkPlace(Point Square, Lazy<FloorLayout?> Layout, Rectangle? Landing);
+
+    /// <summary>A way to mirror the floor, and a place for a ladder then.</summary>
+    private sealed record MirroredPlace(bool IsMirrored, bool IsUpsideDown, LinkPlace Place);
 
     private readonly int _neighbor = map.GetNeighbor(floor);
     private readonly int _lower = Math.Min(floor, map.GetNeighbor(floor));
@@ -42,15 +45,9 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
 
     public void Link(List<string> warnings)
     {
-        if (map.StairSpaces.TryGetValue(_lower, out (FloorLinkEntry Kind, Size) stairs))
+        if (map.Stairs.ContainsKey(_lower) && TryLinkWithStairs())
         {
-            if (TryLink((layout, onFloor) => GetPlacesForStairs(stairs.Kind, layout, onFloor)))
-            {
-                return;
-            }
-
-            stack.Layouts[floor] = stack.Layouts[floor].RemoveStairSpace(_lower);
-            stack.Layouts[_neighbor] = stack.Layouts[_neighbor].RemoveStairSpace(_lower);
+            return;
         }
 
         // A secret ladder can be in any room.
@@ -65,7 +62,18 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
         }
     }
 
-    /// <summary>Tries every way to put the floors over each other. The first one that works is used.</summary>
+    /// <summary>Puts the corners with the stairs over each other. If the floor is not inside the largest one then, both lose the stairs.</summary>
+    private bool TryLinkWithStairs()
+    {
+        (FloorLayout neighbor, FloorLayout moving) = (stack.Layouts[_neighbor], stack.Layouts[floor]);
+        FloorLayout moved = moving.Move(new Size(neighbor.Links[_lower].Squares[0]) - new Size(moving.Links[_lower].Squares[0]));
+        bool isInside = stack.Space.Contains(moved.Bounds);
+        stack.Layouts[_neighbor] = isInside ? neighbor : neighbor.RemoveLink(_lower);
+        stack.Layouts[floor] = isInside ? moved : moving.RemoveLink(_lower);
+        return isInside;
+    }
+
+    /// <summary>Tries every way to put the floors over each other with a ladder. The first one that works is used.</summary>
     /// <param name="getPlaces">The places on a floor, given its number too.</param>
     private bool TryLink(Func<FloorLayout, int, IEnumerable<LinkPlace>> getPlaces)
     {
@@ -74,25 +82,26 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
         // A landing goes in a missing corner of the floor if it can.
         List<LinkPlace> neighborPlaces = Shuffle(getPlaces(neighbor, _neighbor))
             .OrderBy(place => place.Landing is { } landing && !neighbor.Bounds.Contains(landing)).ToList();
-        List<LinkPlace> movingPlaces = neighborPlaces.Count == 0 ? [] : Shuffle(
+        List<MirroredPlace> movingPlaces = neighborPlaces.Count == 0 ? [] : Shuffle(
             from isMirrored in new[] { false, true }
             from isUpsideDown in new[] { false, true }
             from place in getPlaces(moving.Mirror(isMirrored, isUpsideDown), floor)
-            select place);
+            select new MirroredPlace(isMirrored, isUpsideDown, place));
 
         foreach (LinkPlace neighborPlace in neighborPlaces)
         {
-            foreach (LinkPlace movingPlace in movingPlaces)
+            foreach ((bool isMirrored, bool isUpsideDown, LinkPlace movingPlace) in movingPlaces)
             {
-                Size move = new Size(neighborPlace.Link.Squares.Location) - new Size(movingPlace.Link.Squares.Location);
+                Size move = new Size(neighborPlace.Square) - new Size(movingPlace.Square);
 
-                if (movingPlace.Link.Move(move) == neighborPlace.Link && stack.Space.Contains(Move(moving.Bounds, move))
+                if (stack.Space.Contains(Move(moving.Bounds, move))
                     && HasSpaceForLanding(neighborPlace, movingPlace, move)
                     && neighborPlace.Layout.Value is { } neighborLayout && movingPlace.Layout.Value is { } movingLayout)
                 {
-                    stack.Layouts[_neighbor] = neighborLayout;
-                    stack.Layouts[floor] = movingLayout.Move(move);
-                    stack.Links[_lower] = neighborPlace.Link;
+                    PlacedLink ladder = PlacedLink.MakeLadder(neighborPlace.Square);
+                    stack.Layouts[_neighbor] = neighborLayout.AddLink(_lower, ladder);
+                    stack.Layouts[floor] = movingLayout.Move(move).AddLink(_lower, ladder);
+                    MirrorOuterFloors(isMirrored, isUpsideDown);
                     return true;
                 }
             }
@@ -100,7 +109,16 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
 
         return false;
 
-        List<LinkPlace> Shuffle(IEnumerable<LinkPlace> places) => places.OrderBy(_ => _random.NextUInt64()).ToList();
+        List<T> Shuffle<T>(IEnumerable<T> places) => places.OrderBy(_ => _random.NextUInt64()).ToList();
+    }
+
+    /// <summary>Mirrors the floors behind this one too, so that they still have their stairs in the same corner.</summary>
+    private void MirrorOuterFloors(bool isMirrored, bool isUpsideDown)
+    {
+        foreach (int outer in stack.Layouts.Keys.Where(other => Math.Sign(other - floor) == Math.Sign(floor - _neighbor)).ToList())
+        {
+            stack.Layouts[outer] = stack.Layouts[outer].Mirror(isMirrored, isUpsideDown);
+        }
     }
 
     /// <summary>Whether the new landings are in the same spot on both floors. A floor with corridors has none.</summary>
@@ -114,28 +132,10 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
 
     private static Rectangle Move(Rectangle rectangle, Size by) => rectangle with { Location = rectangle.Location + by };
 
-    /// <param name="layouts">The ways the floor can be with it. The first one that works is used.</param>
-    private LinkPlace MakePlace(PlacedLink link, int onFloor, IEnumerable<FloorLayout> layouts, Rectangle? landing = null)
+    private LinkPlace MakePlace(Point square, int onFloor, FloorLayout layout, Rectangle? landing = null)
     {
-        PlannedStairs end = link.GetEnd(isUpper: onFloor > _lower);
-        return new LinkPlace(link, new(() => layouts.FirstOrDefault(layout => stack.CanHold(onFloor, layout, end))), landing);
-    }
-
-    /// <summary>
-    /// Every place in the space that was set aside, with an open square in front. A floor with corridors has no such space, so
-    /// there it is every open room or corridor.
-    /// </summary>
-    private IEnumerable<LinkPlace> GetPlacesForStairs(FloorLinkEntry kind, FloorLayout layout, int onFloor)
-    {
-        bool hasSpace = layout.StairSpaces.TryGetValue(_lower, out Rectangle space);
-        List<HashSet<Point>> areas = hasSpace
-            ? [WallSplitter.Split(SquareGeometry.GetSquares([space]))]
-            : Area.FindForStairs(layout.GetAreas(rules), inAnyRoom: false).Select(area => area.Floor).ToList();
-
-        return from area in areas
-               from link in PlacedLink.FindAll(kind, area)
-               where link.GetEnd(isUpper: onFloor > _lower).InFront.TrueForAll(area.Contains)
-               select MakePlace(link, onFloor, hasSpace ? layout.UseStairSpace(_lower, rules) : [layout]);
+        PlannedStairs ladder = PlacedLink.MakeLadder(square).GetEnd(isUpper: onFloor > _lower);
+        return new LinkPlace(square, new(() => stack.CanHold(onFloor, layout, ladder) ? layout : null), landing);
     }
 
     /// <summary>Every place on one floor that a step allows, if there were no other stairs or ladders.</summary>
@@ -147,12 +147,10 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
             return GetPlacesInLandings(GetPlacesAtEdge(layout, step), isAtEdge: true);
         }
 
-        // Not in the space for other stairs, which is not open and no room.
         IEnumerable<LinkPlace> places =
             from area in Area.FindForStairs(layout.GetAreas(rules), step.InDeadEnd)
-            where area.IsOpen || area.Room is not null
-            from link in FindLadders(area.Floor)
-            select MakePlace(link, onFloor, [layout]);
+            from square in Sort(area.Floor)
+            select MakePlace(square, onFloor, layout);
         return step.InVirtualRoom
             ? places.Concat(GetPlacesInLandings(GetLandingSizes(step).SelectMany(layout.FindVirtualPlaces), isAtEdge: false))
             : places;
@@ -162,11 +160,11 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
             from landing in landings
             let larger = layout.AddLanding(landing)
             where larger is not null
-            from link in FindLadders(SquareGeometry.GetSquares([Rectangle.Inflate(landing, -1, -1)]))
-            select MakePlace(link, onFloor, [larger], isAtEdge ? landing : null);
+            from square in Sort(SquareGeometry.GetSquares([Rectangle.Inflate(landing, -1, -1)]))
+            select MakePlace(square, onFloor, larger, isAtEdge ? landing : null);
 
-        static IEnumerable<PlacedLink> FindLadders(HashSet<Point> inside) =>
-            PlacedLink.FindAll(new FloorLinkEntry { Item = FloorLink.Ladder }, inside);
+        // The order of a set is not promised to stay the same.
+        static IEnumerable<Point> Sort(HashSet<Point> squares) => squares.OrderBy(square => square.Y).ThenBy(square => square.X);
     }
 
     /// <summary>The sizes of a landing, with its walls.</summary>

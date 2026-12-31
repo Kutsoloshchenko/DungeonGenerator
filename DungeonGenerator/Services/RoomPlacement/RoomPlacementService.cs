@@ -16,10 +16,12 @@ internal sealed class RoomPlacementService(
     {
         MapDraft map = new(seed, rules, generators, rooms);
         DraftMaker maker = new(seed, rules, map);
+        StairsPlanner stairs = new(seed, rules, map);
+        PlanningStep.Run("Choose where the stairs stand", stairs.Choose);
         map.StartSize = PlanningStep.Run("Choose the start size",
             new StartSizeChooser(seed, settings, rules, map, maker).Choose);
         PlanningStep.Run("Place the rooms at their smallest",
-            new SmallestPlacer(settings.Type, rules, new ShapeChooser(seed, rules, generators), map, maker, warnings).Place);
+            new SmallestPlacer(settings.Type, rules, new ShapeChooser(seed, rules, generators), map, maker, stairs, warnings).Place);
         FloorStack stack = PlanningStep.Run("Grow the rooms and shrink the floors", new FloorGrower(map).GrowAndShrink);
         return (map, stack);
     }

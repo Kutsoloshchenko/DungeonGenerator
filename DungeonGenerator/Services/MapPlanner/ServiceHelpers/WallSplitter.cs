@@ -43,7 +43,7 @@ internal static class WallSplitter
     /// </summary>
     public static HashSet<Point> Split(HashSet<Point> squares) => [.. squares.Where(square => GetBlock(square).All(squares.Contains))];
 
-    private static Rectangle Split(Rectangle bounds) => bounds with { Width = bounds.Width - 1, Height = bounds.Height - 1 };
+    public static Rectangle Split(Rectangle bounds) => bounds with { Width = bounds.Width - 1, Height = bounds.Height - 1 };
 
     /// <summary>What a room or passage of the layout becomes. Only its floor is known, so its walls are added first.</summary>
     public static HashSet<Point> SplitFloor(HashSet<Point> floor) =>

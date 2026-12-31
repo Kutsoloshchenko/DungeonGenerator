@@ -51,6 +51,9 @@ public sealed class RoomRules
     /// </summary>
     public bool AllowStairs { get; set; }
 
+    /// <summary>Whether stairs can be in it, and not just a ladder.</summary>
+    internal bool CanHoldStairs => PassThrough && AllowStairs;
+
     /// <summary>Length of the shorter side, without walls.</summary>
     public IntRange ShortSide { get; set; } = new();
 

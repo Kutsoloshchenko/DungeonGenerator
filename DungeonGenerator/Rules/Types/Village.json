@@ -32,11 +32,16 @@
   "ConnectionTypes": ["Adjacent"],
   "UndergroundConnectionTypes": ["Adjacent"],
   "LargestFloorLinks": [
-    { "Item": "stairs", "Width": 1, "Length": 2, "Weight": 45 },
+    { "Item": "stairs", "Drawing": [".UE."], "Weight": 30 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 15 },
+    { "Item": "stairs", "Drawing": [".UE."], "Width": 2, "Weight": 20 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 30 },
     { "Item": "ladder", "Weight": 5 }
   ],
   "FloorLinks": [
-    { "Item": "stairs", "Width": 1, "Length": 2, "Weight": 45 },
+    { "Item": "stairs", "Drawing": [".UE."], "Weight": 25 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 5 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 15 },
     { "Item": "ladder", "Weight": 55 }
   ],
   "Doors": ["door"],

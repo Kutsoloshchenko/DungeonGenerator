@@ -81,6 +81,8 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
                 stack.Layouts[floor] = corridors.FinishFloor(plan, stack, floor);
             }
         }
+
+        stack.WidenStairs();
     }
 
     /// <summary>Fills in what was rolled, so that running the settings again gives the same map.</summary>

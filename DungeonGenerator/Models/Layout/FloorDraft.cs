@@ -105,10 +105,12 @@ internal sealed class FloorDraft(
     }
 
     /// <summary>Lays the floor out. The spare space is shared between the pieces, as far as they can use it.</summary>
+    /// <param name="corner">The corner with stairs, which the rooms stay at. Null if there is none.</param>
     /// <returns>Null if a room cannot be reached.</returns>
-    public FloorLayout? LayOut(SeededRandom random, FloorSplitter splitter, Size size)
+    public FloorLayout? LayOut(SeededRandom random, FloorSplitter splitter, Size size, HouseCorner? corner)
     {
         FloorOutline outline = GetOutline(size);
+        outline = outline with { StairsCorner = corner?.GetSquare(outline.FloorSpaces[SpaceIndex]) };
         return splitter.MakeLayout(random, outline.Parts, PlacePieces(outline));
     }
 

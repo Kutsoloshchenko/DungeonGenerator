@@ -20,9 +20,12 @@ internal sealed record FloorOutline(List<Rectangle> Parts, List<Rectangle> Floor
     /// <summary>One of the corners of the map, at random.</summary>
     private Point Corner { get; init; }
 
+    /// <summary>The corner with stairs. Null if there is none.</summary>
+    public Point? StairsCorner { get; init; }
+
     /// <summary>
     /// Where the rooms of a part gather if they do not fill it: the middle of the wall it shares with the other parts. A
-    /// shape with one part has a corner for this.
+    /// shape with one part has a corner for this. With stairs, it is as close to those as possible.
     /// </summary>
     public Point GetMeetingPoint(Rectangle part)
     {
@@ -31,11 +34,21 @@ internal sealed record FloorOutline(List<Rectangle> Parts, List<Rectangle> Floor
 
         if (walls.Count == 0)
         {
-            return Corner;
+            return StairsCorner ?? Corner;
         }
 
         Rectangle all = walls.Aggregate(Rectangle.Union);
-        return new Point(all.X + all.Width / 2, all.Y + all.Height / 2);
+        return StairsCorner is { } stairs
+            ? new Point(Math.Clamp(stairs.X, all.Left, all.Right - 1), Math.Clamp(stairs.Y, all.Top, all.Bottom - 1))
+            : new Point(all.X + all.Width / 2, all.Y + all.Height / 2);
+    }
+
+    /// <summary>The number of the part that has a corner of a space. It is -1 if the shape has no corner there.</summary>
+    public int FindPart(Rectangle space, HouseCorner corner)
+    {
+        Point square = corner.GetSquare(space);
+        List<Rectangle> parts = Parts.Where(part => part.Contains(square)).ToList();
+        return parts.Count == 1 && corner.GetSquare(parts[0]) == square ? Parts.IndexOf(parts[0]) : -1;
     }
 
     /// <summary>Lays the shape out on the whole map, turned and mirrored at random.</summary>

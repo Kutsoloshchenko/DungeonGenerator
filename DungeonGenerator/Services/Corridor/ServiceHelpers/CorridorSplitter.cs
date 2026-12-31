@@ -7,7 +7,7 @@ namespace DungeonGenerator;
 internal sealed class CorridorSplitter(TypeRules rules, (int Min, int Max) widths) : FloorSplitter(rules)
 {
     public override List<List<FloorPiece>> Split(
-        SeededRandom random, List<PlannedRoom> rooms, List<StairsPiece> stairs, FloorOutline outline, bool isLargest)
+        SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, Rectangle space, List<StairsSpot> stairs, bool isLargest)
     {
         List<PlannedRoom> shuffled = Shuffle(random, rooms);
 

@@ -6,13 +6,39 @@ namespace DungeonGenerator;
 /// Places every floor with its rooms at their smallest, before any floor shrinks. Planning step 10.
 /// </summary>
 internal sealed class SmallestPlacer(
-    string? type, TypeRules rules, ShapeChooser shapes, MapDraft map, DraftMaker maker, List<string> warnings)
+    string? type, TypeRules rules, ShapeChooser shapes, MapDraft map, DraftMaker maker, StairsPlanner stairs, List<string> warnings)
 {
+    /// <summary>How many other places for the stairs are tried before a floor gets a ladder.</summary>
+    private const int StairsTries = 5;
+
     /// <summary>
-    /// Places all floors. Rooms that do not fit are tried on every other floor. Stairs only have the space that was set
-    /// aside, and ladders play no part yet.
+    /// Places all floors. A room matters more than stairs, so if the rooms do not fit, all floors are placed again without
+    /// stairs.
     /// </summary>
     public void Place()
+    {
+        bool hadStairs = map.Stairs.Count > 0;
+        List<(PlannedRoom Room, int Floor, RoomShape Shape)> before =
+            map.Rooms.All.Select(room => (room, room.Floor, room.Shape)).ToList();
+
+        try
+        {
+            PlaceFloors();
+        }
+        catch (ArgumentException) when (hadStairs)
+        {
+            map.Stairs.Clear();
+            map.Drafts.Clear();
+            before.ForEach(old => (old.Room.Floor, old.Room.Shape) = (old.Floor, old.Shape));
+            PlaceFloors();
+        }
+    }
+
+    /// <summary>
+    /// Places all floors. Rooms that do not fit are tried on every other floor. Stairs have a fixed place, and
+    /// ladders play no part yet.
+    /// </summary>
+    private void PlaceFloors()
     {
         List<PlannedRoom> leftOver = map.Floors.SelectMany(PlaceFloor).ToList();
 
@@ -46,7 +72,7 @@ internal sealed class SmallestPlacer(
     {
         List<PlannedRoom> rooms = map.Rooms.GetRooms(floor);
 
-        if (TryPlaceInAnyShape(floor, rooms))
+        if (TryPlaceWithStairs(floor, rooms))
         {
             return [];
         }
@@ -77,8 +103,25 @@ internal sealed class SmallestPlacer(
 
         return isPlaced
             ? leftOver
-            : throw new ArgumentException(
-                $"The rooms {type} needs on floor {floor} do not fit, even at their smallest size.");
+            : throw new ArgumentException($"The rooms {type} needs on floor {floor} do not fit, even at their smallest size.");
+    }
+
+    /// <summary>Places a floor with all rooms. If that does not work, its stairs get another place, and then become a ladder.</summary>
+    private bool TryPlaceWithStairs(int floor, List<PlannedRoom> rooms)
+    {
+        bool isPlaced = TryPlaceInAnyShape(floor, rooms);
+
+        for (int i = 0; i < StairsTries && !isPlaced && stairs.Move(floor); i++)
+        {
+            isPlaced = TryPlaceInAnyShape(floor, rooms);
+        }
+
+        while (!isPlaced && stairs.DropOne(floor))
+        {
+            isPlaced = TryPlaceInAnyShape(floor, rooms);
+        }
+
+        return isPlaced;
     }
 
     /// <summary>Adds a room to a floor that is already placed.</summary>
@@ -162,15 +205,17 @@ internal sealed class SmallestPlacer(
         Dictionary<int, Size> others = new(largest.OtherFloors);
         others.Remove(floor);
 
-        // The other floors can only reach the stairs if they are over them.
-        List<Rectangle> stairs = map.LayOut(largest, map.LargestFloor, map.StartSize)?.StairSpaces.Values.ToList() ?? [];
+        // The stairs of the largest floor are in a corner of one of them.
+        bool isFixed = map.GetStairs(map.LargestFloor).Count > 0;
 
-        foreach (Rectangle space in outline.GetFloorSpacesBySize().OrderByDescending(space => stairs.Count(space.Contains))
+        foreach (Rectangle space in outline.GetFloorSpacesBySize()
+            .Where(space => !isFixed || space == outline.FloorSpaces[largest.SpaceIndex])
             .Where(space => others.Values.All(other => FloorDraft.Fits(other, space))))
         {
             int spaceIndex = outline.FloorSpaces.IndexOf(space);
+            Size size = map.GetSpace(floor, space.Size, other => map.Drafts[other].GetNeededSize());
 
-            if (PickBest(maker.CutOther(floor, rooms, space.Size, spaceIndex, isLastChance), floor, spaceIndex) is not { } draft)
+            if (PickBest(maker.CutOther(floor, rooms, size, spaceIndex, isLastChance), floor, spaceIndex) is not { } draft)
             {
                 continue;
             }

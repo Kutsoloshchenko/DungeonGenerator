@@ -20,7 +20,8 @@ internal sealed class FloorGrower(MapDraft map)
 
         foreach (int floor in map.Floors.Skip(1).Where(floor => map.GetLinker(floor) is not null))
         {
-            stack.Layouts[floor] = Grow(floor, stack.Space.Size).Layout;
+            stack.Layouts[floor] = Grow(
+                floor, map.GetSpace(floor, stack.Space.Size, other => stack.Layouts[other].Bounds.Size)).Layout;
         }
 
         return stack;

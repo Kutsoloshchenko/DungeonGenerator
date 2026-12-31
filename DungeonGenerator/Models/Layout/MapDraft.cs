@@ -17,7 +17,6 @@ internal sealed class MapDraft
         Floors = rooms.All.Select(room => room.Floor).Distinct()
             .OrderBy(floor => Math.Abs(floor - LargestFloor)).ThenBy(floor => floor)
             .ToList();
-        Floors.Skip(1).ToList().ForEach(RollLink);
     }
 
     public TypeRules Rules { get; }
@@ -36,10 +35,10 @@ internal sealed class MapDraft
     public List<int> Floors { get; }
 
     /// <summary>
-    /// The stairs that get a space of their own, by the number of the lower floor. It lies or stands the same way on both.
-    /// Any other pair of floors gets a ladder, or has corridors.
+    /// Where stairs stand on both floors, by the number of the lower one. <see cref="StairsPlanner"/> chooses it. Any other
+    /// pair of floors gets a ladder, or has corridors.
     /// </summary>
-    public Dictionary<int, (FloorLinkEntry Kind, Size Space)> StairSpaces { get; } = [];
+    public Dictionary<int, StairsSpot> Stairs { get; } = [];
 
     /// <summary>The floors that are placed at their smallest, by floor number.</summary>
     public Dictionary<int, FloorDraft> Drafts { get; } = [];
@@ -56,11 +55,33 @@ internal sealed class MapDraft
 
     public bool IsHidden(int floor) => MapRooms.IsHidden(Rooms.GetRooms(floor));
 
-    /// <summary>The spaces for stairs that a floor needs. A floor with corridors has none.</summary>
-    public List<StairsPiece> GetStairSpaces(int floor) => GetGenerator(floor).SharesWalls
-        ? StairSpaces.Where(stairs => stairs.Key == floor || stairs.Key == floor - 1).OrderBy(stairs => stairs.Key)
-            .Select(stairs => new StairsPiece(stairs.Key, stairs.Value.Space)).ToList()
-        : [];
+    /// <summary>The number of the lower one of a floor and its neighbor.</summary>
+    public int GetLower(int floor) => Math.Min(floor, GetNeighbor(floor));
+
+    /// <summary>The stairs on a floor.</summary>
+    public List<StairsSpot> GetStairs(int floor) => new[] { floor - 1, floor }.Where(Stairs.ContainsKey).Select(lower => Stairs[lower]).ToList();
+
+    /// <summary>
+    /// How large a floor can get. All floors stay inside the largest one, and stairs hold a floor in a corner of its neighbor.
+    /// So it can only be larger than its neighbor on a side where that is in the same corner itself.
+    /// </summary>
+    /// <param name="space">The space inside the largest floor.</param>
+    /// <param name="getSize">The size of a floor that is closer to the largest one.</param>
+    public Size GetSpace(int floor, Size space, Func<int, Size> getSize)
+    {
+        int neighbor = GetNeighbor(floor);
+
+        if (neighbor == LargestFloor || !Stairs.TryGetValue(GetLower(floor), out StairsSpot? stairs))
+        {
+            return space;
+        }
+
+        HouseCorner? inner = Stairs.GetValueOrDefault(GetLower(neighbor))?.Corner;
+        Size around = GetSpace(neighbor, space, getSize);
+        return new Size(
+            inner?.IsRight == stairs.Corner.IsRight ? around.Width : getSize(neighbor).Width,
+            inner?.IsBottom == stairs.Corner.IsBottom ? around.Height : getSize(neighbor).Height);
+    }
 
     /// <summary>
     /// The generator that links a floor to its neighbor. Null if both have corridors: <see cref="CorridorStacker"/> puts
@@ -70,14 +91,29 @@ internal sealed class MapDraft
         GetGenerator(floor) as AdjacentGeneratorService ?? GetGenerator(GetNeighbor(floor)) as AdjacentGeneratorService;
 
     /// <summary>
-    /// Lays a floor out at a size. Null if a room cannot be reached, or there is no place for the way into the map.
+    /// Lays a floor out at a size, with its stairs. Null if a room cannot be reached, the stairs are in the way, or there is no
+    /// place for the way into the map.
     /// </summary>
     public FloorLayout? LayOut(FloorDraft draft, int floor, Size size)
     {
         // Always the same sub-seed, so a layout that was tried is the one that is used.
         SeededRandom random = SeededRandom.ForRoom(_seed, GenerationStage.Layout, floor);
-        FloorLayout? layout = draft.LayOut(random, GetGenerator(floor).Splitter, size);
-        return layout is not null && (floor != 0 || FloorChecks.HasPlaceForEntrance(layout, Rules)) ? layout : null;
+        List<StairsSpot> stairs = GetStairs(floor);
+        FloorLayout? layout = draft.LayOut(random, GetGenerator(floor).Splitter, size, stairs.FirstOrDefault()?.Corner);
+
+        if (layout is null || stairs.Count == 0)
+        {
+            return layout is not null && (floor != 0 || FloorChecks.HasPlaceForEntrance(layout, Rules)) ? layout : null;
+        }
+
+        FloorOutline outline = draft.GetOutline(size);
+        Rectangle space = outline.FloorSpaces[draft.SpaceIndex];
+        layout = layout with
+        {
+            Links = Stairs.Where(pair => stairs.Contains(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value.Place(space))
+        };
+        return stairs.TrueForAll(spot => outline.FindPart(space, spot.Corner) >= 0)
+            && FloorChecks.CanHold(layout, Rules, layout.GetLinkEnds(floor), needsEntrance: floor == 0) ? layout : null;
     }
 
     /// <summary>Lets half of the rooms and passages of a floor grow, or all of them until none can.</summary>
@@ -133,25 +169,4 @@ internal sealed class MapDraft
 
     public Size GetSmallestSize(FloorDraft draft, int floor, params SpaceNeed[] more) =>
         KeepProportions(floor, draft.GetNeededSize(more), StartSize);
-
-    /// <summary>Rolls whether stairs or a ladder link a floor to its neighbor. A hidden floor always has a ladder.</summary>
-    private void RollLink(int floor)
-    {
-        int lower = Math.Min(floor, GetNeighbor(floor));
-        List<FloorLinkEntry> kinds = Rules.GetFloorLinks(lower, LargestFloor);
-
-        if (kinds.Count == 0 || GetLinker(floor) is null || IsHidden(floor) || IsHidden(GetNeighbor(floor)))
-        {
-            return;
-        }
-
-        SeededRandom random = SeededRandom.ForRoom(_seed, GenerationStage.FloorLinks, lower);
-        FloorLinkEntry kind = random.PickWeighted(kinds, kind => kind.Weight);
-
-        if (kind.Item == FloorLink.Stairs)
-        {
-            Size space = kind.GetSpace();
-            StairSpaces[lower] = (kind, random.NextInt(0, 1) == 0 ? space : new Size(space.Height, space.Width));
-        }
-    }
 }

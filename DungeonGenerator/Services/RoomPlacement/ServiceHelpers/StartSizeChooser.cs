@@ -51,10 +51,10 @@ internal sealed class StartSizeChooser(
     /// <param name="isLargest">Whether the rooms have their largest size, instead of their smallest.</param>
     private Size? FindSize(List<Size> sizes, bool isLargest)
     {
-        // The same cuts as the first try of placing the floors, so that one fits. Floors that cannot be cut because a
-        // room is not reachable are left out here.
+        // The same cuts as the first try of placing the floors, so that one fits. Stairs that do not work there are
+        // chosen again later. Floors that cannot be cut because a room is not reachable are left out here.
         Dictionary<int, List<List<FloorPiece>>> pieces = map.Floors
-            .Select(floor => (Floor: floor, Pieces: maker.Split(floor, map.Rooms.GetRooms(floor), 0, isLargest)))
+            .Select(floor => (Floor: floor, Pieces: Split(floor)))
             .Where(pair => pair.Pieces is not null)
             .ToDictionary(pair => pair.Floor, pair => pair.Pieces!);
         List<FloorDraft> drafts = Combine(pieces.GetValueOrDefault(map.LargestFloor) ?? [])
@@ -71,6 +71,9 @@ internal sealed class StartSizeChooser(
 
         bool FitsAll(Size size) => !(roomArea * 100L > (long)size.Width * size.Height * map.Coverage)
             && drafts.Exists(draft => draft.FitsIn(size) && HasSpaceForOthers(draft.GetOutline(size).GetFloorSpacesBySize()[0]));
+
+        List<List<FloorPiece>>? Split(int floor) => maker.Split(floor, map.Rooms.GetRooms(floor), 0, isLargest)
+            ?? maker.Split(floor, map.Rooms.GetRooms(floor), 0, isLargest, withStairs: false);
 
         bool HasSpaceForOthers(Rectangle space) => pieces.All(floor => floor.Key == map.LargestFloor
             || floor.Value[0].Exists(option => FloorDraft.Fits(option.Size, space)));

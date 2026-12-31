@@ -32,8 +32,8 @@ internal sealed class StairsService(long seed, int largestFloor, TypeRules rules
             FloorPair pair = pairs.MinBy(pair => pair.Places.Count)!;
             pairs.Remove(pair);
             List<FloorPair> neighbors = pairs.Where(other => Math.Abs(other.Lower - pair.Lower) == 1).ToList();
-            List<PlacedLink> ladders = PlacedLink.FindAll(new FloorLinkEntry { Item = FloorLink.Ladder }, pair.Places)
-                .Where(LeavesPlaces).ToList();
+            List<PlacedLink> ladders = pair.Places
+                .OrderBy(square => square.Y).ThenBy(square => square.X).Select(PlacedLink.MakeLadder).Where(LeavesPlaces).ToList();
 
             if (ladders.Count == 0)
             {
@@ -43,10 +43,11 @@ internal sealed class StairsService(long seed, int largestFloor, TypeRules rules
 
             // Larger stairs only go between floors where rooms share walls.
             List<FloorLinkEntry> kinds = rules.GetFloorLinks(pair.Lower, largestFloor)
-                .Where(kind => kind is { Item: FloorLink.Ladder } or { Item: FloorLink.Stairs, Width: 1, Length: 2 }).ToList();
-            List<PlacedLink> places = pair.NeedsLadder || kinds.Count == 0
+                .Where(kind => kind.Item == FloorLink.Ladder || kind.IsShortest).ToList();
+            FloorLinkEntry? chosenKind = pair.NeedsLadder || kinds.Count == 0 ? null : random.PickWeighted(kinds, kind => kind.Weight);
+            List<PlacedLink> places = chosenKind is not { Item: FloorLink.Stairs }
                 ? ladders
-                : PlacedLink.FindAll(random.PickWeighted(kinds, kind => kind.Weight), pair.Places)
+                : PlacedLink.FindStairs(chosenKind, pair.Places)
                     .Where(link => LeavesPlaces(link) && link.GetEnd(isUpper: false).InFront.TrueForAll(pair.OnLower.Contains)
                         && link.GetEnd(isUpper: true).InFront.TrueForAll(pair.OnUpper.Contains)).ToList();
             PlacedLink chosen = random.Pick(places.Count > 0 ? places : ladders);
@@ -64,7 +65,7 @@ internal sealed class StairsService(long seed, int largestFloor, TypeRules rules
 
         // With the squares in front of both ends.
         static IEnumerable<Point> GetTaken(PlacedLink link) =>
-            [.. SquareGeometry.GetSquares([link.Squares]), .. link.GetEnd(isUpper: false).InFront, .. link.GetEnd(isUpper: true).InFront];
+            [.. link.Squares, .. link.GetEnd(isUpper: false).InFront, .. link.GetEnd(isUpper: true).InFront];
     }
 
     private bool IsHidden(int floor) => MapRooms.IsHidden(plan.Rooms.Where(room => room.Floor == floor).ToList());

@@ -11,9 +11,6 @@ internal sealed class FloorStack(MapDraft map, Size size)
 {
     public Dictionary<int, FloorLayout> Layouts { get; } = [];
 
-    /// <summary>The stairs or ladder between a floor and the one above it, by the number of the lower one.</summary>
-    public Dictionary<int, PlacedLink> Links { get; } = [];
-
     /// <summary>The space inside the largest floor that all others stay in, apart from their landings.</summary>
     public Rectangle Space { get; } = map.Largest.GetOutline(size).FloorSpaces[map.Largest.SpaceIndex];
 
@@ -39,16 +36,34 @@ internal sealed class FloorStack(MapDraft map, Size size)
         : Space.Contains(landing) || SquareGeometry.GetSquares([landing]).IsSubsetOf(Layouts[map.LargestFloor].Used);
 
     /// <summary>All stairs and ladders on a floor.</summary>
-    public List<PlannedStairs> GetLinks(int floor) => Links.Where(link => link.Key == floor || link.Key == floor - 1)
-        .Select(link => link.Value.GetEnd(isUpper: link.Key < floor)).ToList();
+    public List<PlannedStairs> GetLinks(int floor) => Layouts[floor].GetLinkEnds(floor);
 
     /// <summary>Whether a floor works with its stairs and ladders.</summary>
     /// <param name="more">Other stairs or ladders it should get.</param>
     public bool CanHold(int floor, FloorLayout layout, params PlannedStairs[] more)
     {
-        List<PlannedStairs> links = [.. GetLinks(floor), .. more];
-        return links.SelectMany(link => link.Squares).Distinct().Count() == links.Sum(link => link.Squares.Count)
-            && (!map.GetGenerator(floor).SharesWalls || FloorChecks.CanHold(layout, map.Rules, links, needsEntrance: floor == 0));
+        List<PlannedStairs> links = [.. layout.GetLinkEnds(floor), .. more];
+        return map.GetGenerator(floor).SharesWalls
+            ? FloorChecks.CanHold(layout, map.Rules, links, needsEntrance: floor == 0)
+            : !FloorChecks.Overlap(links);
+    }
+
+    /// <summary>Makes stairs 2 wide that should be, if both floors still work then.</summary>
+    public void WidenStairs()
+    {
+        foreach (int lower in map.Floors.Order())
+        {
+            if (Layouts[lower].Links.GetValueOrDefault(lower)?.Wide is { } wide)
+            {
+                List<(int Floor, FloorLayout Layout)> wider = new[] { lower, lower + 1 }
+                    .Select(floor => (floor, Layouts[floor].AddLink(lower, wide))).ToList();
+
+                if (wider.TrueForAll(pair => CanHold(pair.Floor, pair.Layout)))
+                {
+                    wider.ForEach(pair => Layouts[pair.Floor] = pair.Layout);
+                }
+            }
+        }
     }
 
     /// <summary>Puts the floors and the stairs between them in a plan.</summary>
@@ -80,9 +95,13 @@ internal sealed class FloorStack(MapDraft map, Size size)
             }
         }
 
-        foreach ((int lower, PlacedLink link) in Links.OrderBy(link => link.Key))
+        foreach (int lower in map.Floors.Order())
         {
-            plan.AddStairs(lower, link.Move(toStart), map.IsHidden(lower), map.IsHidden(lower + 1));
+            if (Layouts[lower].Links.TryGetValue(lower, out PlacedLink? link))
+            {
+                plan.AddStairs(lower, link.Move(part => part with { Location = part.Location + toStart }),
+                    map.IsHidden(lower), map.IsHidden(lower + 1));
+            }
         }
 
         plan.Rooms = map.Rooms.All.Where(room => !room.IsPadding).OrderBy(room => room.Id).ToList();

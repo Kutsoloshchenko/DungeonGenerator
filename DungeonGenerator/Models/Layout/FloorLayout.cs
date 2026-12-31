@@ -17,8 +17,8 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
 
     // Used by "with". What was found is not copied, because it can be different for the new floor.
     private FloorLayout(FloorLayout other) =>
-        (Rooms, Hallways, Corridors, Paddings, StairSpaces, Space, Solid) =
-            (other.Rooms, other.Hallways, other.Corridors, other.Paddings, other.StairSpaces, other.Space, other.Solid);
+        (Rooms, Hallways, Corridors, Paddings, Links, Space, Solid) =
+            (other.Rooms, other.Hallways, other.Corridors, other.Paddings, other.Links, other.Space, other.Solid);
 
     /// <summary>The hallway if the floor has one, and the stairwells and landings.</summary>
     public List<PlannedCorridor> Hallways { get; init; } = [];
@@ -29,10 +29,8 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <summary>The extra paddings in virtual rooms. The others are still rooms here.</summary>
     public List<Rectangle> Paddings { get; init; } = [];
 
-    /// <summary>
-    /// The spaces for stairs that are not placed yet, walls included. The key is the lower one of the two floors.
-    /// </summary>
-    public Dictionary<int, Rectangle> StairSpaces { get; init; } = [];
+    /// <summary>The stairs and ladders, by the number of the lower one of the two floors. They are where the finished map has them.</summary>
+    public Dictionary<int, PlacedLink> Links { get; init; } = [];
 
     /// <summary>
     /// The parts of the floor shape, where virtual rooms can be. Empty for a floor with corridors, and once the virtual
@@ -43,9 +41,9 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <summary>What was left of the virtual rooms and could not be cut off.</summary>
     public HashSet<Point> Solid { get; init; } = [];
 
-    /// <summary>Every square of the rooms, paddings, passages and spaces for stairs, walls included.</summary>
+    /// <summary>Every square of the rooms, paddings and passages, walls included.</summary>
     public HashSet<Point> Built => _built ??= SquareGeometry.GetUsed(Rooms.Values.SelectMany(place => place.Squares),
-        [.. Paddings, .. StairSpaces.Values], Hallways.Concat(Corridors).SelectMany(passage => passage.Squares));
+        Paddings, Hallways.Concat(Corridors).SelectMany(passage => passage.Squares));
 
     /// <summary>The squares of all virtual rooms. The walls around them belong to their neighbors.</summary>
     public HashSet<Point> Virtual => _virtual ??= [.. SpaceSquares.Except(Built)];
@@ -83,42 +81,10 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     public FloorLayout? AddLanding(Rectangle landing)
     {
         // Beside each other, both would keep the wall between them.
-        return AddHallway(landing, Hallways.Find(hallway => hallway.IsLanding && Continues(landing, hallway)
-            && Rectangle.Intersect(landing, GetWithWalls(hallway)) is { Width: > 1, Height: > 1 }));
-    }
-
-    /// <summary>
-    /// The ways to use a space for stairs: as a part of the hallway or a room beside it, or else as a stairwell of its own.
-    /// </summary>
-    /// <param name="lower">The lower one of the two floors that the stairs link.</param>
-    public IEnumerable<FloorLayout> UseStairSpace(int lower, TypeRules rules)
-    {
-        Rectangle space = StairSpaces[lower];
-        FloorLayout rest = RemoveStairSpace(lower);
-
-        return Hallways.Where(hallway => Continues(space, hallway)).Select(hallway => rest.AddHallway(space, hallway))
-            .Concat(
-                from pair in Rooms
-                let rule = rules.GetRoom(pair.Key.Purpose)
-                where rule is { PassThrough: true, AllowStairs: true }
-                let larger = pair.Value.Add(space, rule)
-                where larger is not null
-                select rest with { Rooms = new(Rooms) { [pair.Key] = larger } })
-            .Append(rest.AddHallway(space, null))
-            .OfType<FloorLayout>();
-    }
-
-    /// <summary>The same floor with a virtual room instead of a space for stairs.</summary>
-    public FloorLayout RemoveStairSpace(int lower) =>
-        this with { StairSpaces = StairSpaces.Where(space => space.Key != lower).ToDictionary() };
-
-    /// <param name="space">With its walls.</param>
-    /// <param name="old">A hallway that becomes larger, instead of adding one.</param>
-    /// <returns>Null if something else is there.</returns>
-    private FloorLayout? AddHallway(Rectangle space, PlannedCorridor? old)
-    {
+        PlannedCorridor? old = Hallways.Find(hallway => hallway.IsLanding && Continues(landing, hallway)
+            && Rectangle.Intersect(landing, GetWithWalls(hallway)) is { Width: > 1, Height: > 1 });
         FloorLayout rest = old is null ? this : this with { Hallways = Hallways.Where(hallway => hallway != old).ToList() };
-        Rectangle inside = Rectangle.Inflate(old is null ? space : Rectangle.Union(space, GetWithWalls(old)), -1, -1);
+        Rectangle inside = Rectangle.Inflate(old is null ? landing : Rectangle.Union(landing, GetWithWalls(old)), -1, -1);
         HashSet<Point> squares = SquareGeometry.GetSquares([inside]);
 
         return squares.Overlaps(rest.Built) ? null : rest with
@@ -126,13 +92,20 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
             Hallways =
             [
                 .. rest.Hallways,
-                new PlannedCorridor
-                {
-                    IsLanding = old?.IsLanding ?? true, Width = Math.Min(inside.Width, inside.Height), Squares = squares
-                }
+                new PlannedCorridor { IsLanding = true, Width = Math.Min(inside.Width, inside.Height), Squares = squares }
             ]
         };
     }
+
+    /// <summary>The same floor with stairs or a ladder. It replaces what is there between the same two floors.</summary>
+    public FloorLayout AddLink(int lower, PlacedLink link) => this with { Links = new(Links) { [lower] = link } };
+
+    public FloorLayout RemoveLink(int lower) => this with { Links = Links.Where(link => link.Key != lower).ToDictionary() };
+
+    /// <summary>What the floor has of its stairs and ladders.</summary>
+    /// <param name="floor">The number of this floor.</param>
+    public List<PlannedStairs> GetLinkEnds(int floor) =>
+        Links.Select(link => link.Value.GetEnd(isUpper: link.Key < floor)).ToList();
 
     /// <summary>Whether a space and a hallway touch, and are a rectangle together.</summary>
     private static bool Continues(Rectangle space, PlannedCorridor hallway) =>
@@ -163,7 +136,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
             Hallways = Hallways.Select(MovePassage).ToList(),
             Corridors = Corridors.Select(MovePassage).ToList(),
             Paddings = Paddings.Select(move).ToList(),
-            StairSpaces = StairSpaces.ToDictionary(space => space.Key, space => move(space.Value)),
+            Links = Links.ToDictionary(link => link.Key, link => link.Value.Move(move)),
             Space = Space.Select(move).ToList(),
             Solid = SquareGeometry.MoveSquares(Solid, move)
         };
@@ -175,12 +148,11 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
         };
     }
 
-    /// <summary>The rooms, hallways and corridors. A space for stairs is a dead end until they are placed.</summary>
+    /// <summary>The rooms, hallways and corridors.</summary>
     public List<Area> GetAreas(TypeRules rules) => _areas ??=
     [
         .. Rooms.Select(pair => new Area(pair.Key, rules.IsOpen(pair.Key, Rooms.Keys), pair.Value.Floor)),
-        .. Hallways.Concat(Corridors).Select(passage => new Area(null, true, passage.Squares)),
-        .. StairSpaces.Values.Select(space => new Area(null, false, SquareGeometry.GetSquares([Rectangle.Inflate(space, -1, -1)])))
+        .. Hallways.Concat(Corridors).Select(passage => new Area(null, true, passage.Squares))
     ];
 
     /// <summary>Every place for a door between two areas, listed once.</summary>

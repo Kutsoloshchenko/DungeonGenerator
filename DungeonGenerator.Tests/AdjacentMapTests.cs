@@ -39,7 +39,7 @@ public class AdjacentMapTests
 
         /// <summary>Whether this was added for a ladder. A stairwell is a part of the floor from the start.</summary>
         public bool IsLadderLanding(PlannedCorridor hallway) => hallway.IsLanding && !Plan.Stairs.Exists(stairs =>
-            stairs.Floor == hallway.Floor && stairs.Squares.Count == 2 && stairs.Squares.All(hallway.Squares.Contains));
+            stairs.Floor == hallway.Floor && stairs.Item.StartsWith("stairs") && stairs.Squares.All(hallway.Squares.Contains));
 
         /// <summary>Whether a warning says that the ladder between these two floors is in a dead end.</summary>
         public bool HasDeadEndWarning(PlannedStairs ladder) => Warnings.Contains(
@@ -191,7 +191,12 @@ public class AdjacentMapTests
 
             Assert.NotEmpty(wall.Squares);
             Assert.Empty(wall.Squares.Intersect(rooms));
-            Assert.Empty(wall.Squares.Intersect(outside));
+
+            // Two walls of the layout can be side by side instead of shared. The gap between them is filled, also at the edge.
+            Assert.DoesNotContain(wall.Squares.Intersect(outside),
+                square => !IsBetween(square, new Size(1, 0)) && !IsBetween(square, new Size(0, 1)));
+
+            bool IsBetween(Point square, Size step) => rooms.Contains(square - step) && rooms.Contains(square + step);
         }));
         Assert.Contains(Maps.Value, map => map.Plan.SolidWalls.Count > 0);
     }
@@ -381,23 +386,42 @@ public class AdjacentMapTests
     public void Stairs_stand_in_a_hallway_a_stairwell_or_a_room_that_allows_them()
     {
         CheckAll(CheckStairs);
-        Assert.Contains(Maps.Value, map => map.Plan.Rooms.Exists(room => map.GetStairs(room).Exists(stairs => stairs.Squares.Count == 2)));
+        Assert.Contains(Maps.Value, map => map.Plan.Rooms.Exists(room => map.GetStairs(room).Exists(stairs => stairs.Squares.Count > 1)));
         Assert.All(new[] { false, true }, isStairwell => Assert.Contains(Maps.Value, map => map.Plan.Hallways.Exists(hallway =>
-            hallway.IsLanding == isStairwell && hallway.Squares.Intersect(map.GetStairs(hallway.Floor)).Count() == 2)));
+            hallway.IsLanding == isStairwell && hallway.Squares.Intersect(map.GetStairs(hallway.Floor)).Count() > 1)));
 
         // Types without hallways have stairwells too.
         Assert.Contains(Maps.Value, map => map.Rules.HallwayWidth.Max is null && map.Plan.Hallways.Count > 0);
     }
 
     [Fact]
-    public void The_space_for_stairs_is_never_dropped_and_the_same_on_both_floors() => CheckAll(map =>
+    public void Stairs_keep_the_spot_that_was_chosen_before_the_rooms() => CheckAll(map =>
     {
         (MapDraft draft, FloorStack stack) = PlaceFloors(map);
 
-        Assert.All(draft.StairSpaces, stairs => Assert.All([stairs.Key, stairs.Key + 1], floor =>
-            Assert.Equal(stairs.Value.Space, stack.Layouts[floor].StairSpaces[stairs.Key].Size)));
-        Assert.Equal(2 * draft.StairSpaces.Count, stack.Layouts.Values.Sum(layout => layout.StairSpaces.Count));
+        Assert.All(draft.Stairs, stairs => Assert.All([stairs.Key, stairs.Key + 1], floor =>
+        {
+            // The corner is as far from the stairs as it was, wherever the floor ended up.
+            FloorLayout layout = stack.Layouts[floor];
+            PlacedLink link = layout.Links[stairs.Key];
+            Assert.Contains(layout.Space, space => stairs.Value.Place(space).LowerEntrance.SequenceEqual(link.LowerEntrance)
+                && stairs.Value.Place(space).UpperEntrance.SequenceEqual(link.UpperEntrance));
+        }));
     });
+
+    [Fact]
+    public void All_kinds_of_stairs_are_used()
+    {
+        List<PlannedStairs> stairs = Maps.Value.SelectMany(map => map.Plan.Stairs).Where(stairs => stairs.Item == "stairs_up").ToList();
+
+        Assert.Contains(stairs, stairs => stairs.Squares.Count == 2);
+        Assert.Contains(stairs, stairs => stairs.Squares.Count == 3 && IsStraight(stairs));
+        Assert.Contains(stairs, stairs => stairs.Squares.Count == 3 && !IsStraight(stairs));
+        Assert.Contains(stairs, stairs => stairs.Squares.Count == 4 && stairs.Entrance.Count == 2);
+
+        static bool IsStraight(PlannedStairs stairs) =>
+            SquareGeometry.GetBounds(stairs.Squares.ToHashSet()) is var bounds && (bounds.Width == 1 || bounds.Height == 1);
+    }
 
     [Fact]
     public void Ladders_are_only_in_a_dead_end_with_a_warning() => CheckAll(map => Assert.All(
@@ -703,8 +727,11 @@ public class AdjacentMapTests
             Assert.EndsWith("_up", up.Item);
             Assert.EndsWith("_down", down.Item);
 
-            // Stairs are entered from opposite ends. A ladder has no entrance.
-            Assert.Equal(up.Squares.Count == 1 ? [] : up.Squares.ToHashSet(), up.Entrance.Concat(down.Entrance).ToHashSet());
+            // Stairs are entered from different ends. A ladder has no entrance.
+            Assert.Equal(up.Squares.Count > 1, up.Entrance.Count > 0);
+            Assert.Equal(up.Entrance.Count, down.Entrance.Count);
+            Assert.Subset(up.Squares.ToHashSet(), up.Entrance.Concat(down.Entrance).ToHashSet());
+            Assert.Empty(up.Entrance.Intersect(down.Entrance));
         }
 
         // Two links on one floor are at different places, and nobody has to cross one to get past it.
@@ -719,21 +746,20 @@ public class AdjacentMapTests
     private static void CheckStairs(Map map) => Assert.All(
         map.Plan.Stairs.Where(stairs => stairs.Item.StartsWith("stairs")), stairs =>
         {
-            Assert.Equal(2, stairs.Squares.Count);
-            Point front = Assert.Single(stairs.InFront);
-            Assert.DoesNotContain(front, map.GetStairs(stairs.Floor));
+            Assert.InRange(stairs.Squares.Count, 2, 4);
+            Assert.Equal(stairs.Entrance.Count, stairs.InFront.Count);
+            Assert.Empty(stairs.InFront.Intersect(map.GetStairs(stairs.Floor)));
             PlannedRoom? room = map.GetRooms(stairs.Floor).SingleOrDefault(room => map.GetStairs(room).Contains(stairs));
 
             if (room is not null)
             {
-                Assert.Contains(front, room.Squares);
+                Assert.Subset(room.Squares, stairs.InFront.ToHashSet());
                 Assert.True(map.Rules.GetRoom(room.Purpose) is { PassThrough: true, AllowStairs: true });
                 return;
             }
 
-            // The space of a stairwell. Two of them beside each other can be one.
             PlannedCorridor hallway = Assert.Single(map.GetHallways(stairs.Floor), hallway => stairs.Squares.All(hallway.Squares.Contains));
-            Assert.Contains(front, hallway.Squares);
+            Assert.Subset(hallway.Squares, stairs.InFront.ToHashSet());
             Assert.True(hallway.Squares.Count >= 6);
         });
 
