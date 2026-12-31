@@ -22,6 +22,13 @@ The short version:
 - New ID `bedside_surface` with the color `#9C5FFF`, for the small table beside a bed. Before, this was a `standing_surface` of one square.
 - If you have your own `Objects.json`, add `bedside_surface` to it, and make `StandsOn` a list: `["standing_surface", "bedside_surface"]`.
 
+**Changed on 2026-12-31, not in version 0.10:**
+
+- **You have to change your own type files:** write `"Item": "storage"` instead of `"AnyOf": ["storage"]`. The old form no longer loads. To choose between several items, `AnyOf` is now a list of items that each have their own `Weight` and `Children`, as the beds in [Village.json](#full-example-villagejson).
+- Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
+- Rooms and hallways have clutter, from the new lists `Clutter` and `HallwayClutter`. Remove clutter from `Objects`, where it is skipped.
+- New IDs for clutter on tables: `surface_scientific_clutter` with the color `#197693`, and `surface_food_clutter` with `#EF8D86`. If you have your own `Objects.json`, copy all clutter entries from ours.
+
 ## What you send
 
 **1. A seed:** a 64-bit integer (`long`). The library never makes up its own. The same seed, settings, type files and library version always give the same map.
@@ -149,16 +156,16 @@ A small type that works with today's version:
       "LongSide": { "Min": 9, "Max": 14 },
       "Shapes": ["Rectangle"],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 2, "Max": 4 }, "Weight": 1, "Size": { "Min": 2, "Max": 4 },
-          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 4 } } ] },
-        { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 2 },
-        { "AnyOf": ["wall_decoration"], "Weight": 1 }
+        { "Item": "standing_surface", "Count": { "Min": 2, "Max": 4 }, "Weight": 1, "Size": { "Min": 2, "Max": 4 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 4 } } ] },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "wall_decoration", "Weight": 1 }
       ],
       "Fullness": { "Min": 25, "Max": 35 },
       "Lights": [
-        { "AnyOf": ["wall_light"], "Weight": 3 },
-        { "AnyOf": ["surface_light"], "Weight": 2 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+        { "Item": "wall_light", "Weight": 3 },
+        { "Item": "surface_light", "Weight": 2 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 }
     },
@@ -171,13 +178,13 @@ A small type that works with today's version:
       "Shapes": ["Rectangle"],
       "Doors": ["door"],
       "Objects": [
-        { "AnyOf": ["single_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
-        { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 1 }
+        { "Item": "single_sleeping_spot", "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
+        { "Item": "storage", "Count": { "Max": 2 }, "Weight": 1 }
       ],
       "Fullness": { "Min": 20, "Max": 40 },
       "Lights": [
-        { "AnyOf": ["standing_light"], "Weight": 2 },
-        { "AnyOf": ["wall_light"], "Weight": 1 }
+        { "Item": "standing_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 1 }
       ],
       "LightCoverage": { "Min": 3, "Max": 6 }
     }
@@ -207,8 +214,8 @@ A small type that works with today's version:
 | `MinArmWidth` | How wide each arm of an L-shaped room is at least, without walls |
 | `MaxWindows` | How many wall squares of the room can be windows. 0 means none, left out means no limit |
 | `WindowSizes` | How often windows of 1, 2, 3 or 4 squares are picked. If left out, all are equally likely |
-| `Objects` | The furniture of the room. For each object, one ID from `AnyOf` is picked. `Count.Min` is what the room always has, and `Count.Max` the most it can have. `Weight` is how often the object is picked to fill the room up, and `Size` is how many squares it has, for objects without a fixed size |
-| `Children` | Part of an entry in `Objects`: furniture that belongs to it, such as the chairs of a table. It is placed right after its table, and every square of it touches the side of the table. `Count` is for each table, not for the room. Without a `Max`, it is the same as the `Min`. `Weight` is not used, and children cannot have children |
+| `Objects` | The furniture of the room. Each entry has one `Item`, or `AnyOf`: a list of items, of which one is rolled for each object. Each of those has its own `Weight`, at least 1, and its own `Children`. `Count.Min` is what the room always has, and `Count.Max` the most it can have. The `Weight` of the entry is how often it is picked to fill the room up, and `Size` is how many squares it has, for objects without a fixed size |
+| `Children` | Part of an entry in `Objects`, or of an item in its `AnyOf`: furniture that belongs to it, such as the chairs of a table. It is placed right after its table, and every square of it touches the side of the table. `Count` is for each table, not for the room. Without a `Max`, it is the same as the `Min`. `Weight` is not used, and children cannot have children |
 | `Fullness` | How many of the squares of the room are covered, in percent. Wall squares count too. What a room always has is placed first, together with its children, and the rest is rolled up to `Max` |
 | `HallwayObjects`, `HallwayFullness` | The same for each hallway. If left out, hallways stay empty |
 | `Lights` | The kinds of lights, how often each is picked, and the most a room can have of it (`Count.Max`) |
@@ -530,6 +537,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
 {
   // All sizes are in squares, without walls.
   // Children are placed beside each object of their entry, such as the chairs of a table. Their Count is for each of them.
+  // An entry has one Item, or AnyOf: one of its items is rolled by weight for each object, and each has its own Children.
   "Generator": "Rooms",
   "Scopes": ["Map", "Room"],
   "NumberOfRooms": [
@@ -570,24 +578,24 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     { "Size": 3, "Weight": 20 }
   ],
   "HallwayObjects": [
-    { "AnyOf": ["double_sitting_spot"], "Count": { "Max": 2 }, "Weight": 2 },
-    { "AnyOf": ["single_sitting_spot"], "Count": { "Max": 2 }, "Weight": 2 },
-    { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-    { "AnyOf": ["wall_decoration"], "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-    { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-    { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+    { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+    { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+    { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+    { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+    { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+    { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
   ],
   "HallwayFullness": { "Min": 0, "Max": 30 },
   "HallwayLights": [
-    { "AnyOf": ["standing_light"], "Weight": 1 },
-    { "AnyOf": ["wall_light"], "Weight": 9 }
+    { "Item": "standing_light", "Weight": 1 },
+    { "Item": "wall_light", "Weight": 9 }
   ],
   "HallwayLightCoverage": { "Min": 4, "Max": 10 },
   "HallwayClutter": [
-    { "AnyOf": ["general_clutter"], "Weight": 2 },
-    { "AnyOf": ["rubble_clutter"], "Weight": 1 }
+    { "Item": "general_clutter", "Weight": 2 },
+    { "Item": "rubble_clutter", "Weight": 1 }
   ],
-  "HallwayClutterFullness": { "Min": 20, "Max": 40 },
+  "HallwayClutterFullness": { "Min": 5, "Max": 15 },
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -609,32 +617,32 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
-          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 1, "Max": 4 } } ] },
-        { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 3 },
-        { "AnyOf": ["double_sitting_spot"], "Count": { "Max": 2 }, "Weight": 2 },
-        { "AnyOf": ["storage"], "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 1 }, "Weight": 1 },
-        { "AnyOf": ["wall_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 4 } } ] },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 3 },
+        { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+        { "Item": "storage", "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
       "Lights": [
-        { "AnyOf": ["surface_light"], "Weight": 3 },
-        { "AnyOf": ["standing_light"], "Weight": 3 },
-        { "AnyOf": ["wall_light"], "Weight": 2 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+        { "Item": "surface_light", "Weight": 3 },
+        { "Item": "standing_light", "Weight": 3 },
+        { "Item": "wall_light", "Weight": 2 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 4 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 2 },
-        { "AnyOf": ["surface_scientific_clutter"], "Weight": 2 },
-        { "AnyOf": ["surface_food_clutter"], "Weight": 2 },
-        { "AnyOf": ["food_clutter"], "Weight": 1 }
+        { "Item": "general_clutter", "Weight": 4 },
+        { "Item": "scientific_clutter", "Weight": 2 },
+        { "Item": "surface_scientific_clutter", "Weight": 2 },
+        { "Item": "surface_food_clutter", "Weight": 2 },
+        { "Item": "food_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 60 }
+      "ClutterFullness": { "Min": 15, "Max": 30 }
     },
     {
       "Purpose": "Kitchen",
@@ -652,24 +660,24 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 3, "Weight": 10 }
       ],
       "Objects": [
-        { "AnyOf": ["work_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2 },
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
-          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 0, "Max": 2 } } ] },
-        { "AnyOf": ["storage"], "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "work_spot", "Count": { "Min": 1, "Max": 2 }, "Weight": 2 },
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 0, "Max": 2 } } ] },
+        { "Item": "storage", "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
-        { "AnyOf": ["surface_light"], "Weight": 3 },
-        { "AnyOf": ["wall_light"], "Weight": 4 }
+        { "Item": "surface_light", "Weight": 3 },
+        { "Item": "wall_light", "Weight": 4 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 1 },
-        { "AnyOf": ["surface_food_clutter"], "Weight": 4 },
-        { "AnyOf": ["food_clutter"], "Weight": 3 }
+        { "Item": "general_clutter", "Weight": 1 },
+        { "Item": "surface_food_clutter", "Weight": 4 },
+        { "Item": "food_clutter", "Weight": 3 }
       ],
-      "ClutterFullness": { "Min": 30, "Max": 50 }
+      "ClutterFullness": { "Min": 15, "Max": 30 }
     },
     {
       "Purpose": "Bedroom",
@@ -688,24 +696,29 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 3, "Weight": 15 }
       ],
       "Objects": [
-        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1,
-          "Children": [ { "AnyOf": ["bedside_surface"], "Count": { "Min": 0, "Max": 1 } } ] },
-        { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
+        { "AnyOf": [
+            { "Item": "single_sleeping_spot", "Weight": 1,
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 0, "Max": 1 } } ] },
+            { "Item": "double_sleeping_spot", "Weight": 1,
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 1, "Max": 2 } } ] }
+          ],
+          "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
+        { "Item": "storage", "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
-        { "AnyOf": ["surface_light"], "Weight": 5 },
-        { "AnyOf": ["standing_light"], "Weight": 4 },
-        { "AnyOf": ["wall_light"], "Weight": 1 }
+        { "Item": "surface_light", "Weight": 5 },
+        { "Item": "standing_light", "Weight": 4 },
+        { "Item": "wall_light", "Weight": 1 }
       ],
       "LightCoverage": { "Min": 3, "Max": 6 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 3 },
-        { "AnyOf": ["surface_scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 }
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "surface_scientific_clutter", "Weight": 1 },
+        { "Item": "scientific_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 60 }
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     },
     {
       "Purpose": "DiningRoom",
@@ -725,27 +738,27 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
-          "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 2, "Max": 6 } } ] },
-        { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 2 },
-        { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["wall_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 6 } } ] },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 30, "Max": 45 },
       "Lights": [
-        { "AnyOf": ["surface_light"], "Weight": 4 },
-        { "AnyOf": ["standing_light"], "Weight": 1 },
-        { "AnyOf": ["wall_light"], "Weight": 2 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+        { "Item": "surface_light", "Weight": 4 },
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 2 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 1 },
-        { "AnyOf": ["surface_food_clutter"], "Weight": 3 },
-        { "AnyOf": ["food_clutter"], "Weight": 2 }
+        { "Item": "general_clutter", "Weight": 1 },
+        { "Item": "surface_food_clutter", "Weight": 3 },
+        { "Item": "food_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 20, "Max": 50 }
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     },
     {
       "Purpose": "Cellar",
@@ -759,24 +772,24 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Doors": ["door"],
       "MaxWindows": 0,
       "Objects": [
-        { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 6 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
-        { "AnyOf": ["standing_light"], "Weight": 1 },
-        { "AnyOf": ["wall_light"], "Weight": 4 }
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 4 }
       ],
       "LightCoverage": { "Min": 0, "Max": 4 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 3 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
-        { "AnyOf": ["rubble_clutter"], "Weight": 2 }
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "rubble_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     },
     {
       "Purpose": "Attic",
@@ -795,23 +808,23 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 2, "Weight": 25 }
       ],
       "Objects": [
-        { "AnyOf": ["storage"], "Count": { "Max": 4 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
-        { "AnyOf": ["single_sleeping_spot"], "Count": { "Max": 1 }, "Weight": 1 },
-        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "storage", "Count": { "Max": 4 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "single_sleeping_spot", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
       "Lights": [
-        { "AnyOf": ["standing_light"], "Weight": 3 }
+        { "Item": "standing_light", "Weight": 3 }
       ],
       "LightCoverage": { "Min": 0, "Max": 4 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 3 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
-        { "AnyOf": ["rubble_clutter"], "Weight": 2 }
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "rubble_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     },
     {
       "Purpose": "Storage",
@@ -825,23 +838,23 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Doors": ["door"],
       "MaxWindows": 0,
       "Objects": [
-        { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 6 }, "Weight": 6, "Size": { "Min": 1, "Max": 3 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 6, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 30, "Max": 50 },
       "Lights": [
-        { "AnyOf": ["standing_light"], "Weight": 1 },
-        { "AnyOf": ["wall_light"], "Weight": 4 }
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 4 }
       ],
       "LightCoverage": { "Min": 0, "Max": 4 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 3 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
-        { "AnyOf": ["rubble_clutter"], "Weight": 2 }
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "rubble_clutter", "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     },
     {
       "Purpose": "Hall",
@@ -863,31 +876,31 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 2 }, "Weight": 1 },
-        { "AnyOf": ["single_sitting_spot"], "Count": { "Max": 4 }, "Weight": 3 },
-        { "AnyOf": ["double_sitting_spot"], "Count": { "Max": 3 }, "Weight": 2 },
-        { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 2 },
-        { "AnyOf": ["storage"], "Count": { "Max": 3 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["wall_decoration"], "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "standing_surface", "Count": { "Max": 2 }, "Weight": 1 },
+        { "Item": "single_sitting_spot", "Count": { "Max": 4 }, "Weight": 3 },
+        { "Item": "double_sitting_spot", "Count": { "Max": 3 }, "Weight": 2 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2 },
+        { "Item": "storage", "Count": { "Max": 3 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
       "Lights": [
-        { "AnyOf": ["surface_light"], "Weight": 1 },
-        { "AnyOf": ["standing_light"], "Weight": 2 },
-        { "AnyOf": ["wall_light"], "Weight": 4 },
-        { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
+        { "Item": "surface_light", "Weight": 1 },
+        { "Item": "standing_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 4 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 3 },
-        { "AnyOf": ["surface_scientific_clutter"], "Weight": 2 },
-        { "AnyOf": ["surface_food_clutter"], "Weight": 2 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["food_clutter"], "Weight": 1 }
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "surface_scientific_clutter", "Weight": 2 },
+        { "Item": "surface_food_clutter", "Weight": 2 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "food_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 30, "Max": 45 }
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     },
     {
       "Purpose": "SecretRoom",
@@ -901,21 +914,21 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Doors": ["secret_door"],
       "MaxWindows": 0,
       "Objects": [
-        { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 1 }, "Weight": 1 }
+        { "Item": "storage", "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
       "Lights": [
-        { "AnyOf": ["surface_light"], "Weight": 2 },
-        { "AnyOf": ["wall_light"], "Weight": 3 }
+        { "Item": "surface_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 3 }
       ],
       "LightCoverage": { "Min": 0, "Max": 6 },
       "Clutter": [
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
-        { "AnyOf": ["evil_clutter"], "Weight": 1 }
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "evil_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65 }
+      "ClutterFullness": { "Min": 20, "Max": 35 }
     }
   ]
 }

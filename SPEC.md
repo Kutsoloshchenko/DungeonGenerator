@@ -308,12 +308,12 @@ Holds only what pixels cannot show:
 | ID | Shape | Likes and dislikes | Open front | Blocks movement |
 |---|---|---|---|---|
 | single_sleeping_spot | 1×2 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
-| double_sleeping_spot | 2×2 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
+| double_sleeping_spot | 2×2 | touches_wall 100, corner -2, hearth -2, all sleeping spots -3 | no | yes |
 | giant_sleeping_spot | 3×3 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
 | single_sitting_spot | 1×1 | standing_surface 4, hearth 2, single_sitting_spot -1 | no | yes |
 | double_sitting_spot | 1×2 | hearth 3, standing_surface 2, centerpiece 2 | no | yes |
 | standing_surface | continuous | all sleeping spots 3, work_spot 2, wall -1 | no | yes |
-| bedside_surface | 1×1 | wall 1. Placed as a child of a bed (section 9) | no | yes |
+| bedside_surface | 1×1 | wall 1, bedside_surface -2. Placed as a child of a bed (section 9) | no | yes |
 | storage | continuous | wall 100, storage 2, corner 1, window -1 | yes | yes |
 | work_spot | 1×1 | wall 100, standing_surface 2, hearth 2, window 1 | yes | yes |
 | hearth | 1×1 | wall 100, window -3, all sleeping spots -2 | yes | yes |
@@ -480,22 +480,25 @@ Each entry in `Rooms`:
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
 | `Objects` | The furniture of the room, below |
 | `Fullness` | How many of the squares of the room are covered by objects, in percent. Wall squares count too. Only required objects can go over `Max` |
-| `Lights` | The kinds of lights, a list with the fields of `Objects`. Only `AnyOf`, `Weight` and `Count.Max` are used |
+| `Lights` | The kinds of lights, a list with the fields of `Objects`. `Children`, `Size` and `Count.Min` are not used |
 | `LightCoverage` | How many light pixels the room has, in percent of its floor squares. If left out, the room has no lights |
-| `Clutter` | The kinds of clutter, a list with the fields of `Objects`. Only `AnyOf` and `Weight` are used. The kinds of one entry are all for tables or all for the floor |
+| `Clutter` | The kinds of clutter, a list with the fields of `Objects`. `Children`, `Count` and `Size` are not used. The kinds of one entry are all for tables or all for the floor |
 | `ClutterFullness` | How much clutter the room has, in percent of the squares where it can be. Tables and floor are counted separately, with the same percentage. If left out, the room has no clutter |
 
 Each entry of `Objects` has these fields. They work like the ones of rooms:
 
 | Field | Meaning |
 |---|---|
-| `AnyOf` | One or more item IDs. One of them is rolled for each object |
+| `Item` | The item ID |
+| `AnyOf` | Used instead of `Item`: a list of items, below. One of them is rolled for each object |
 | `Count` | How many a room has. `Min` is 0 if left out: the object is optional. No `Max` means no limit, which suits decorations |
 | `Weight` | How often it is picked while the room is filled up. 0 if left out: only the `Min` is placed |
 | `Size` | The number of pixels in one continuous object, 1 if left out |
-| `Children` | Objects that stand beside this one, below. Left out: none |
+| `Children` | Objects that stand beside the `Item`, below. Left out: none. With `AnyOf`, it is not used here, because each item has its own |
 
-**Children:** objects that belong to another one, such as the chairs of a table. The object with the list is their parent. They are placed right after it, only on squares beside it, and their numbers count for each parent, not for the room. An entry in `Children` uses `AnyOf`, `Count` and `Size`. A missing `Max` of its `Count` means the same as its `Min`. `Weight` is not used, and children have no children of their own. For now, only furniture can be a child, not clutter. The type file holds this list and not `Objects.json`, because a dining table needs more chairs than a kitchen table. An object can also be listed on its own, and then stands anywhere in the room.
+Each item of `AnyOf` has an `Item`, its own `Children`, and a `Weight` that says how often it is rolled compared to the others. This weight is at least 1, and 1 if left out. The `Weight` of the entry says how often the entry is picked. So a room can have one or two beds of any kind, and a double bed can have more nightstands than a single one.
+
+**Children:** objects that belong to another one, such as the chairs of a table. The object with the list is their parent. They are placed right after it, only on squares beside it, and their numbers count for each parent, not for the room. An entry in `Children` uses `Item` or `AnyOf`, `Count` and `Size`. A missing `Max` of its `Count` means the same as its `Min`. `Weight` is not used, and children have no children of their own. For now, only furniture can be a child, not clutter. The type file holds this list and not `Objects.json`, because a dining table needs more chairs than a kitchen table. An object can also be listed on its own, and then stands anywhere in the room.
 
 `Objects` can use any furniture ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built.
 
@@ -569,24 +572,29 @@ A shortened `Village.json` with one room:
         { "Size": 3, "Weight": 15 }
       ],
       "Objects": [
-        { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1,
-          "Children": [ { "AnyOf": ["bedside_surface"], "Count": { "Min": 0, "Max": 1 } } ] },
-        { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
+        { "AnyOf": [
+            { "Item": "single_sleeping_spot", "Weight": 1,
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 0, "Max": 1 } } ] },
+            { "Item": "double_sleeping_spot", "Weight": 1,
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 1, "Max": 2 } } ] }
+          ],
+          "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
+        { "Item": "storage", "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
-        { "AnyOf": ["surface_light"], "Weight": 5 },
-        { "AnyOf": ["standing_light"], "Weight": 4 },
-        { "AnyOf": ["wall_light"], "Weight": 1 }
+        { "Item": "surface_light", "Weight": 5 },
+        { "Item": "standing_light", "Weight": 4 },
+        { "Item": "wall_light", "Weight": 1 }
       ],
       "LightCoverage": { "Min": 3, "Max": 6 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 3 },
-        { "AnyOf": ["surface_scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 }
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "surface_scientific_clutter", "Weight": 1 },
+        { "Item": "scientific_clutter", "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 60 }
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     }
   ]
 }
@@ -633,7 +641,7 @@ Windows by room, with the weights of each size:
 |---|---|---|---|---|---|---|---|
 | LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface with 1–4 single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
 | Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface with 0–2 single_sitting_spot | storage, passable_decoration | 25–45 | 4–8 |
-| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot or double_sleeping_spot, with 0–1 bedside_surface | storage, passable_decoration | 25–45 | 3–6 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot with 0–1 bedside_surface, or double_sleeping_spot with 1–2 | storage, passable_decoration | 25–45 | 3–6 |
 | DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface with 2–6 single_sitting_spot | hearth, storage, wall_decoration, passable_decoration | 30–45 | 4–8 |
 | Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration | 30–50 | 0–4 |
 | Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration | 25–45 | 0–4 |
@@ -647,7 +655,7 @@ How many of each object a room has, as `Min`–`Max`. Decorations have no limit.
 |---|---|
 | LivingRoom | table 1–2, chair 1–4, bench 0–2, hearth 0–1, storage 0–3 |
 | Kitchen | work spot 1–2, table 1–2, chair 0–3, storage 0–4 |
-| Bedroom | bed 1–2, nightstand 0–2, storage 0–2 |
+| Bedroom | bed 1–2, nightstand 0–4, storage 0–2 |
 | DiningRoom | table 1, chair 2–6, hearth 0–1, storage 0–2 |
 | Storage | storage 1–6 |
 | Cellar | storage 1–6, table 0–1 |
@@ -683,14 +691,14 @@ Clutter by room, with the weights of each kind and the `ClutterFullness` in perc
 
 | Rooms | Clutter | Fullness |
 |---|---|---|
-| LivingRoom | general 4, scientific 2, food 1, surface_scientific 2, surface_food 2 | 40–60 |
-| Kitchen | general 1, food 3, surface_food 4 | 30–50 |
-| Bedroom | general 3, scientific 1, surface_scientific 1 | 40–60 |
-| DiningRoom | general 1, food 2, surface_food 3 | 20–50 |
-| Cellar, Attic, Storage | general 3, rubble 2, scientific 1, weapon 1 | 40–65 |
-| Hall | general 3, scientific 1, food 1, surface_scientific 2, surface_food 2 | 30–45 |
-| SecretRoom | scientific 1, weapon 1, evil 1 | 40–65 |
-| Hallways | general 2, rubble 1 | 20–40 |
+| LivingRoom | general 4, scientific 2, food 1, surface_scientific 2, surface_food 2 | 15–30 |
+| Kitchen | general 1, food 3, surface_food 4 | 15–30 |
+| Bedroom | general 3, scientific 1, surface_scientific 1 | 10–25 |
+| DiningRoom | general 1, food 2, surface_food 3 | 10–25 |
+| Cellar, Attic, Storage | general 3, rubble 2, scientific 1, weapon 1 | 20–35 |
+| Hall | general 3, scientific 1, food 1, surface_scientific 2, surface_food 2 | 10–25 |
+| SecretRoom | scientific 1, weapon 1, evil 1 | 20–35 |
+| Hallways | general 2, rubble 1 | 5–15 |
 
 #### Crypt (later)
 
@@ -1088,7 +1096,7 @@ The goal is lights in logical places, of kinds that suit the room, and roughly a
 
 1. List every place in the zone for each entry of `Lights` that is below its `Max` (section 8). Standing lights follow the marks and rules of furniture. Surface lights stand on furniture, and wall and ceiling lights hang above the floor, so the marks do not matter for them, and they do not change any.
 2. Drop each place that is less than 3 squares from another light, also from one in another zone or an object with `GivesLight`. The distance is counted in steps to the side, up or down, never diagonally.
-3. Pick one of the entries that still have a place, by weight. If there is none, the zone stays dark.
+3. Pick one of the entries that still have a place, by weight, and roll one of its kinds that have a place, also by weight. If there is none, the zone stays dark.
 4. The place with the highest sum of likes and dislikes wins. Between equal places, chance decides.
 
 All lights are one pixel now. A larger one would count for as many zones as it has pixels. That is added together with the first such light. The minimum distance of 3 is a first guess.
@@ -1107,7 +1115,7 @@ Clutter is placed after the lights, one room or hallway at a time, with `Hallway
 
 1. Count the squares that its entries can use. On tables, those are the squares of the objects in `StandsOn` without a table light. On the floor, those are all squares that are not marked as closed. A square below a wall light or a ceiling light can be used.
 2. The percentage of these squares, rounded up, is the number of pieces. So a bedside table without a light always gets one, if the room lists clutter for it.
-3. Pick an entry by weight and roll one of its kinds. The piece goes to the free square it likes best. Between equal squares, chance decides. If a kind has no free square, the other kinds of the entry are tried. If none has one, the entry is not picked again.
+3. Pick an entry by weight and roll one of its kinds, also by weight. The piece goes to the free square it likes best. Between equal squares, chance decides. If a kind has no free square, the other kinds of the entry are tried. If none has one, the entry is not picked again.
 4. Repeat until the number is reached or no entry is left.
 
 There is never a warning, because clutter is always optional.
