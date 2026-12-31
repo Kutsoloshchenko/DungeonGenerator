@@ -417,6 +417,7 @@ Rules/
   Objects.json
   Types/
     Default.json
+    NobleHouse.json
     Village.json
     Crypt.json
 ```
@@ -747,6 +748,16 @@ Rugs by room, with the weights of each number and each kind. Kitchen, Cellar, At
 | Bedroom | 40 | 45 | 15 | Under double_sleeping_spot 5, Under single_sleeping_spot 4, Entrance 1 |
 | DiningRoom | 40 | 60 | 0 | Under standing_surface 1 |
 | Hallways | 40 | 45 | 15 | Middle 4, Entrance 1 |
+
+#### NobleHouse
+
+A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms and `TopFloor` 1 to 2. Only the type file differs, there is no code for it.
+
+- **More rooms:** Lounge, Library, Study and Office are optional. There are 1 to 3 ServantBedrooms, which can also be underground. A DiningRoom is required.
+- **Sizes:** each room of Village is at least 1 larger in every direction, apart from the SecretRoom.
+- **Beds:** one for each Bedroom, mostly double or giant. ServantBedrooms have only single beds.
+- **Ways in:** `double_door`, with 1 or 2 extra ones.
+- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. A ladder is still used where stairs do not fit. In 999 houses that was 32% from floor 0 to 1 and 48% from floor 1 to 2. This has to be solved, see "Planned for later" in section 10.
 
 #### Crypt (later)
 

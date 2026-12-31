@@ -129,13 +129,14 @@ The [spec](SPEC.md) explains every setting in section 3.
 
 ## Add your own types
 
-A type describes one kind of place, such as a village house, a crypt or a tavern. We ship `Village.json` and `Default.json`, and **we expect you to add your own**. The code never checks for a type or room name, so a new type is only a new file:
+A type describes one kind of place, such as a village house, a crypt or a tavern. We ship `Village.json`, `NobleHouse.json` and `Default.json`, and **we expect you to add your own**. The code never checks for a type or room name, so a new type is only a new file:
 
 ```
 Rules/
   Objects.json      every ID, shared by all types
   Types/
     Default.json
+    NobleHouse.json
     Village.json
     Tavern.json     <- yours
 ```

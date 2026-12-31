@@ -1,0 +1,718 @@
+{
+  // All sizes are in squares, without walls.
+  // Children are placed beside each object of their entry, such as the chairs of a table. Their Count is for each of them.
+  // An entry has one Item, or AnyOf: one of its items is rolled by weight for each object, and each has its own Children.
+  "Generator": "Rooms",
+  "Scopes": ["Map", "Room"],
+  "NumberOfRooms": [
+    { "Weight": 50, "Min": 8, "Max": 10 },
+    { "Weight": 35, "Min": 11, "Max": 13 },
+    { "Weight": 15, "Min": 14, "Max": 16 }
+  ],
+  "NumberOfSecretRooms": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 40, "Min": 1, "Max": 1 },
+    { "Weight": 10, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfSecretPaddings": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfFloorSecrets": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfWallSecrets": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "CorridorWidth": { "Min": 1, "Max": 3 },
+  "HallwayWidth": { "Min": 3, "Max": 3 },
+  "PreferHallways": true,
+  "MinRoomsForHallway": 5,
+  "BottomFloor": { "Min": -1, "Max": 0 },
+  "TopFloor": { "Min": 1, "Max": 2 },
+  "LargestFloorLevel": 0,
+  "LengthToWidth": { "Max": 2 },
+  "RoomCoverage": { "Min": 40, "Max": 70 },
+  "FloorShapes": ["Rectangle", "LShape"],
+  "ConnectionTypes": ["Adjacent"],
+  "UndergroundConnectionTypes": ["Adjacent"],
+  // No ladders. One is still used where stairs do not fit.
+  "LargestFloorLinks": [
+    { "Item": "stairs", "Drawing": [".UE."], "Width": 2, "Weight": 35 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Width": 2, "Weight": 30 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 20 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 15 }
+  ],
+  "FloorLinks": [
+    { "Item": "stairs", "Drawing": [".UE."], "Weight": 35 },
+    { "Item": "stairs", "Drawing": [".UmE."], "Weight": 25 },
+    { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 30 },
+    { "Item": "stairs", "Drawing": [".UE."], "Width": 2, "Weight": 10 }
+  ],
+  "Doors": ["double_door"],
+  "ExtraEntrances": { "Min": 1, "Max": 2 },
+  "Windows": ["window"],
+  "Hallway": {
+    "Doors": ["open_doorway"],
+    "CanHaveExtraEntrance": true,
+    "MaxWindows": 12,
+    "WindowSizes": [
+      { "Size": 1, "Weight": 40 },
+      { "Size": 2, "Weight": 40 },
+      { "Size": 3, "Weight": 20 }
+    ],
+    "Objects": [
+      { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+      { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+      { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+      { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+      { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+      { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+    ],
+    "Fullness": { "Min": 0, "Max": 30 },
+    "NumberOfRugs": [
+      { "Weight": 15, "Min": 0, "Max": 0 },
+      { "Weight": 60, "Min": 1, "Max": 1 },
+      { "Weight": 25, "Min": 2, "Max": 2 }
+    ],
+    "Rugs": [
+      { "At": "Middle", "Weight": 4 },
+      { "At": "Entrance", "Weight": 1 }
+    ],
+    "Lights": [
+      { "Item": "standing_light", "Weight": 1 },
+      { "Item": "wall_light", "Weight": 9 },
+      { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 2 }
+    ],
+    "LightCoverage": { "Min": 4, "Max": 10 },
+    "Clutter": [
+      { "Item": "general_clutter", "Weight": 1 }
+    ],
+    "ClutterFullness": { "Min": 0, "Max": 10 }
+  },
+  "Rooms": [
+    {
+      "Purpose": "LivingRoom",
+      "Count": { "Min": 1, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 0 },
+      "HasEntrance": true,
+      "PassThrough": true,
+      "AllowStairs": true,
+      "ShortSide": { "Min": 7, "Max": 10 },
+      "LongSide": { "Min": 8, "Max": 13 },
+      "Shapes": ["Rectangle", "LShape"],
+      "MinArmWidth": 4,
+      "Doors": ["open_doorway"],
+      "MaxWindows": 10,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 10 },
+        { "Size": 2, "Weight": 40 },
+        { "Size": 3, "Weight": 30 },
+        { "Size": 4, "Weight": 20 }
+      ],
+      "Objects": [
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 6 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 6 } } ] },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 4, "Size": { "Min": 2, "Max": 4 } },
+        { "Item": "double_sitting_spot", "Count": { "Max": 4 }, "Weight": 3 },
+        { "Item": "storage", "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 40 },
+      "NumberOfRugs": [
+        { "Weight": 5, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 50, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 9 }, "Weight": 3 },
+        { "At": "Entrance", "Weight": 2 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 3 },
+        { "Item": "standing_light", "Weight": 3 },
+        { "Item": "wall_light", "Weight": 2 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 4 },
+        { "Item": "scientific_clutter", "Weight": 2 },
+        { "Item": "surface_scientific_clutter", "Weight": 2 },
+        { "Item": "surface_food_clutter", "Weight": 2 },
+        { "Item": "food_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 15, "Max": 30 }
+    },
+    {
+      "Purpose": "Kitchen",
+      "Count": { "Min": 1, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 0 },
+      "PassThrough": true,
+      "CanHaveExtraEntrance": true,
+      "ShortSide": { "Min": 6, "Max": 8 },
+      "LongSide": { "Min": 7, "Max": 10 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door", "open_doorway"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 40 },
+        { "Size": 2, "Weight": 50 },
+        { "Size": 3, "Weight": 10 }
+      ],
+      "Objects": [
+        { "Item": "work_spot", "Count": { "Min": 1, "Max": 3 }, "Weight": 2, "Size": { "Min": 2, "Max": 4 } },
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 6 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 0, "Max": 2 } } ] },
+        { "Item": "storage", "Count": { "Max": 6 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 45 },
+      "Lights": [
+        { "Item": "surface_light", "Weight": 3 },
+        { "Item": "wall_light", "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 1 },
+        { "Item": "surface_food_clutter", "Weight": 4 },
+        { "Item": "food_clutter", "Weight": 3 }
+      ],
+      "ClutterFullness": { "Min": 15, "Max": 30 }
+    },
+    {
+      "Purpose": "Bedroom",
+      "Count": { "Min": 1, "Max": 4 },
+      "ScalesEvery": 4,
+      "OnFloors": { "Min": 0 },
+      "PassThrough": false,
+      "CanHaveExtraEntrance": true,
+      "ShortSide": { "Min": 6, "Max": 8 },
+      "LongSide": { "Min": 6, "Max": 10 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 25 },
+        { "Size": 2, "Weight": 60 },
+        { "Size": 3, "Weight": 15 }
+      ],
+      "Objects": [
+        { "AnyOf": [
+            { "Item": "single_sleeping_spot", "Weight": 1,
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 1, "Max": 1 } } ] },
+            { "Item": "double_sleeping_spot", "Weight": 6,
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 1, "Max": 2 } } ] },
+            { "Item": "giant_sleeping_spot", "Weight": 3,
+              "Children": [ { "Item": "bedside_surface", "Count": { "Min": 1, "Max": 2 } } ] }
+          ],
+          "Count": { "Min": 1, "Max": 1 } },
+        { "Item": "storage", "Count": { "Min": 1, "Max": 3 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 2 } } ] },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 2, "Max": 2 } },
+        { "Item": "double_sitting_spot", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "wall_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 10, "Min": 0, "Max": 0 },
+        { "Weight": 60, "Min": 1, "Max": 1 },
+        { "Weight": 30, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "giant_sleeping_spot", "Weight": 5 },
+        { "At": "Under", "Item": "double_sleeping_spot", "Weight": 5 },
+        { "At": "Under", "Item": "single_sleeping_spot", "Weight": 4 },
+        { "At": "Entrance", "Weight": 1 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 5 },
+        { "Item": "standing_light", "Weight": 4 },
+        { "Item": "wall_light", "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 3, "Max": 6 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "surface_scientific_clutter", "Weight": 1 },
+        { "Item": "scientific_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 10, "Max": 25 }
+    },
+    {
+      "Purpose": "DiningRoom",
+      "Count": { "Min": 1, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 0 },
+      "PassThrough": true,
+      "CanHaveExtraEntrance": true,
+      "ShortSide": { "Min": 6, "Max": 9 },
+      "LongSide": { "Min": 8, "Max": 12 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door", "open_doorway"],
+      "MaxWindows": 8,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 10 },
+        { "Size": 2, "Weight": 40 },
+        { "Size": 3, "Weight": 30 },
+        { "Size": 4, "Weight": 20 }
+      ],
+      "Objects": [
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 6, "Max": 12 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 6, "Max": 12 } } ] },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
+        { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
+      ],
+      "Fullness": { "Min": 30, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 10, "Min": 0, "Max": 0 },
+        { "Weight": 90, "Min": 1, "Max": 1 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 1 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 4 },
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 2 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 1 },
+        { "Item": "surface_food_clutter", "Weight": 3 },
+        { "Item": "food_clutter", "Weight": 2 }
+      ],
+      "ClutterFullness": { "Min": 10, "Max": 25 }
+    },
+    {
+      "Purpose": "Lounge",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 1 },
+      "Weight": 3,
+      "PassThrough": true,
+      "CanHaveExtraEntrance": true,
+      "ShortSide": { "Min": 7, "Max": 9 },
+      "LongSide": { "Min": 7, "Max": 11 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door", "open_doorway"],
+      "MaxWindows": 8,
+      "WindowSizes": [
+        { "Size": 2, "Weight": 35 },
+        { "Size": 3, "Weight": 35 },
+        { "Size": 4, "Weight": 30 }
+      ],
+      "Objects": [
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 },
+          "Children": [ { "AnyOf": [ { "Item": "single_sitting_spot", "Weight": 2 }, { "Item": "double_sitting_spot", "Weight": 1 } ],
+            "Count": { "Min": 2, "Max": 3 } } ] },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 4, "Size": { "Min": 2, "Max": 4 } },
+        { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+        { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "blocking_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 40 },
+      "NumberOfRugs": [
+        { "Weight": 5, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 50, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 4 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 9 }, "Weight": 4 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 3 },
+        { "Item": "standing_light", "Weight": 3 },
+        { "Item": "wall_light", "Weight": 3 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 5, "Max": 9 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "surface_food_clutter", "Weight": 3 },
+        { "Item": "surface_scientific_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 5, "Max": 20 }
+    },
+    {
+      // The storage is for the bookshelves.
+      "Purpose": "Library",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 1 },
+      "Weight": 3,
+      "PassThrough": false,
+      "ShortSide": { "Min": 6, "Max": 9 },
+      "LongSide": { "Min": 7, "Max": 11 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 30 },
+        { "Size": 2, "Weight": 50 },
+        { "Size": 3, "Weight": 20 }
+      ],
+      "Objects": [
+        { "Item": "storage", "Count": { "Min": 4, "Max": 9 }, "Weight": 8, "Size": { "Min": 2, "Max": 4 } },
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 4 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 4 } } ] },
+        { "Item": "double_sitting_spot", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 1 },
+        { "Item": "wall_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 35, "Max": 50 },
+      "NumberOfRugs": [
+        { "Weight": 20, "Min": 0, "Max": 0 },
+        { "Weight": 60, "Min": 1, "Max": 1 },
+        { "Weight": 20, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 3 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 1 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 5 },
+        { "Item": "standing_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 2 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 2 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 },
+      "Clutter": [
+        { "Item": "scientific_clutter", "Weight": 3 },
+        { "Item": "surface_scientific_clutter", "Weight": 5 },
+        { "Item": "general_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 15, "Max": 30 }
+    },
+    {
+      // A private room to read and write in. The first table is the desk.
+      "Purpose": "Study",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0 },
+      "Weight": 3,
+      "PassThrough": false,
+      "ShortSide": { "Min": 5, "Max": 7 },
+      "LongSide": { "Min": 5, "Max": 8 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 5,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 25 },
+        { "Size": 2, "Weight": 50 },
+        { "Size": 3, "Weight": 25 }
+      ],
+      "Objects": [
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 3 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 1 } } ] },
+        { "Item": "storage", "Count": { "Min": 1, "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 2, "Max": 2 } },
+        { "Item": "double_sitting_spot", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 25, "Min": 0, "Max": 0 },
+        { "Weight": 75, "Min": 1, "Max": 1 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 4 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 1 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 5 },
+        { "Item": "standing_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 1 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 7 },
+      "Clutter": [
+        { "Item": "surface_scientific_clutter", "Weight": 4 },
+        { "Item": "scientific_clutter", "Weight": 3 },
+        { "Item": "general_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 15, "Max": 30 }
+    },
+    {
+      // Where the owner does business and receives people. The first table is the desk, with chairs for visitors.
+      "Purpose": "Office",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0, "Max": 1 },
+      "Weight": 3,
+      "PassThrough": false,
+      "ShortSide": { "Min": 5, "Max": 8 },
+      "LongSide": { "Min": 6, "Max": 9 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 6,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 20 },
+        { "Size": 2, "Weight": 50 },
+        { "Size": 3, "Weight": 30 }
+      ],
+      "Objects": [
+        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 4 },
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 3 } } ] },
+        { "Item": "storage", "Count": { "Min": 2, "Max": 5 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "double_sitting_spot", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 30, "Min": 0, "Max": 0 },
+        { "Weight": 70, "Min": 1, "Max": 1 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 1 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 4 },
+        { "Item": "standing_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 7 },
+      "Clutter": [
+        { "Item": "surface_scientific_clutter", "Weight": 3 },
+        { "Item": "general_clutter", "Weight": 2 },
+        { "Item": "scientific_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 10, "Max": 25 }
+    },
+    {
+      // Simple and small, with only single beds. It can also be underground.
+      "Purpose": "ServantBedroom",
+      "Count": { "Min": 1, "Max": 3 },
+      "OnFloors": { "Min": -1 },
+      "Weight": 2,
+      "PassThrough": false,
+      "CanHaveExtraEntrance": true,
+      "ShortSide": { "Min": 5, "Max": 6 },
+      "LongSide": { "Min": 5, "Max": 8 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 2,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 75 },
+        { "Size": 2, "Weight": 25 }
+      ],
+      "Objects": [
+        { "Item": "single_sleeping_spot", "Count": { "Min": 1, "Max": 3 }, "Weight": 3,
+          "Children": [ { "Item": "bedside_surface", "Count": { "Min": 0, "Max": 1 } } ] },
+        { "Item": "storage", "Count": { "Min": 1, "Max": 3 }, "Weight": 3 },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1,
+          "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 1 } } ] },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 45 },
+      "Lights": [
+        { "Item": "surface_light", "Weight": 3 },
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 2, "Max": 5 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 10, "Max": 25 }
+    },
+    {
+      "Purpose": "Cellar",
+      "Count": { "Min": 0, "Max": 4 },
+      "OnFloors": { "Max": -1 },
+      "Weight": 2,
+      "PassThrough": false,
+      "ShortSide": { "Min": 5, "Max": 8 },
+      "LongSide": { "Min": 5, "Max": 9 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 0,
+      "Objects": [
+        { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 45 },
+      "Lights": [
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "rubble_clutter", "Weight": 2 }
+      ],
+      "ClutterFullness": { "Min": 20, "Max": 35 }
+    },
+    {
+      "Purpose": "Attic",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 1 },
+      "TopFloorOnly": true,
+      "Weight": 1,
+      "PassThrough": false,
+      "ShortSide": { "Min": 6, "Max": 9 },
+      "LongSide": { "Min": 6, "Max": 11 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 2,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 75 },
+        { "Size": 2, "Weight": 25 }
+      ],
+      "Objects": [
+        { "Item": "storage", "Count": { "Max": 4 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "single_sleeping_spot", "Count": { "Max": 1 }, "Weight": 1 },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 15, "Max": 35 },
+      "Lights": [
+        { "Item": "standing_light", "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "rubble_clutter", "Weight": 2 }
+      ],
+      "ClutterFullness": { "Min": 20, "Max": 35 }
+    },
+    {
+      "Purpose": "Storage",
+      "Count": { "Min": 0 },
+      "OnFloors": { "Min": 0 },
+      "Weight": 2,
+      "PassThrough": false,
+      "CanHaveExtraEntrance": true,
+      "ShortSide": { "Min": 5, "Max": 7 },
+      "LongSide": { "Min": 5, "Max": 8 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["door"],
+      "MaxWindows": 0,
+      "Objects": [
+        { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 6, "Size": { "Min": 1, "Max": 3 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 30, "Max": 50 },
+      "Lights": [
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 4 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 4 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "rubble_clutter", "Weight": 2 }
+      ],
+      "ClutterFullness": { "Min": 20, "Max": 35 }
+    },
+    {
+      "Purpose": "Hall",
+      "Count": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0 },
+      "Weight": 2,
+      "IsHall": true,
+      "PassThrough": true,
+      "CanHaveExtraEntrance": true,
+      "AllowStairs": true,
+      "ShortSide": { "Min": 7, "Max": 10 },
+      "LongSide": { "Min": 8, "Max": 12 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["open_doorway"],
+      "MaxWindows": 8,
+      "WindowSizes": [
+        { "Size": 1, "Weight": 10 },
+        { "Size": 2, "Weight": 40 },
+        { "Size": 3, "Weight": 30 },
+        { "Size": 4, "Weight": 20 }
+      ],
+      "Objects": [
+        { "Item": "standing_surface", "Count": { "Max": 2 }, "Weight": 1 },
+        { "Item": "single_sitting_spot", "Count": { "Max": 4 }, "Weight": 3 },
+        { "Item": "double_sitting_spot", "Count": { "Max": 3 }, "Weight": 2 },
+        { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 4 } },
+        { "Item": "storage", "Count": { "Max": 3 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+      ],
+      "Fullness": { "Min": 25, "Max": 40 },
+      "NumberOfRugs": [
+        { "Weight": 5, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 50, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 9 }, "Weight": 3 },
+        { "At": "Entrance", "Weight": 2 }
+      ],
+      "Lights": [
+        { "Item": "surface_light", "Weight": 1 },
+        { "Item": "standing_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 4 },
+        { "Item": "ceiling_light", "Count": { "Max": 1 }, "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 4, "Max": 8 },
+      "Clutter": [
+        { "Item": "general_clutter", "Weight": 3 },
+        { "Item": "surface_scientific_clutter", "Weight": 2 },
+        { "Item": "surface_food_clutter", "Weight": 2 },
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "food_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 10, "Max": 25 }
+    },
+    {
+      "Purpose": "SecretRoom",
+      "Count": { "Min": 0 },
+      "OnFloors": {},
+      "IsSecret": true,
+      "PassThrough": false,
+      "ShortSide": { "Min": 3, "Max": 4 },
+      "LongSide": { "Min": 3, "Max": 4 },
+      "Shapes": ["Rectangle"],
+      "Doors": ["secret_door"],
+      "MaxWindows": 0,
+      "Objects": [
+        { "Item": "storage", "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
+        { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 }
+      ],
+      "Fullness": { "Min": 15, "Max": 35 },
+      "Lights": [
+        { "Item": "surface_light", "Weight": 2 },
+        { "Item": "wall_light", "Weight": 3 }
+      ],
+      "LightCoverage": { "Min": 0, "Max": 6 },
+      "Clutter": [
+        { "Item": "scientific_clutter", "Weight": 1 },
+        { "Item": "weapon_clutter", "Weight": 1 },
+        { "Item": "evil_clutter", "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 20, "Max": 35 }
+    }
+  ]
+}
