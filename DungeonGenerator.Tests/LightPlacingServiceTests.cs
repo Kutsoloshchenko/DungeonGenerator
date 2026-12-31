@@ -75,7 +75,7 @@ public class LightPlacingServiceTests
             List<Point> outside = GetBeside(square).Except(place.Squares).ToList();
 
             Assert.Contains(square, place.Squares.Except(place.Stairs));
-            Assert.Contains(place.Entries, entry => entry.AnyOf.Contains(light.Item));
+            Assert.Contains(place.Entries, entry => TestRooms.GetItems(entry).Contains(light.Item));
             Assert.True(light.Item switch
             {
                 "surface_light" => isOnTable,
@@ -116,7 +116,7 @@ public class LightPlacingServiceTests
     {
         Assert.InRange(place.Lights.Count, 0, (int)Math.Ceiling(place.Squares.Count * (place.Coverage.Max ?? 0) / 100.0));
         Assert.All(place.Entries, entry =>
-            Assert.False(place.Lights.Count(light => entry.AnyOf.Contains(light.Item)) > entry.Count.Max, place.Name));
+            Assert.False(place.Lights.Count(light => TestRooms.GetItems(entry).Contains(light.Item)) > entry.Count.Max, place.Name));
     });
 
     [Fact]
@@ -310,7 +310,7 @@ public class LightPlacingServiceTests
         PlannedCorridor hallway = new() { Squares = squares, WallSquares = SquareGeometry.GetWallSquares(squares) };
         TypeRules rules = new()
         {
-            HallwayLights = [new ObjectEntry { AnyOf = ["lamp"], Weight = 1 }],
+            HallwayLights = [new ObjectEntry { Item = "lamp", Weight = 1 }],
             HallwayLightCoverage = new IntRange { Min = 7, Max = 7 }
         };
 
@@ -434,9 +434,9 @@ public class LightPlacingServiceTests
             new RoomRules
             {
                 Purpose = "Den",
-                Objects = furniture.Select(item => new ObjectEntry { AnyOf = [item], Count = new IntRange { Min = 1, Max = 1 } }).ToList(),
+                Objects = furniture.Select(item => new ObjectEntry { Item = item, Count = new IntRange { Min = 1, Max = 1 } }).ToList(),
                 Lights = objects.Where(item => item.Value.Layer == ObjectLayer.Lighting)
-                    .Select(item => new ObjectEntry { AnyOf = [item.Key], Weight = 1 }).ToList(),
+                    .Select(item => new ObjectEntry { Item = item.Key, Weight = 1 }).ToList(),
                 LightCoverage = coverage
             }
         ]

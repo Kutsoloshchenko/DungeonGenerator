@@ -47,21 +47,21 @@ internal static class StandardObjects
         Doors = ["secret_door"],
         Objects =
         [
-            new ObjectEntry { AnyOf = ["storage"], Count = new IntRange { Min = 1, Max = 2 }, Weight = 1 },
-            new ObjectEntry { AnyOf = ["standing_surface"], Count = new IntRange { Max = 1 }, Weight = 1 }
+            new ObjectEntry { Item = "storage", Count = new IntRange { Min = 1, Max = 2 }, Weight = 1 },
+            new ObjectEntry { Item = "standing_surface", Count = new IntRange { Max = 1 }, Weight = 1 }
         ],
         Fullness = new IntRange { Min = 15, Max = 35 },
         Lights =
         [
-            new ObjectEntry { AnyOf = ["surface_light"], Weight = 2 },
-            new ObjectEntry { AnyOf = ["wall_light"], Weight = 3 }
+            new ObjectEntry { Item = "surface_light", Weight = 2 },
+            new ObjectEntry { Item = "wall_light", Weight = 3 }
         ],
         LightCoverage = new IntRange { Min = 0, Max = 6 },
         Clutter =
         [
-            new ObjectEntry { AnyOf = ["scientific_clutter"], Weight = 1 },
-            new ObjectEntry { AnyOf = ["weapon_clutter"], Weight = 1 },
-            new ObjectEntry { AnyOf = ["evil_clutter"], Weight = 1 }
+            new ObjectEntry { Item = "scientific_clutter", Weight = 1 },
+            new ObjectEntry { Item = "weapon_clutter", Weight = 1 },
+            new ObjectEntry { Item = "evil_clutter", Weight = 1 }
         ],
         ClutterFullness = new IntRange { Min = 40, Max = 65 }
     };

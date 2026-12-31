@@ -34,14 +34,16 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal([(1, 25), (2, 60), (3, 15)], bedroom.WindowSizes.Select(size => (size.Size, size.Weight)));
         Assert.Equal((0, null), (bedroom.OnFloors.Min, bedroom.OnFloors.Max));
         Assert.Equal((25, 45), (bedroom.Fullness.Min, bedroom.Fullness.Max));
-        Assert.Equal(["single_sleeping_spot", "double_sleeping_spot"], bedroom.Objects[0].AnyOf);
+        Assert.Equal([("single_sleeping_spot", 1), ("double_sleeping_spot", 1)],
+            bedroom.Objects[0].AnyOf.Select(choice => (choice.Item, choice.Weight)));
         Assert.Equal((1, 2), (bedroom.Objects[0].Count.Min, bedroom.Objects[0].Count.Max));
-        Assert.Equal(["bedside_surface"], Assert.Single(bedroom.Objects[0].Children).AnyOf);
-        Assert.Empty(bedroom.Objects[1].Children);
+        Assert.All(bedroom.Objects[0].AnyOf, choice => Assert.Equal("bedside_surface", Assert.Single(choice.Children).Item));
+        Assert.Equal("storage", bedroom.Objects[1].Item);
+        Assert.Equal("single_sitting_spot", Assert.Single(rules.GetRoom("DiningRoom").Objects[0].Children).Item);
         Assert.Equal((0, 30), (rules.HallwayFullness.Min, rules.HallwayFullness.Max));
         Assert.Equal(6, rules.HallwayObjects.Count);
         Assert.Equal([("surface_light", 5), ("standing_light", 4), ("wall_light", 1)],
-            bedroom.Lights.Select(entry => (entry.AnyOf[0], entry.Weight)));
+            bedroom.Lights.Select(entry => (entry.Item, entry.Weight)));
         Assert.Equal((3, 6), (bedroom.LightCoverage.Min, bedroom.LightCoverage.Max));
         Assert.Equal((4, 10), (rules.HallwayLightCoverage.Min, rules.HallwayLightCoverage.Max));
     }
@@ -77,8 +79,9 @@ public sealed class RuleLoaderTests : IDisposable
             .Select(type => RuleLoader.Load(1, type, RulesFolder.Shipped).Rules)
             .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects.Concat(room.Lights).Concat(room.Clutter))
                 .Concat(rules.HallwayObjects).Concat(rules.HallwayLights).Concat(rules.HallwayClutter))
-            .SelectMany(entry => entry.Children.Prepend(entry))
-            .SelectMany(entry => entry.AnyOf);
+            .SelectMany(entry => entry.Choices)
+            .SelectMany(choice => choice.Children.SelectMany(child => child.Choices).Prepend(choice))
+            .Select(choice => choice.Item);
         Assert.Empty(used.Except(objects.Keys));
     }
 

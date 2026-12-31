@@ -71,7 +71,7 @@ public class FurniturePlacingServiceTests
             plan.Stairs.Where(end => end.Floor == floor && squares.Overlaps(end.Squares)).ToList();
 
         static List<ObjectEntry> GetFurniture(List<ObjectEntry> entries) =>
-            entries.Where(entry => Shipped[entry.AnyOf[0]].Layer is ObjectLayer.Furniture or ObjectLayer.WallItems).ToList();
+            entries.Where(entry => Shipped[entry.Choices[0].Item].Layer is ObjectLayer.Furniture or ObjectLayer.WallItems).ToList();
     }
 
     private static void ClearFurniture(MapPlan plan)
@@ -110,7 +110,7 @@ public class FurniturePlacingServiceTests
             }
             else
             {
-                Assert.Contains(place.Entries, entry => entry.AnyOf.Contains(placed.Item)
+                Assert.Contains(place.Entries, entry => TestRooms.GetItems(entry).Contains(placed.Item)
                     && placed.Squares.Count >= entry.Size.Min && placed.Squares.Count <= entry.Size.Max);
             }
         }));
@@ -205,9 +205,9 @@ public class FurniturePlacingServiceTests
         int missing = 0;
 
         // A room can have two entries for the same objects, such as a large and a small table.
-        foreach (var entries in place.Entries.GroupBy(entry => string.Join(" or ", entry.AnyOf)))
+        foreach (var entries in place.Entries.GroupBy(entry => string.Join(" or ", TestRooms.GetItems(entry))))
         {
-            int count = place.Objects.Count(placed => entries.First().AnyOf.Contains(placed.Item));
+            int count = place.Objects.Count(placed => TestRooms.GetItems(entries.First()).Contains(placed.Item));
             Assert.True(count <= entries.Sum(entry => (long)(entry.Count.Max ?? int.MaxValue)), $"{place.Name}, {entries.Key}");
 
             if (count < entries.Sum(entry => entry.Count.Min ?? 0))
@@ -226,7 +226,7 @@ public class FurniturePlacingServiceTests
     {
         // The children of required objects count as required.
         int required = place.Entries.Sum(entry =>
-            (entry.Count.Min ?? 0) * (1 + entry.Children.Sum(child => child.Count.Max ?? child.Count.Min ?? 0)));
+            (entry.Count.Min ?? 0) * (1 + entry.Choices.Max(choice => choice.Children.Sum(child => child.Count.Max ?? child.Count.Min ?? 0))));
         int covered = place.Objects.Sum(placed => placed.Squares.Count);
 
         Assert.True(place.Objects.Count <= required || covered * 100 <= place.Fullness.Max * place.Squares.Count, place.Name);
@@ -338,9 +338,11 @@ public class FurniturePlacingServiceTests
     [InlineData(2, null, new[] { 2 })] // No Max is the same as the Min.
     public void Children_stand_fully_beside_their_parent_and_within_their_count(int min, int? max, int[] expected)
     {
-        ObjectEntry table = MakeEntry(["standing_surface"]);
-        table.Size = new IntRange { Min = 4, Max = 4 };
-        table.Children = [new() { AnyOf = ["double_sitting_spot"], Count = new IntRange { Min = min, Max = max } }];
+        ObjectEntry table = new()
+        {
+            Item = "standing_surface", Count = new IntRange { Min = 1, Max = 1 }, Size = new IntRange { Min = 4, Max = 4 },
+            Children = [new() { Item = "double_sitting_spot", Count = new IntRange { Min = min, Max = max } }]
+        };
 
         List<List<PlannedObject>> rooms = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 10)), Shipped, table)
             .Select(result => result.Objects).ToList();
@@ -359,8 +361,8 @@ public class FurniturePlacingServiceTests
     {
         ObjectEntry table = new()
         {
-            AnyOf = ["standing_surface"], Count = new IntRange { Max = 1 }, Weight = 1, Size = new IntRange { Min = 2, Max = 2 },
-            Children = [new() { AnyOf = ["single_sitting_spot"], Count = new IntRange { Min = 1, Max = 4 } }]
+            Item = "standing_surface", Count = new IntRange { Max = 1 }, Weight = 1, Size = new IntRange { Min = 2, Max = 2 },
+            Children = [new() { Item = "single_sitting_spot", Count = new IntRange { Min = 1, Max = 4 } }]
         };
 
         List<int> counts = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), Shipped, new IntRange { Min = fullness, Max = fullness }, table)
@@ -369,14 +371,67 @@ public class FurniturePlacingServiceTests
         Assert.Equal((Math.Min(mostObjects, 2), mostObjects), (counts.Min(), counts.Max()));
     }
 
+    [Fact]
+    public void Each_kind_of_an_entry_has_its_own_weight_and_children()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["bed"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(2, 2) },
+            ["mat"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 2) },
+            ["box"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) },
+            ["lamp"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
+        };
+        ObjectEntry entry = MakeEntry([]);
+        entry.AnyOf =
+        [
+            new() { Item = "bed", Weight = 4, Children = [new() { Item = "box", Count = new IntRange { Min = 2 } }] },
+            new() { Item = "mat", Children = [new() { Item = "lamp", Count = new IntRange { Min = 1 } }] }
+        ];
+
+        List<string> rooms = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 6, 6)), objects, entry)
+            .Select(result => string.Join(" ", result.Objects.Select(placed => placed.Item))).ToList();
+
+        Assert.Equal(["bed box box", "mat lamp"], rooms.Distinct().Order());
+        Assert.InRange(rooms.Count(room => room == "bed box box"), 32, 48);
+    }
+
+    /// <summary>
+    /// 6 of the 25 squares can be covered. The pole would take all of them, but is too long for the room. So the box is
+    /// always used, and has to leave 3 squares for its stools, also if the pole was rolled first.
+    /// </summary>
+    [Fact]
+    public void Squares_are_kept_for_the_children_of_the_kind_that_is_placed()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["pole"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 6) },
+            ["box"] = new() { Layer = ObjectLayer.Furniture, Likes = { ["wall"] = -1 } },
+            ["stool"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
+        };
+        ObjectEntry entry = new()
+        {
+            AnyOf = [new() { Item = "pole" }, new() { Item = "box", Children = [new() { Item = "stool", Count = new IntRange { Min = 3 } }] }],
+            Count = new IntRange { Max = 1 }, Weight = 1, Size = new IntRange { Min = 1, Max = 6 }
+        };
+
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, new IntRange { Min = 24, Max = 24 }, entry), result =>
+        {
+            Assert.Equal(["box", "stool", "stool", "stool"], result.Objects.Select(placed => placed.Item));
+            Assert.InRange(result.Objects[0].Squares.Count, 1, 3);
+        });
+    }
+
     /// <summary>Two squares, and one of them has to stay open.</summary>
     [Theory]
     [InlineData(2, true)]
     [InlineData(0, false)]
     public void Only_required_children_without_a_place_give_a_warning(int min, bool hasWarning)
     {
-        ObjectEntry table = MakeEntry(["standing_surface"]);
-        table.Children = [new() { AnyOf = ["single_sitting_spot"], Count = new IntRange { Min = min, Max = 2 } }];
+        ObjectEntry table = new()
+        {
+            Item = "standing_surface", Count = new IntRange { Min = 1, Max = 1 },
+            Children = [new() { Item = "single_sitting_spot", Count = new IntRange { Min = min, Max = 2 } }]
+        };
 
         Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 2, 1)), Shipped, table), result => Assert.Equal(
             hasWarning
@@ -421,8 +476,8 @@ public class FurniturePlacingServiceTests
         };
         ObjectEntry[] entries =
         [
-            new() { AnyOf = ["often"], Weight = 9 }, new() { AnyOf = ["rare"], Weight = 1 },
-            new() { AnyOf = ["never"] }, new() { AnyOf = ["clutter"], Weight = 100 }
+            new() { Item = "often", Weight = 9 }, new() { Item = "rare", Weight = 1 },
+            new() { Item = "never" }, new() { Item = "clutter", Weight = 100 }
         ];
 
         // 40% of the 25 squares.
@@ -446,7 +501,7 @@ public class FurniturePlacingServiceTests
 
         // The large one covers 36% of the 25 squares, so the fullness is from 36% to 60%.
         List<int> covered = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, new IntRange { Min = 0, Max = 60 },
-                MakeEntry(["large"]), new ObjectEntry { AnyOf = ["small"], Weight = 1 })
+                MakeEntry(["large"]), new ObjectEntry { Item = "small", Weight = 1 })
             .Select(result => result.Objects.Sum(placed => placed.Squares.Count)).ToList();
 
         Assert.Equal((9, 15), (covered.Min(), covered.Max()));
@@ -469,8 +524,8 @@ public class FurniturePlacingServiceTests
 
         // 20% of the 25 squares is 5, and the bed takes 4 of them.
         Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, new IntRange { Min = 20, Max = 20 },
-                MakeEntry(["bed"]), new ObjectEntry { AnyOf = ["bench", "table"], Size = size, Weight = 100 },
-                new ObjectEntry { AnyOf = ["bench", "table", "chair"], Size = size, Weight = 1 }),
+                MakeEntry(["bed"]), new ObjectEntry { AnyOf = [new() { Item = "bench" }, new() { Item = "table" }], Size = size, Weight = 100 },
+                new ObjectEntry { AnyOf = [new() { Item = "bench" }, new() { Item = "table" }, new() { Item = "chair" }], Size = size, Weight = 1 }),
             result => Assert.Equal(["bed", "chair"], result.Objects.Select(placed => placed.Item)));
     }
 
@@ -481,7 +536,7 @@ public class FurniturePlacingServiceTests
 
         // 12% of the 25 squares is 3.
         List<List<int>> rooms = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, new IntRange { Min = 12, Max = 12 },
-                new ObjectEntry { AnyOf = ["box"], Size = new IntRange { Min = 1, Max = 9 }, Weight = 1 })
+                new ObjectEntry { Item = "box", Size = new IntRange { Min = 1, Max = 9 }, Weight = 1 })
             .Select(result => result.Objects.Select(placed => placed.Squares.Count).ToList()).ToList();
 
         Assert.All(rooms, sizes => Assert.Equal(3, sizes.Sum()));
@@ -542,7 +597,7 @@ public class FurniturePlacingServiceTests
         PlannedStairs ladder = new() { Item = "ladder_up", Squares = [new(0, 0)] };
         MapPlan plan = new() { Rooms = [TestRooms.MakeRoom(new(0, 0, 3, 3))], Stairs = [ladder] };
 
-        Assert.All(PlaceInPlan(plan, objects, new IntRange { Min = 100, Max = 100 }, new ObjectEntry { AnyOf = ["mat"], Weight = 1 }), result =>
+        Assert.All(PlaceInPlan(plan, objects, new IntRange { Min = 100, Max = 100 }, new ObjectEntry { Item = "mat", Weight = 1 }), result =>
         {
             // Everything else is covered, apart from the ladder itself.
             List<Point> covered = result.Objects[0].SelectMany(placed => placed.Squares).ToList();
@@ -613,7 +668,7 @@ public class FurniturePlacingServiceTests
 
         // 40% of the 25 squares is 10. The pole is too long for the room.
         Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, new IntRange { Min = 40, Max = 40 },
-                new ObjectEntry { AnyOf = ["pole"], Weight = 100 }, new ObjectEntry { AnyOf = ["stool"], Weight = 1 }),
+                new ObjectEntry { Item = "pole", Weight = 100 }, new ObjectEntry { Item = "stool", Weight = 1 }),
             result => Assert.Equal(10, result.Objects.Count(placed => placed.Item == "stool")));
     }
 
@@ -624,7 +679,7 @@ public class FurniturePlacingServiceTests
 
         // A box of 3 or 4 squares would close this room.
         List<int> sizes = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 2, 2)), objects, new IntRange { Min = 100, Max = 100 },
-                new ObjectEntry { AnyOf = ["box"], Size = new IntRange { Min = 1, Max = 4 }, Weight = 1 })
+                new ObjectEntry { Item = "box", Size = new IntRange { Min = 1, Max = 4 }, Weight = 1 })
             .Select(result => result.Objects.FirstOrDefault()?.Squares.Count ?? 0).ToList();
 
         Assert.Equal([1, 2], sizes.Distinct().Order());
@@ -645,7 +700,10 @@ public class FurniturePlacingServiceTests
     /// <summary>For the rooms of <see cref="PlaceOne"/>.</summary>
     private static bool IsAtWall(Point square) => square.X is 0 or 4 || square.Y is 0 or 4;
 
-    private static ObjectEntry MakeEntry(List<string> anyOf) => new() { AnyOf = anyOf, Count = new IntRange { Min = 1, Max = 1 } };
+    private static ObjectEntry MakeEntry(List<string> anyOf) => new()
+    {
+        AnyOf = anyOf.Select(item => new ObjectChoice { Item = item }).ToList(), Count = new IntRange { Min = 1, Max = 1 }
+    };
 
 
     private static List<(List<PlannedObject> Objects, List<string> Warnings)> PlaceInRoom(

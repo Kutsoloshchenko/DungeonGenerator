@@ -35,20 +35,20 @@
       "LongSide": { "Min": 5, "Max": 9 },
       "Shapes": ["Rectangle", "Round", "Cave"],
       "Objects": [
-        { "AnyOf": ["standing_surface"], "Weight": 1 },
-        { "AnyOf": ["single_sitting_spot"], "Weight": 1 },
-        { "AnyOf": ["storage"], "Weight": 1 },
-        { "AnyOf": ["passable_decoration"], "Weight": 1 },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1 }
+        { "Item": "standing_surface", "Weight": 1 },
+        { "Item": "single_sitting_spot", "Weight": 1 },
+        { "Item": "storage", "Weight": 1 },
+        { "Item": "passable_decoration", "Weight": 1 },
+        { "Item": "blocking_decoration", "Weight": 1 }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
       "Lights": [
-        { "AnyOf": ["standing_light"], "Weight": 1 },
-        { "AnyOf": ["wall_light"], "Weight": 1 }
+        { "Item": "standing_light", "Weight": 1 },
+        { "Item": "wall_light", "Weight": 1 }
       ],
       "LightCoverage": { "Min": 0, "Max": 6 },
       "Clutter": [
-        { "AnyOf": ["general_clutter"], "Weight": 1 }
+        { "Item": "general_clutter", "Weight": 1 }
       ],
       "ClutterFullness": { "Min": 10, "Max": 25 }
     }

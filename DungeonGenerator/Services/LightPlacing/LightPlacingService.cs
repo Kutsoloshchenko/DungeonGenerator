@@ -76,10 +76,10 @@ internal sealed class LightPlacingService(
     {
         List<Point> lights = room.LightSquares.ToList();
         var options = (from entry in entries
-                       from item in entry.AnyOf
-                       let places = room.GetLightPlaces(item, zone).Where(option => IsFarEnough(option.Place)).ToList()
+                       from choice in entry.Choices
+                       let places = room.GetLightPlaces(choice.Item, zone).Where(option => IsFarEnough(option.Place)).ToList()
                        where places.Count > 0
-                       select (Entry: entry, Places: places)).ToLookup(option => option.Entry, option => option.Places);
+                       select (Entry: entry, Choice: choice, Places: places)).ToLookup(option => option.Entry);
 
         if (options.Count == 0)
         {
@@ -87,7 +87,7 @@ internal sealed class LightPlacingService(
         }
 
         ObjectEntry picked = random.PickWeighted(options.Select(option => option.Key).ToList(), entry => entry.Weight);
-        FurniturePlace best = random.Pick(options[picked].ToList())
+        FurniturePlace best = random.PickWeighted(options[picked].ToList(), option => option.Choice.Weight).Places
             .OrderByDescending(option => option.Points).ThenBy(_ => random.NextUInt64()).First().Place;
         return (picked, best);
 

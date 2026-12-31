@@ -52,7 +52,7 @@ internal sealed class FurniturePlacingService(
 
         // Clutter has its own step after the furniture.
         foreach (ObjectEntry entry in entries.Where(entry =>
-            entry.AnyOf.TrueForAll(item => objects[item].Layer is ObjectLayer.Furniture or ObjectLayer.WallItems)))
+            entry.Choices.TrueForAll(choice => objects[choice.Item].Layer is ObjectLayer.Furniture or ObjectLayer.WallItems)))
         {
             counts[entry] = PlaceRequired(room, entry, random);
         }
@@ -70,7 +70,7 @@ internal sealed class FurniturePlacingService(
         {
             if (!PlaceWithChildren(room, entry, int.MaxValue, random))
             {
-                Warnings.Add($"{room.Name} has {count} instead of {required} {string.Join(" or ", entry.AnyOf)}, "
+                Warnings.Add($"{room.Name} has {count} instead of {required} {GetNames(entry)}, "
                     + "because there is no place for more.");
                 return count;
             }
@@ -99,8 +99,7 @@ internal sealed class FurniturePlacingService(
         while (room.CoveredSquares < limit)
         {
             int left = limit - room.CoveredSquares;
-            entries.RemoveAll(entry => counts[entry] >= entry.Count.Max
-                || GetSmallEnough(entry, left - GetSquaresForChildren(entry)).Count == 0);
+            entries.RemoveAll(entry => counts[entry] >= entry.Count.Max || GetSmallEnough(entry, left).Count == 0);
 
             if (entries.Count == 0)
             {
@@ -125,17 +124,17 @@ internal sealed class FurniturePlacingService(
     /// <returns>Whether there was a place for the object, even if there was none for its children.</returns>
     private bool PlaceWithChildren(FurnishedRoom room, ObjectEntry entry, int limit, SeededRandom random)
     {
-        // Kept for the required children that are not placed yet.
-        int reserved = GetSquaresForChildren(entry);
-
-        if (FindPlace(room, entry, limit - room.CoveredSquares - reserved, random) is not { } parent)
+        if (FindPlace(room, entry, limit - room.CoveredSquares, random) is not (ObjectChoice placed, FurniturePlace parent))
         {
             return false;
         }
 
         room.Add(parent);
 
-        foreach (ObjectEntry child in entry.Children)
+        // Kept for the required children that are not placed yet.
+        int reserved = GetSquaresForChildren(placed);
+
+        foreach (ObjectEntry child in placed.Children)
         {
             int required = child.Count.Min ?? 0;
             int wanted = random.NextInt(required, child.Count.Max ?? required);
@@ -145,12 +144,12 @@ internal sealed class FurniturePlacingService(
                 reserved -= count < required ? GetSmallestSize(child) : 0;
                 int left = limit - room.CoveredSquares - reserved;
 
-                if (GetSmallestSize(child) > left || FindPlace(room, child, left, random, parent.Squares) is not { } place)
+                if (GetSmallestSize(child) > left || FindPlace(room, child, left, random, parent.Squares) is not (_, FurniturePlace place))
                 {
                     if (count < required)
                     {
                         Warnings.Add($"{room.Name} has a {parent.Item} with {count} instead of {required} "
-                            + $"{string.Join(" or ", child.AnyOf)}, because there is no place for more.");
+                            + $"{GetNames(child)}, because there is no place for more.");
                     }
 
                     break;
@@ -167,31 +166,48 @@ internal sealed class FurniturePlacingService(
     /// Finds the best place for an object of a rolled kind and size. If it does not fit, smaller sizes are tried first,
     /// and then the other kinds of the entry.
     /// </summary>
-    /// <param name="maxSquares">Larger kinds and sizes are not tried. At least one kind has to be small enough.</param>
+    /// <param name="maxSquares">
+    /// For the object and its required children. Larger kinds and sizes are not tried. At least one kind has to be small enough.
+    /// </param>
     /// <param name="parent">The squares of the parent, if the object is a child.</param>
-    private FurniturePlace? FindPlace(
+    private (ObjectChoice Choice, FurniturePlace Place)? FindPlace(
         FurnishedRoom room, ObjectEntry entry, int maxSquares, SeededRandom random, List<Point>? parent = null)
     {
-        List<string> items = GetSmallEnough(entry, maxSquares);
-        string rolled = random.Pick(items);
+        List<ObjectChoice> choices = GetSmallEnough(entry, maxSquares);
+        ObjectChoice rolled = random.PickWeighted(choices, choice => choice.Weight);
         int smallest = entry.Size.Min ?? 1;
-        int size = random.NextInt(smallest, Math.Clamp(maxSquares, smallest, entry.Size.Max ?? smallest));
+        int size = random.NextInt(
+            smallest, Math.Clamp(maxSquares - GetSquaresForChildren(rolled), smallest, entry.Size.Max ?? smallest));
 
-        return (from item in items.OrderBy(item => item != rolled)
-                from less in Enumerable.Range(0, size - smallest + 1)
-                select room.FindPlace(item, size - less, random, parent)).FirstOrDefault(place => place is not null);
+        foreach (ObjectChoice choice in choices.OrderBy(choice => choice != rolled))
+        {
+            for (int squares = size; squares >= smallest; squares--)
+            {
+                // Another kind can need more squares for its children than the rolled one.
+                if (GetSquares(choice, squares) <= maxSquares && room.FindPlace(choice.Item, squares, random, parent) is { } place)
+                {
+                    return (choice, place);
+                }
+            }
+        }
+
+        return null;
     }
 
-    /// <summary>The kinds of an entry that can have this many squares or fewer.</summary>
-    private List<string> GetSmallEnough(ObjectEntry entry, int maxSquares) =>
-        entry.AnyOf.Where(item => GetSmallestSize(entry, item) <= maxSquares).ToList();
+    /// <summary>The kinds of an entry that need this many squares or fewer, together with their required children.</summary>
+    private List<ObjectChoice> GetSmallEnough(ObjectEntry entry, int maxSquares) =>
+        entry.Choices.Where(choice => GetSquares(choice, entry.Size.Min ?? 1) <= maxSquares).ToList();
 
     /// <summary>The fewest squares that the required children of one object need.</summary>
-    private int GetSquaresForChildren(ObjectEntry entry) =>
-        entry.Children.Sum(child => (child.Count.Min ?? 0) * GetSmallestSize(child));
+    private int GetSquaresForChildren(ObjectChoice choice) =>
+        choice.Children.Sum(child => (child.Count.Min ?? 0) * GetSmallestSize(child));
 
-    private int GetSmallestSize(ObjectEntry entry) => entry.AnyOf.Min(item => GetSmallestSize(entry, item));
+    private int GetSmallestSize(ObjectEntry entry) => entry.Choices.Min(choice => GetSquares(choice, entry.Size.Min ?? 1));
 
-    private int GetSmallestSize(ObjectEntry entry, string item) =>
-        objects[item].FixedSize is { } size ? size.Width * size.Height : entry.Size.Min ?? 1;
+    /// <summary>The squares of an object and the fewest that its required children need.</summary>
+    /// <param name="size">How many squares the object has, if its size is not fixed.</param>
+    private int GetSquares(ObjectChoice choice, int size) =>
+        (objects[choice.Item].FixedSize is { } known ? known.Width * known.Height : size) + GetSquaresForChildren(choice);
+
+    private static string GetNames(ObjectEntry entry) => string.Join(" or ", entry.Choices.Select(choice => choice.Item));
 }

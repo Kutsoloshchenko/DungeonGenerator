@@ -45,7 +45,7 @@ internal sealed class RulesFolder : IDisposable
               "ShortSide": { "Min": 3, "Max": 6 },
               "LongSide": { "Min": 6, "Max": 12 },
               "Shapes": ["Rectangle", "Round"],
-              "Objects": [{ "AnyOf": ["storage"], "Count": { "Min": 2 } }]
+              "Objects": [{ "Item": "storage", "Count": { "Min": 2 } }]
             }
           ]
         }

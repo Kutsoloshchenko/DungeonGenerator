@@ -17,6 +17,9 @@ internal static class TestRooms
         };
     }
 
+    /// <summary>The IDs that an entry can be.</summary>
+    public static List<string> GetItems(ObjectEntry entry) => entry.Choices.Select(choice => choice.Item).ToList();
+
     /// <summary>The furniture of a room or hallway, and then what hangs on its walls.</summary>
     public static List<PlannedObject> GetFurniture(Dictionary<ObjectLayer, List<PlannedObject>> objects) =>
         [.. objects[ObjectLayer.Furniture], .. objects[ObjectLayer.WallItems]];

@@ -86,7 +86,7 @@ public class ClutterPlacingServiceTests
             Assert.Empty(place.GetClutter(isOnTable: true).Except(place.Tables));
             Assert.Empty(place.GetClutter(isOnTable: false).Except(place.Floor));
             Assert.Equal(place.Clutter.Count, place.Clutter.SelectMany(placed => placed.Squares).Distinct().Count());
-            Assert.Empty(place.Clutter.Select(placed => placed.Item).Except(place.Entries.SelectMany(entry => entry.AnyOf)));
+            Assert.Empty(place.Clutter.Select(placed => placed.Item).Except(place.Entries.SelectMany(entry => TestRooms.GetItems(entry))));
         });
 
         // The houses show both.
@@ -124,7 +124,7 @@ public class ClutterPlacingServiceTests
 
         Assert.All(PlaceInRoom(room, 100), Assert.Empty);
         Assert.All(PlaceInRoom(room, 100, MakeEntry("shelf_cup")), Assert.Empty);
-        Assert.All(PlaceInRoom(room, 100, new ObjectEntry { AnyOf = ["bone"] }), Assert.Empty); // Its weight is 0.
+        Assert.All(PlaceInRoom(room, 100, new ObjectEntry { Item = "bone" }), Assert.Empty); // Its weight is 0.
     }
 
     /// <summary>There is no shelf, so only the other kind of the entry has a place.</summary>
@@ -132,6 +132,16 @@ public class ClutterPlacingServiceTests
     public void An_entry_is_used_as_long_as_one_of_its_kinds_has_a_place() =>
         Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), 100, MakeEntry("shelf_cup", "cup")), clutter =>
             Assert.Equal(["cup", "cup", "cup"], clutter.Select(placed => placed.Item)));
+
+    [Fact]
+    public void The_kinds_of_an_entry_are_rolled_by_weight()
+    {
+        ObjectEntry entry = new() { AnyOf = [new() { Item = "bone", Weight = 9 }, new() { Item = "stone" }], Weight = 1 };
+
+        // 26 squares in each of the 50 rooms.
+        List<PlannedObject> clutter = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), 100, entry).SelectMany(placed => placed).ToList();
+        Assert.InRange(clutter.Count(placed => placed.Item == "bone"), 1130, 1210);
+    }
 
     /// <summary>The bone and the stone dislike any clutter on the floor. Two pieces are placed in a row of 5 squares.</summary>
     [Fact]
@@ -192,7 +202,10 @@ public class ClutterPlacingServiceTests
         ["stone"] = new() { Layer = ObjectLayer.Clutter, FixedSize = new(1, 1), Likes = { ["clutter"] = -1 } }
     };
 
-    private static ObjectEntry MakeEntry(params string[] anyOf) => new() { AnyOf = [.. anyOf], Weight = 1 };
+    private static ObjectEntry MakeEntry(params string[] anyOf) => new()
+    {
+        AnyOf = anyOf.Select(item => new ObjectChoice { Item = item }).ToList(), Weight = 1
+    };
 
     /// <summary>The rules for a room with one table and a light on it.</summary>
     private static TypeRules MakeRules(int fullness, params ObjectEntry[] clutter) => new()
@@ -202,7 +215,7 @@ public class ClutterPlacingServiceTests
             new RoomRules
             {
                 Purpose = "Den",
-                Objects = [new ObjectEntry { AnyOf = ["table"], Count = new IntRange { Min = 1, Max = 1 } }],
+                Objects = [new ObjectEntry { Item = "table", Count = new IntRange { Min = 1, Max = 1 } }],
                 Lights = [MakeEntry("candle")],
                 LightCoverage = new IntRange { Min = 1, Max = 1 },
                 Clutter = [.. clutter],

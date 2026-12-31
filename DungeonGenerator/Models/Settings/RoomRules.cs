@@ -81,13 +81,13 @@ public sealed class RoomRules
     /// <summary>How much of the room is covered by objects, in percent of all its squares.</summary>
     public IntRange Fullness { get; set; } = new();
 
-    /// <summary>The kinds of lights. Only AnyOf, Weight and the Max of Count are used.</summary>
+    /// <summary>The kinds of lights. Children and Size are not used, and only the Max of Count.</summary>
     public List<ObjectEntry> Lights { get; set; } = [];
 
     /// <summary>How many lights the room has, in percent of all its squares. Empty means none.</summary>
     public IntRange LightCoverage { get; set; } = new();
 
-    /// <summary>The kinds of clutter, on tables and on the floor. Only AnyOf and Weight are used.</summary>
+    /// <summary>The kinds of clutter, on tables and on the floor. Children, Count and Size are not used.</summary>
     public List<ObjectEntry> Clutter { get; set; } = [];
 
     /// <summary>

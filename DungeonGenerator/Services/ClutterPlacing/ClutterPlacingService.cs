@@ -28,7 +28,7 @@ internal sealed class ClutterPlacingService(
         int min = fullness.Min ?? 0;
         int percent = random.NextInt(min, fullness.Max ?? min);
         ILookup<bool, ObjectEntry> byPlace = entries.Where(entry => entry.Weight > 0)
-            .ToLookup(entry => entry.AnyOf.TrueForAll(item => objects[item].StandsOn.Count > 0));
+            .ToLookup(entry => entry.Choices.TrueForAll(choice => objects[choice.Item].StandsOn.Count > 0));
 
         Fill(room, byPlace[true].ToList(), percent, random);
         Fill(room, byPlace[false].ToList(), percent, random);
@@ -38,14 +38,23 @@ internal sealed class ClutterPlacingService(
     /// <param name="entries">Only the ones for tables, or only the ones for the floor.</param>
     private static void Fill(FurnishedRoom room, List<ObjectEntry> entries, int percent, SeededRandom random)
     {
+        int usable = entries.SelectMany(entry => entry.Choices).SelectMany(choice => room.GetFree(choice.Item)).Distinct().Count();
+
         // Rounded up.
-        int left = (entries.SelectMany(entry => entry.AnyOf).SelectMany(room.GetFree).Distinct().Count() * percent + 99) / 100;
+        int left = (usable * percent + 99) / 100;
 
         while (left > 0 && entries.Count > 0)
         {
             ObjectEntry picked = random.PickWeighted(entries, entry => entry.Weight);
-            FurniturePlace? place = picked.AnyOf.OrderBy(_ => random.NextUInt64())
-                .Select(item => room.FindPlace(item, 1, random)).FirstOrDefault(place => place is not null);
+            List<ObjectChoice> choices = [.. picked.Choices];
+            FurniturePlace? place = null;
+
+            while (place is null && choices.Count > 0)
+            {
+                ObjectChoice rolled = random.PickWeighted(choices, choice => choice.Weight);
+                place = room.FindPlace(rolled.Item, 1, random);
+                choices.Remove(rolled);
+            }
 
             if (place is null)
             {
