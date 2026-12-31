@@ -19,6 +19,16 @@
     { "Weight": 35, "Min": 1, "Max": 1 },
     { "Weight": 15, "Min": 2, "Max": 2 }
   ],
+  "NumberOfFloorSecrets": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfWallSecrets": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
   "CorridorWidth": { "Min": 1, "Max": 3 },
   "HallwayWidth": { "Min": 3, "Max": 3 },
   "PreferHallways": true,

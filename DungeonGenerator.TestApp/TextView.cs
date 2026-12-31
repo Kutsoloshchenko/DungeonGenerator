@@ -130,6 +130,7 @@ internal static class TextView
         AddObjects(text, plan, floor, squares, Symbols, ObjectLayer.Furniture, ObjectLayer.WallItems);
         AddObjects(text, plan, floor, squares, "!$&*?@~^", ObjectLayer.Clutter);
         AddObjects(text, plan, floor, squares, "123456789", ObjectLayer.Lighting);
+        AddObjects(text, plan, floor, squares, "xy", ObjectLayer.Secrets);
         AddRows(text, squares);
     }
 

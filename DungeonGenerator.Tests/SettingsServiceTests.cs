@@ -38,6 +38,8 @@ public sealed class SettingsServiceTests : IDisposable
             NumberOfRooms = -1,
             NumberOfSecretRooms = -1,
             NumberOfSecretPaddings = -1,
+            NumberOfFloorSecrets = -1,
+            NumberOfWallSecrets = -1,
             MapHorizontalSize = -1,
             MapVerticalSize = -1,
             MaxCorridorWidth = -1,

@@ -29,6 +29,12 @@ public sealed class TypeRules
     /// </summary>
     public List<RoomCountGroup> NumberOfSecretPaddings { get; set; } = [];
 
+    /// <summary>Groups of counts for secret niches under the floor, for the whole map. Empty means none.</summary>
+    public List<RoomCountGroup> NumberOfFloorSecrets { get; set; } = [];
+
+    /// <summary>Groups of counts for secret niches in the walls, for the whole map. Empty means none.</summary>
+    public List<RoomCountGroup> NumberOfWallSecrets { get; set; } = [];
+
     /// <summary>
     /// How wide corridors are, without walls. A missing Min means 1, and a missing Max means the same as Min.
     /// </summary>

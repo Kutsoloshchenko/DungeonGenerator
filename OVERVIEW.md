@@ -34,6 +34,7 @@ The short version:
 - **Doors have space to open.** In both rooms, nothing that blocks the way stands on the squares to the left and right of a door. This does not count for open doorways and secret doors. If you have your own `Objects.json`, add `"KeepsSidesOpen": true` to `door`, `double_door` and `gate`. Without it, furniture can stand there as before.
 - **A map can have a secret exit to the next location.** Turn it on with `"SecretExit": true` in the settings. It is a new ID, `secret_exit`, with the color `#B000FF` on the `Architecture` layer. If you have your own `Objects.json`, copy its entry from ours.
 - **Secret rooms and decoys are smaller:** 3 to 4 squares per side instead of 4 to 5. If you have your own type file, change `ShortSide` and `LongSide` of its secret room there.
+- **A map can have secret niches,** for loot or a switch. They are two new IDs on a new layer, `Secrets`: `floor_secret` with the color `#00FF00`, and `wall_secret` with `#3D00B8`. The `.ora` files have this layer too. If you have your own files, copy both entries from our `Objects.json`, and `NumberOfFloorSecrets` and `NumberOfWallSecrets` from our `Village.json` into your type files. A type file without them has no niches.
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
@@ -100,6 +101,8 @@ All settings, with their "not set" values:
   "NumberOfRooms": null,
   "NumberOfSecretRooms": null,
   "NumberOfSecretPaddings": null,
+  "NumberOfFloorSecrets": null,
+  "NumberOfWallSecrets": null,
   "MapHorizontalSize": null,
   "MapVerticalSize": null,
   "ConnectionType": "None",
@@ -118,6 +121,7 @@ All settings, with their "not set" values:
 - `NumberOfRooms` is for all floors together. Floor 0 is the ground floor, and negative floors are underground.
 - `HiddenFloors` lists floors that only hold a secret room, such as a secret cellar. They are the floor just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none.
 - `SecretExit` adds a hidden floor below all others, with one secret room. In its wall is a `secret_exit`, which leads to no room. It marks where the next location starts, such as a cave below a witch's house. There is always exactly one, on the lowest floor.
+- `NumberOfFloorSecrets` and `NumberOfWallSecrets` are the secret niches of the whole map (see [Secret niches](#secret-niches)).
 - If no type file has the name in `Type`, one of the existing types is rolled instead. There is no warning, so check the spelling.
 - `PixelSize` does not change the maps. It is only passed on to your game.
 
@@ -314,7 +318,7 @@ foreach (GeneratedRoom room in floor.Rooms)
 }
 ```
 
-- **Layers:** `Architecture`, `Stairs`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all six. A square has at most one item in each layer.
+- **Layers:** `Architecture`, `Stairs`, `Secrets`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all seven. A square has at most one item in each layer.
 - **Positions:** 0,0 is the top left square of the map, on every floor. `Point` is `System.Drawing.Point`, which is part of .NET and works on every system.
 - **Rooms:** every room and hallway with all its squares, wall squares too. No square is in two rooms. Secret rooms are listed too. Decoys are only in the layers.
 - **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item. Squares of one item that touch are one object, but only inside the same room: hearths of two rooms can stand back to back, with the wall between them. `Rooms` tells you which room a square is in.
@@ -336,6 +340,15 @@ Every room and hallway has its own walls. Its outermost squares are its **wall s
 - **Windows and wall decorations** are on the layer `WallItems`, on a wall square. The wall is still on `Architecture` below them, and furniture can stand on the same square.
 - **Wall squares that belong to no room** are decoys or solid wall. Fill them in, because nobody can stand there.
 
+### Secret niches
+
+A niche is one square on the layer `Secrets`. It only marks a place: your game decides whether it holds loot, a switch or nothing.
+
+- **`floor_secret`** is under the floor of a room or hallway. Furniture can stand on it, such as a bed or a table.
+- **`wall_secret`** is in a wall, on a wall square. It is behind a wall decoration if the room has one, like a safe behind a painting.
+
+The rest of the map is the same with or without them. The layer is below the furniture, so in the merged image and the preview a niche can be covered. Look at the layer itself to see all of them.
+
 ### The model
 
 These are all the classes of the map. They are in the namespace `DungeonGenerator`:
@@ -348,7 +361,7 @@ public sealed record GeneratedFloor(
 
 public sealed record GeneratedRoom(string Name, HashSet<Point> Squares);
 
-public enum ObjectLayer { None, Architecture, Stairs, WallItems, Furniture, Clutter, Lighting }
+public enum ObjectLayer { None, Architecture, Stairs, Secrets, WallItems, Furniture, Clutter, Lighting }
 ```
 
 **`dictionary.json`** is this same object, saved by the test app next to the images of each map. Shortened, it looks like this:
@@ -362,6 +375,7 @@ public enum ObjectLayer { None, Architecture, Stairs, WallItems, Furniture, Clut
       "Layers": {
         "Architecture": { "0, 0": "outside_wall", "1, 0": "door", "2, 3": "inside_wall", "1, 1": "solid_floor" },
         "Stairs": { "5, 0": "stairs_up_entrance", "6, 0": "stairs_up_middle" },
+        "Secrets": { "3, 2": "floor_secret" },
         "WallItems": { "0, 2": "window" },
         "Furniture": { "3, 2": "standing_surface" },
         "Clutter": { "4, 3": "general_clutter" },
@@ -396,7 +410,7 @@ For now, the library only returns the two settings files, and the test app makes
 | `GenerationSettings.input.json` | Your settings, exactly as you passed them in |
 | `GenerationSettings.resolved.json` | Your settings with every rolled value filled in. With the same seed, they give the same map again |
 
-`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has six layers: `architecture`, `stairs`, `wallitems`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
+`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has seven layers: `architecture`, `stairs`, `secrets`, `wallitems`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
 
 - **Floors:** all floors of a map have the same image size, so they lie exactly on top of each other. A smaller floor has transparent space around it. The first floor below the ground is `floor_-1`.
 - **Room files:** they are only as large as the room. Each has its own walls, and its own side of the doors.
@@ -492,7 +506,7 @@ stairs_up to floor 1
 
 The house is L-shaped, with the storage and the secret padding in its smaller part. The way in is at the top, in the living room (A). The walls between two rooms are two squares thick, one for each room, and so are the doors. The stairs turn in the top right corner, which is also a corner of the floor above. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
-The same floor with its furniture, lights and clutter. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The signs such as `!` and `$` are clutter:
+The same floor with its furniture, lights, clutter and secret niches. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The signs such as `!` and `$` are clutter. The niches are drawn on top here, so that you can see them: `x` is under a table in the kitchen, and `y` behind a wall decoration in the living room:
 
 ```
 B blocking_decoration, 1
@@ -512,13 +526,15 @@ $ general_clutter, 9
 1 standing_light, 1
 2 surface_light, 1
 3 wall_light, 5
+x floor_secret, 1
+y wall_secret, 1
 #+!3##L#++##FK+$D+$#::
 #   $#G  !  FL    G  U
-M!J DDG2?JJJ!L  !1H! +
+M!x DDG2?JJJ!L  !1H! +
 M ?!#LG!H !H#FGH?JJ  $
 #   3L  GGG OO !HCC  +
 KKK#K##+$+#3#$     J +
-.............BK#D#L3LK
+.............BK#D#y3LK
 .............K&#D#####
 .............3   GK#%#
 .............$ G  $#%#
@@ -536,7 +552,7 @@ KKK#K##+$+#3#$     J +
 | Doors, stairs and the way in | Works |
 | Windows | Works, but not symmetrical yet |
 | Round rooms and caves | Works |
-| Secret rooms and decoys | Works |
+| Secret rooms, decoys and niches | Works |
 | Furniture in rooms and hallways | Works, the numbers will still be tuned |
 | Lights in rooms and hallways | Works, the numbers will still be tuned |
 | Clutter in rooms and hallways | Works, the numbers will still be tuned |
@@ -595,6 +611,16 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     { "Weight": 5, "Min": 2, "Max": 2 }
   ],
   "NumberOfSecretPaddings": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfFloorSecrets": [
+    { "Weight": 50, "Min": 0, "Max": 0 },
+    { "Weight": 35, "Min": 1, "Max": 1 },
+    { "Weight": 15, "Min": 2, "Max": 2 }
+  ],
+  "NumberOfWallSecrets": [
     { "Weight": 50, "Min": 0, "Max": 0 },
     { "Weight": 35, "Min": 1, "Max": 1 },
     { "Weight": 15, "Min": 2, "Max": 2 }

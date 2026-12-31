@@ -4,6 +4,8 @@
   "NumberOfRooms": null,
   "NumberOfSecretRooms": null,
   "NumberOfSecretPaddings": null,
+  "NumberOfFloorSecrets": null,
+  "NumberOfWallSecrets": null,
   "MapHorizontalSize": null,
   "MapVerticalSize": null,
   "ConnectionType": "None",

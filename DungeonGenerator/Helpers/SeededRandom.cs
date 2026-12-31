@@ -77,6 +77,18 @@ internal sealed class SeededRandom
         throw new InvalidOperationException("A weight is negative.");
     }
 
+    /// <summary>Picks a group by weight, and then a count inside it. Without any groups, the count is 0.</summary>
+    public int RollCount(List<RoomCountGroup> groups)
+    {
+        if (groups.Count == 0)
+        {
+            return 0;
+        }
+
+        RoomCountGroup picked = PickWeighted(groups, group => group.Weight);
+        return NextInt(picked.Min, picked.Max);
+    }
+
     /// <summary>Makes a sub-seed. Different indexes under one seed never give the same sub-seed.</summary>
     private static long DeriveSeed(long seed, int index)
     {

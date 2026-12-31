@@ -96,7 +96,8 @@ internal sealed class FurnishedRoom
         [ObjectLayer.Furniture] = [],
         [ObjectLayer.WallItems] = [],
         [ObjectLayer.Lighting] = [],
-        [ObjectLayer.Clutter] = []
+        [ObjectLayer.Clutter] = [],
+        [ObjectLayer.Secrets] = []
     };
 
     /// <summary>The squares of the lights and of furniture that gives light.</summary>
@@ -215,6 +216,25 @@ internal sealed class FurnishedRoom
 
         return free;
     }
+
+    /// <summary>The floor inside the walls that has no secret yet. Furniture can be above it.</summary>
+    public List<Point> GetFloorSecretPlaces() =>
+        [.. _ordered.Except(Space.WallSquares).Except(_stairs).Except(GetSecrets())];
+
+    /// <summary>
+    /// The wall squares behind a wall decoration that have no secret yet. If there are none, the ones where a decoration
+    /// could hang.
+    /// </summary>
+    public List<Point> GetWallSecretPlaces()
+    {
+        List<Point> places = _ordered.Where(square => _walls.Contains(square) && CanHang([square]))
+            .Except(_windows).Except(_stairs).Except(Space.Connections.SelectMany(door => door.Squares)).Except(GetSecrets())
+            .ToList();
+        List<Point> hidden = places.Intersect(Objects[ObjectLayer.WallItems].SelectMany(placed => placed.Squares)).ToList();
+        return hidden.Count > 0 ? hidden : places;
+    }
+
+    private IEnumerable<Point> GetSecrets() => Objects[ObjectLayer.Secrets].SelectMany(secret => secret.Squares);
 
     /// <summary>The object as it is and turned. Without a fixed size, every rectangle with that many squares.</summary>
     private static IEnumerable<Size> GetShapes(ObjectRules rule, int size) => rule.FixedSize is { } known

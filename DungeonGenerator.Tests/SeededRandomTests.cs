@@ -83,7 +83,9 @@ public class SeededRandomTests
             (GenerationStage.Windows, 27),
             (GenerationStage.Furniture, 28),
             (GenerationStage.Lights, 29),
-            (GenerationStage.Clutter, 30)
+            (GenerationStage.Clutter, 30),
+            (GenerationStage.RoomSecretCounts, 31),
+            (GenerationStage.RoomSecrets, 32)
         ];
 
         Assert.All(expected, item => Assert.Equal(item.Number, (int)item.Stage));

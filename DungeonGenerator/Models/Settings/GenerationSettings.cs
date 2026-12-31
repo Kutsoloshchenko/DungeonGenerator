@@ -34,6 +34,12 @@ public sealed class GenerationSettings
     /// <summary>Sealed decoy spaces that look like secret rooms. Null means roll, 0 means none. Map scope only.</summary>
     public int? NumberOfSecretPaddings { get; set; }
 
+    /// <summary>Secret niches under the floor of rooms and hallways. Null means roll, 0 means none. Map scope only.</summary>
+    public int? NumberOfFloorSecrets { get; set; }
+
+    /// <summary>Secret niches in the walls of rooms and hallways. Null means roll, 0 means none. Map scope only.</summary>
+    public int? NumberOfWallSecrets { get; set; }
+
     /// <summary>The largest width of the map, without walls. It can come out smaller. Null means the rooms decide. Map scope only.</summary>
     public int? MapHorizontalSize { get; set; }
 

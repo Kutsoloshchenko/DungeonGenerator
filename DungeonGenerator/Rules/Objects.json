@@ -136,6 +136,10 @@
     "Likes": { "standing_surface": 2, "wall": -2 }
   },
 
+  // Niches in the finished rooms. Furniture can stand on a floor_secret, and a wall decoration can hang over a wall_secret.
+  "floor_secret": { "Layer": "Secrets", "Color": "#00FF00", "FixedSize": "1, 1" },
+  "wall_secret": { "Layer": "Secrets", "Color": "#3D00B8", "FixedSize": "1, 1" },
+
   "outside_wall": { "Layer": "Architecture", "Color": "#3C3C3C" },
   "inside_wall": { "Layer": "Architecture", "Color": "#6E6E6E" },
   "solid_floor": { "Layer": "Architecture", "Color": "#A8A8A8" },

@@ -63,6 +63,7 @@ If a value is present, it is used. If it is not set, it takes the fixed default 
 | `NumberOfRooms` | 1 or more, for all floors together | rolled by type | Map |
 | `NumberOfSecretRooms` | 0 or more, on top of `NumberOfRooms` | rolled by type | Map |
 | `NumberOfSecretPaddings` | 0 or more. The map can get extra ones (section 10) | rolled by type | Map |
+| `NumberOfFloorSecrets`, `NumberOfWallSecrets` | 0 or more, for the whole map (section 10, "Placing secrets") | rolled by type | Map |
 | `MapHorizontalSize` | the most the map may be wide, without walls; it can come out smaller | worked out from the rooms (section 10) | Map |
 | `MapVerticalSize` | the most the map may be high, without walls; it can come out smaller | worked out the same way | Map |
 | `ConnectionType` | Corridor, Adjacent | rolled from the types the type file lists | Map |
@@ -123,17 +124,19 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 - Warning: a ladder is in a dead end, because there was no other place for it.
 - Warning: a part of a floor was cut off, so the shape of that floor can be irregular.
 - Warning: a required object that did not fit is left out. Optional objects are skipped without a warning.
+- Warning: the map has fewer floor or wall secrets than wanted, because there is no place for more.
 - Warning: a `RoomPurpose` that the type does not define is rolled instead.
 - If the size is given but the purpose is not, only purposes that fit that size are rolled.
 
 ## 4. Layers
 
-Bottom to top. All six exist in every file, even when empty.
+Bottom to top. All seven exist in every file, even when empty.
 
 | Layer | Contains |
 |---|---|
 | `architecture` | Floors, walls, doors and terrain. Each square is exactly one of these |
 | `stairs` | Stairs and ladders. The wall or floor they stand on is on the layer below |
+| `secrets` | Secret niches in the floor and in walls. Furniture and wall decorations can cover them |
 | `wallitems` | What is on a wall: windows and wall decorations. The wall is on the layer below, and furniture can stand on the same square |
 | `furniture` | Everything placed in a room, including decorations |
 | `clutter` | Small items on a surface or on the floor |
@@ -175,6 +178,8 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | stairs | ladder_down | `#006E64` | |
 | stairs | secret_ladder_up | `#00FF6A` | looks like a ceiling until found |
 | stairs | secret_ladder_down | `#5C4A00` | trapdoor; looks like a floor until found |
+| secrets | floor_secret | `#00FF00` | something hidden under the floor |
+| secrets | wall_secret | `#3D00B8` | something hidden in the wall, such as a safe behind a painting |
 | architecture | pillar | `#64748B` | |
 | architecture | water | `#3A86FF` | |
 | architecture | chasm | `#120A1F` | |
@@ -224,7 +229,7 @@ Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`
 
 Each floor of the result has:
 
-- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all six layers, even when one is empty.
+- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all seven layers, even when one is empty.
 - **Rooms:** the name and all squares of each room and hallway, wall squares too. Secret rooms are listed too, paddings are not. No square is in two rooms.
 
 Each generation step adds its own items when it is finished:
@@ -236,6 +241,7 @@ Each generation step adds its own items when it is finished:
 | Furniture | furniture, and the wall decorations on wallitems |
 | Lights | lighting |
 | Clutter | clutter |
+| Secrets | secrets |
 
 The console app also saves the map as `dictionary.json` next to the images, so the consumer can see the model and write code for it. It can be read back into the same classes with Newtonsoft.Json. A position is written as `"x, y"`.
 
@@ -305,6 +311,7 @@ Holds only what pixels cannot show:
 | stairs_up_middle, stairs_down_middle | any area, behind the entrances | yes |
 | ladder_up, ladder_down, secret_ladder_up, secret_ladder_down | 1×1 | yes |
 | pillar | 1×1 | no |
+| floor_secret, wall_secret | 1×1 | changes nothing |
 
 **Stairs** are read like a table: entrance and middle squares of one direction that touch are one staircase. Straight stairs have a row of entrances at one short end, as wide as the stairs, and the middle behind it. Turning stairs are an L of three squares, with the entrance at one end of it. A spiral staircase is a 2×2 square with one entrance and three middle squares. Stairs of 2×2 have two entrances, so the two are never mixed up.
 
@@ -441,6 +448,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `Scopes` | Scopes this type supports |
 | `NumberOfRooms` | Groups of room counts, each with a `Weight`, `Min` and `Max`. A group is picked by weight, then a count inside it |
 | `NumberOfSecretRooms`, `NumberOfSecretPaddings` | Groups in the same format. If left out or empty, the standard chances are used (section 10, "Secret rooms and padding"). For none, use a group from 0 to 0 |
+| `NumberOfFloorSecrets`, `NumberOfWallSecrets` | Groups in the same format, for the secret niches of the whole map. If left out or empty, there are none (section 10, "Placing secrets") |
 | `CorridorWidth` | Range for how wide corridors are, without walls. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
 | `HallwayWidth` | Range for how wide hallways are, without walls. At least 2. A hallway with stairs in it is made wide enough for them. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
@@ -695,6 +703,8 @@ Bedroom, Storage, Cellar, Attic and SecretRoom are dead ends. The others have `P
 |---|---|---|---|
 | Secret rooms | 70 | 25 | 5 |
 | Secret paddings | 50 | 35 | 15 |
+| Floor secrets | 50 | 35 | 15 |
+| Wall secrets | 50 | 35 | 15 |
 
 Default has no secret room of its own (see "Secret rooms and padding" in section 10).
 
@@ -1051,7 +1061,8 @@ One wall never mixes sizes, but different walls and rooms can have different one
 2. Place the furniture, as described below.
 3. Place the lights, as described below.
 4. Place the clutter, as described below.
-5. Draw the layers and export.
+5. Place the secrets, as described below.
+6. Draw the layers and export.
 
 For a single room, the purpose, size and shape come from the settings or are rolled, and it gets at least one door. All its walls count as outside walls.
 
@@ -1135,6 +1146,18 @@ Clutter is placed after the lights, one room or hallway at a time, with the rule
 4. Repeat until the number is reached or no entry is left.
 
 There is never a warning, because clutter is always optional.
+
+### Placing secrets
+
+A secret is a niche of one square, for loot or a switch. The library only gives its place, and the consumer decides what it is. Secrets are placed last, so they change nothing else in the map.
+
+1. Roll the number of floor secrets and of wall secrets, if the caller did not set them.
+2. For each one, pick a random room or hallway that still has a place, on any floor. Secret rooms count too. Corridors and paddings do not.
+3. Pick one of its places by chance:
+   - **`floor_secret`:** any floor square that is not a wall square. It can be under furniture. It is never on stairs or a ladder.
+   - **`wall_secret`:** a wall square with a wall decoration. If the room has none left, any wall square where one could hang: not in a corner, and not at a window, a door or stairs.
+
+A square has one secret at most. If no room has a place left, the map gets fewer, with a warning.
 
 ### Stairs between floors
 

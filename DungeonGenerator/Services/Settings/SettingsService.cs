@@ -51,6 +51,8 @@ internal static class SettingsService
         settings.NumberOfRooms = NullIfNegative(settings.NumberOfRooms);
         settings.NumberOfSecretRooms = NullIfNegative(settings.NumberOfSecretRooms);
         settings.NumberOfSecretPaddings = NullIfNegative(settings.NumberOfSecretPaddings);
+        settings.NumberOfFloorSecrets = NullIfNegative(settings.NumberOfFloorSecrets);
+        settings.NumberOfWallSecrets = NullIfNegative(settings.NumberOfWallSecrets);
         settings.MapHorizontalSize = NullIfNegative(settings.MapHorizontalSize);
         settings.MapVerticalSize = NullIfNegative(settings.MapVerticalSize);
         settings.MaxCorridorWidth = NullIfNegative(settings.MaxCorridorWidth);

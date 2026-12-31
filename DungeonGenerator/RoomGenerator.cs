@@ -72,6 +72,10 @@ public static class RoomGenerator
         new ClutterPlacingService(seed, rules, objects, furniture.Rooms).PlaceClutter();
         layers.AddLayer(ObjectLayer.Clutter);
 
+        SecretPlacingService secrets = new(seed, resolved, rules, furniture.Rooms);
+        secrets.PlaceSecrets();
+        layers.AddLayer(ObjectLayer.Secrets);
+
         return new GenerationResult(
             layers.GetMap(),
             new Dictionary<string, byte[]>
@@ -79,7 +83,7 @@ public static class RoomGenerator
                 ["GenerationSettings.input.json"] = Encoding.UTF8.GetBytes(input),
                 ["GenerationSettings.resolved.json"] = Encoding.UTF8.GetBytes(ToJson(resolved))
             },
-            [.. planner.Warnings, .. furniture.Warnings, .. lights.Warnings])
+            [.. planner.Warnings, .. furniture.Warnings, .. lights.Warnings, .. secrets.Warnings])
         {
             Plan = plan
         };

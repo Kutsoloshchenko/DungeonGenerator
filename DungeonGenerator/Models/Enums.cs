@@ -45,6 +45,7 @@ public enum ObjectLayer
     None,
     Architecture,
     Stairs,
+    Secrets,
     WallItems,
     Furniture,
     Clutter,
@@ -95,7 +96,9 @@ internal enum GenerationStage
     Windows = 27,
     Furniture = 28,
     Lights = 29,
-    Clutter = 30
+    Clutter = 30,
+    RoomSecretCounts = 31,
+    RoomSecrets = 32
 }
 
 /// <summary>What is on the other side of a door.</summary>

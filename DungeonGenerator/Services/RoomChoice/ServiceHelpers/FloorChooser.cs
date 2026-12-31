@@ -26,12 +26,12 @@ internal sealed class FloorChooser(
     public ChosenFloors Choose()
     {
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.RoomCount);
-        int numberOfRooms = settings.NumberOfRooms ?? RollCount(random, rules.NumberOfRooms);
+        int numberOfRooms = settings.NumberOfRooms ?? random.RollCount(rules.NumberOfRooms);
 
         random = SeededRandom.ForStage(seed, GenerationStage.SecretCounts);
         int secretRooms = settings.NumberOfSecretRooms
-            ?? Math.Max(RollCount(random, rules.NumberOfSecretRooms), settings.FewestSecretRooms);
-        int paddings = settings.NumberOfSecretPaddings ?? RollCount(random, rules.NumberOfSecretPaddings);
+            ?? Math.Max(random.RollCount(rules.NumberOfSecretRooms), settings.FewestSecretRooms);
+        int paddings = settings.NumberOfSecretPaddings ?? random.RollCount(rules.NumberOfSecretPaddings);
 
         List<RoomRules> secrets = purposes.PickSecret(secretRooms, paddings);
         WarnAboutLeftOut(secretRooms - secrets.Count);
@@ -253,17 +253,5 @@ internal sealed class FloorChooser(
         return shapes.Count > 0
             ? SeededRandom.ForStage(seed, GenerationStage.FloorShape).Pick(shapes)
             : FloorShape.Rectangle;
-    }
-
-    /// <summary>Picks a group by weight, and then a count inside it. Without any groups, the count is 0.</summary>
-    private static int RollCount(SeededRandom random, List<RoomCountGroup> groups)
-    {
-        if (groups.Count == 0)
-        {
-            return 0;
-        }
-
-        RoomCountGroup group = random.PickWeighted(groups, group => group.Weight);
-        return random.NextInt(group.Min, group.Max);
     }
 }
