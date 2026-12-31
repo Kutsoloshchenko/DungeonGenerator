@@ -94,7 +94,7 @@ internal enum GenerationStage
     Windows = 27,
     Furniture = 28,
     Lights = 29,
-    Clutter = 30,
+    Clutter = 30
 }
 
 /// <summary>What is on the other side of a door.</summary>

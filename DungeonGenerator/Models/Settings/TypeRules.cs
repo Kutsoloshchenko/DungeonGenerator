@@ -112,8 +112,10 @@ public sealed class TypeRules
     /// <summary>The same as <see cref="RoomRules.LightCoverage"/>, for each hallway. Empty means that hallways have no lights.</summary>
     public IntRange HallwayLightCoverage { get; set; } = new();
 
+    /// <summary>The same as <see cref="RoomRules.Clutter"/>, for each hallway.</summary>
     public List<ObjectEntry> HallwayClutter { get; set; } = [];
 
+    /// <summary>The same as <see cref="RoomRules.ClutterFullness"/>, for each hallway. Empty means that hallways have no clutter.</summary>
     public IntRange HallwayClutterFullness { get; set; } = new();
 
     public List<RoomRules> Rooms { get; set; } = [];

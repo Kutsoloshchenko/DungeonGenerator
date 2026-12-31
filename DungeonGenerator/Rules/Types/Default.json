@@ -39,15 +39,18 @@
         { "AnyOf": ["single_sitting_spot"], "Weight": 1 },
         { "AnyOf": ["storage"], "Weight": 1 },
         { "AnyOf": ["passable_decoration"], "Weight": 1 },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1 },
-        { "AnyOf": ["general_clutter"], "Weight": 1 }
+        { "AnyOf": ["blocking_decoration"], "Weight": 1 }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
       "Lights": [
         { "AnyOf": ["standing_light"], "Weight": 1 },
         { "AnyOf": ["wall_light"], "Weight": 1 }
       ],
-      "LightCoverage": { "Min": 0, "Max": 6 }
+      "LightCoverage": { "Min": 0, "Max": 6 },
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 1 }
+      ],
+      "ClutterFullness": { "Min": 10, "Max": 25 }
     }
   ]
 }

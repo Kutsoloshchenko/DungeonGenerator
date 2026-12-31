@@ -60,7 +60,7 @@ public sealed class RuleLoaderTests : IDisposable
     {
         Dictionary<string, ObjectRules> objects = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
-        Assert.Equal(47, objects.Count);
+        Assert.Equal(49, objects.Count);
         Assert.Equal(objects.Count, objects.Values.Select(rule => rule.Color).Distinct().Count());
         Assert.DoesNotContain(objects.Values, rule => rule.Layer == ObjectLayer.None);
         Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);
@@ -75,8 +75,8 @@ public sealed class RuleLoaderTests : IDisposable
         // Every item of the shipped types is one of them.
         IEnumerable<string> used = new[] { "Village", "Default" }
             .Select(type => RuleLoader.Load(1, type, RulesFolder.Shipped).Rules)
-            .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects.Concat(room.Lights))
-                .Concat(rules.HallwayObjects).Concat(rules.HallwayLights))
+            .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects.Concat(room.Lights).Concat(room.Clutter))
+                .Concat(rules.HallwayObjects).Concat(rules.HallwayLights).Concat(rules.HallwayClutter))
             .SelectMany(entry => entry.Children.Prepend(entry))
             .SelectMany(entry => entry.AnyOf);
         Assert.Empty(used.Except(objects.Keys));

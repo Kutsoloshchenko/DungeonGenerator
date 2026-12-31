@@ -55,10 +55,10 @@
   ],
   "HallwayLightCoverage": { "Min": 4, "Max": 10 },
   "HallwayClutter": [
-    {"AnyOf": [ "general_clutter" ], "Weight": 2},
-	{"AnyOf": [ "rubble_clutter" ], "Weight": 1}
+    { "AnyOf": ["general_clutter"], "Weight": 2 },
+    { "AnyOf": ["rubble_clutter"], "Weight": 1 }
   ],
-  "HallwayClutterFullness": { "Min": 20, "Max": 40},
+  "HallwayClutterFullness": { "Min": 20, "Max": 40 },
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -88,10 +88,7 @@
         { "AnyOf": ["standing_surface"], "Count": { "Max": 1 }, "Weight": 1 },
         { "AnyOf": ["wall_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["general_clutter"], "Weight": 1 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["food_clutter"], "Weight": 1 }
+        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
       "Lights": [
@@ -101,14 +98,14 @@
         { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
-	  "Clutter": [
-        {"AnyOf": [ "general_clutter" ], "Weight": 4},
-        {"AnyOf": [ "scientific_clutter" ], "Weight": 2},
-		{"AnyOf": [ "surface_scientific_clutter" ], "Weight": 2},
-		{"AnyOf": [ "surface_food_clutter" ], "Weight": 2},
-		{"AnyOf": [ "food_clutter" ], "Weight": 1}
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 4 },
+        { "AnyOf": ["scientific_clutter"], "Weight": 2 },
+        { "AnyOf": ["surface_scientific_clutter"], "Weight": 2 },
+        { "AnyOf": ["surface_food_clutter"], "Weight": 2 },
+        { "AnyOf": ["food_clutter"], "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 60}
+      "ClutterFullness": { "Min": 40, "Max": 60 }
     },
     {
       "Purpose": "Kitchen",
@@ -130,9 +127,7 @@
         { "AnyOf": ["standing_surface"], "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
           "Children": [ { "AnyOf": ["single_sitting_spot"], "Count": { "Min": 0, "Max": 2 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["food_clutter"], "Weight": 3 },
-        { "AnyOf": ["general_clutter"], "Weight": 1 }
+        { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
@@ -140,12 +135,12 @@
         { "AnyOf": ["wall_light"], "Weight": 4 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
-	  "Clutter": [
-		{"AnyOf": [ "general_clutter" ], "Weight": 1},
-		{"AnyOf": [ "surface_food_clutter" ], "Weight": 4},
-		{"AnyOf": [ "food_clutter" ], "Weight": 3}
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 1 },
+        { "AnyOf": ["surface_food_clutter"], "Weight": 4 },
+        { "AnyOf": ["food_clutter"], "Weight": 3 }
       ],
-      "ClutterFullness": { "Min": 30, "Max": 50}
+      "ClutterFullness": { "Min": 30, "Max": 50 }
     },
     {
       "Purpose": "Bedroom",
@@ -167,8 +162,7 @@
         { "AnyOf": ["single_sleeping_spot", "double_sleeping_spot"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1,
           "Children": [ { "AnyOf": ["bedside_surface"], "Count": { "Min": 0, "Max": 1 } } ] },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 }
+        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
@@ -177,12 +171,12 @@
         { "AnyOf": ["wall_light"], "Weight": 1 }
       ],
       "LightCoverage": { "Min": 3, "Max": 6 },
-	  "Clutter": [
-        {"AnyOf": [ "general_clutter" ], "Weight": 3},
-		{"AnyOf": [ "surface_scientific_clutter" ], "Weight": 1},
-        {"AnyOf": [ "scientific_clutter" ], "Weight": 1}
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 3 },
+        { "AnyOf": ["surface_scientific_clutter"], "Weight": 1 },
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 60}
+      "ClutterFullness": { "Min": 40, "Max": 60 }
     },
     {
       "Purpose": "DiningRoom",
@@ -207,9 +201,7 @@
         { "AnyOf": ["hearth"], "Count": { "Max": 1 }, "Weight": 2 },
         { "AnyOf": ["storage"], "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["wall_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["food_clutter"], "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["general_clutter"], "Weight": 1 }
+        { "AnyOf": ["passable_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 30, "Max": 45 },
       "Lights": [
@@ -219,12 +211,12 @@
         { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
-	  "Clutter": [
-        {"AnyOf": [ "general_clutter" ], "Weight": 1},
-		{"AnyOf": [ "surface_food_clutter" ], "Weight": 3},
-        {"AnyOf": [ "food_clutter" ], "Weight": 2}
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 1 },
+        { "AnyOf": ["surface_food_clutter"], "Weight": 3 },
+        { "AnyOf": ["food_clutter"], "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 20, "Max": 50}
+      "ClutterFullness": { "Min": 20, "Max": 50 }
     },
     {
       "Purpose": "Cellar",
@@ -241,9 +233,7 @@
         { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 6 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
         { "AnyOf": ["standing_surface"], "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
         { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["food_clutter"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["general_clutter"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
@@ -251,13 +241,13 @@
         { "AnyOf": ["wall_light"], "Weight": 4 }
       ],
       "LightCoverage": { "Min": 0, "Max": 4 },
-	  "Clutter": [
-        {"AnyOf": [ "general_clutter" ], "Weight": 3},
-        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
-		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
-		{"AnyOf": [ "rubble_clutter" ], "Weight": 2}
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 3 },
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
+        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
+        { "AnyOf": ["rubble_clutter"], "Weight": 2 }
       ],
-      "ClutterFullness": { "Min": 40, "Max": 65}
+      "ClutterFullness": { "Min": 40, "Max": 65 }
     },
     {
       "Purpose": "Attic",
@@ -279,21 +269,20 @@
         { "AnyOf": ["storage"], "Count": { "Max": 4 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
         { "AnyOf": ["single_sleeping_spot"], "Count": { "Max": 1 }, "Weight": 1 },
         { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["general_clutter"], "Weight": 3, "Size": { "Min": 1, "Max": 3 } }
+        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
       "Lights": [
         { "AnyOf": ["standing_light"], "Weight": 3 }
       ],
       "LightCoverage": { "Min": 0, "Max": 4 },
-	  "Clutter": [
-        {"AnyOf": [ "general_clutter" ], "Weight": 3},
-        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
-		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
-		{"AnyOf": [ "rubble_clutter" ], "Weight": 2}
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 3 },
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
+        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
+        { "AnyOf": ["rubble_clutter"], "Weight": 2 }
       ],
-	  "ClutterFullness": { "Min": 40, "Max": 65}
+      "ClutterFullness": { "Min": 40, "Max": 65 }
     },
     {
       "Purpose": "Storage",
@@ -309,8 +298,7 @@
       "Objects": [
         { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 6 }, "Weight": 6, "Size": { "Min": 1, "Max": 3 } },
         { "AnyOf": ["passable_decoration"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
-        { "AnyOf": ["general_clutter"], "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
+        { "AnyOf": ["blocking_decoration"], "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 30, "Max": 50 },
       "Lights": [
@@ -318,13 +306,13 @@
         { "AnyOf": ["wall_light"], "Weight": 4 }
       ],
       "LightCoverage": { "Min": 0, "Max": 4 },
-	  "Clutter": [
-        {"AnyOf": [ "general_clutter" ], "Weight": 3},
-        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
-		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
-		{"AnyOf": [ "rubble_clutter" ], "Weight": 2}
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 3 },
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
+        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
+        { "AnyOf": ["rubble_clutter"], "Weight": 2 }
       ],
-	  "ClutterFullness": { "Min": 40, "Max": 65}
+      "ClutterFullness": { "Min": 40, "Max": 65 }
     },
     {
       "Purpose": "Hall",
@@ -363,14 +351,14 @@
         { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "LightCoverage": { "Min": 4, "Max": 8 },
-	  "Clutter": [
-        {"AnyOf": [ "general_clutter" ], "Weight": 3},
-		{"AnyOf": [ "surface_scientific_clutter" ], "Weight": 2},
-		{"AnyOf": [ "surface_food_clutter" ], "Weight": 2},
-        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
-		{"AnyOf": [ "food_clutter" ], "Weight": 1},
+      "Clutter": [
+        { "AnyOf": ["general_clutter"], "Weight": 3 },
+        { "AnyOf": ["surface_scientific_clutter"], "Weight": 2 },
+        { "AnyOf": ["surface_food_clutter"], "Weight": 2 },
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
+        { "AnyOf": ["food_clutter"], "Weight": 1 }
       ],
-	  "ClutterFullness": { "Min": 30, "Max": 45}
+      "ClutterFullness": { "Min": 30, "Max": 45 }
     },
     {
       "Purpose": "SecretRoom",
@@ -385,11 +373,7 @@
       "MaxWindows": 0,
       "Objects": [
         { "AnyOf": ["storage"], "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
-        { "AnyOf": ["standing_surface"], "Count": { "Max": 1 }, "Weight": 1 },
-        { "AnyOf": ["general_clutter"], "Weight": 2 },
-        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
-        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
-        { "AnyOf": ["evil_clutter"], "Weight": 1 }
+        { "AnyOf": ["standing_surface"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
       "Lights": [
@@ -397,12 +381,12 @@
         { "AnyOf": ["wall_light"], "Weight": 3 }
       ],
       "LightCoverage": { "Min": 0, "Max": 6 },
-	  "Clutter": [
-        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
-		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
-		{"AnyOf": [ "evil_clutter" ], "Weight": 1}
+      "Clutter": [
+        { "AnyOf": ["scientific_clutter"], "Weight": 1 },
+        { "AnyOf": ["weapon_clutter"], "Weight": 1 },
+        { "AnyOf": ["evil_clutter"], "Weight": 1 }
       ],
-	  "ClutterFullness": { "Min": 40, "Max": 65}
+      "ClutterFullness": { "Min": 40, "Max": 65 }
     }
   ]
 }

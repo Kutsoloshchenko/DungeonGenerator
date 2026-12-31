@@ -75,7 +75,7 @@ public sealed class RoomRules
     /// <summary>How often each window size is rolled. Empty means that 1 to 4 are equally likely.</summary>
     public List<WindowSize> WindowSizes { get; set; } = [];
 
-    /// <summary>The furniture and clutter of the room. What is required is placed in this order.</summary>
+    /// <summary>The furniture of the room. What is required is placed in this order.</summary>
     public List<ObjectEntry> Objects { get; set; } = [];
 
     /// <summary>How much of the room is covered by objects, in percent of all its squares.</summary>
@@ -87,9 +87,13 @@ public sealed class RoomRules
     /// <summary>How many lights the room has, in percent of all its squares. Empty means none.</summary>
     public IntRange LightCoverage { get; set; } = new();
 
-    public IntRange ClutterFullness { get; set; } = new();
+    /// <summary>The kinds of clutter, on tables and on the floor. Only AnyOf and Weight are used.</summary>
+    public List<ObjectEntry> Clutter { get; set; } = [];
 
-    public List<ObjectEntry> Clutter { get; set; } = new();
+    /// <summary>
+    /// How much clutter the room has, in percent of the table squares and of the floor squares that it can use. Empty means none.
+    /// </summary>
+    public IntRange ClutterFullness { get; set; } = new();
 
     /// <summary>The number of rooms on the map divided by ScalesEvery, with halves rounded up, within Count.</summary>
     internal int GetScaledCount(int numberOfRooms)

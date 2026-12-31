@@ -13,7 +13,7 @@ internal sealed class FurniturePlacingService(
     /// <summary>The required objects that did not fit.</summary>
     public List<string> Warnings { get; } = [];
 
-    /// <summary>The filled rooms in the order of the plan, and then the hallways. The lights are placed in them next.</summary>
+    /// <summary>The filled rooms in the order of the plan, and then the hallways. The lights and clutter are placed in them next.</summary>
     public List<FurnishedRoom> Rooms { get; } = [];
 
     public void PlaceFurniture()

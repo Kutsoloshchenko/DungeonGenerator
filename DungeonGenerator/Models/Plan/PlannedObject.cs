@@ -2,7 +2,7 @@ using System.Drawing;
 
 namespace DungeonGenerator;
 
-/// <summary>A piece of furniture or a light in a room or hallway.</summary>
+/// <summary>A piece of furniture, a light or clutter in a room or hallway.</summary>
 internal sealed class PlannedObject
 {
     /// <summary>Item ID, as in Objects.json.</summary>

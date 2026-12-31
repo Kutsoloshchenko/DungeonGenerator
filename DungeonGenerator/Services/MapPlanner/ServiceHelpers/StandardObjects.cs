@@ -48,11 +48,7 @@ internal static class StandardObjects
         Objects =
         [
             new ObjectEntry { AnyOf = ["storage"], Count = new IntRange { Min = 1, Max = 2 }, Weight = 1 },
-            new ObjectEntry { AnyOf = ["standing_surface"], Count = new IntRange { Max = 1 }, Weight = 1 },
-            new ObjectEntry { AnyOf = ["general_clutter"], Weight = 2 },
-            new ObjectEntry { AnyOf = ["scientific_clutter"], Weight = 1 },
-            new ObjectEntry { AnyOf = ["weapon_clutter"], Weight = 1 },
-            new ObjectEntry { AnyOf = ["evil_clutter"], Weight = 1 }
+            new ObjectEntry { AnyOf = ["standing_surface"], Count = new IntRange { Max = 1 }, Weight = 1 }
         ],
         Fullness = new IntRange { Min = 15, Max = 35 },
         Lights =
@@ -60,7 +56,14 @@ internal static class StandardObjects
             new ObjectEntry { AnyOf = ["surface_light"], Weight = 2 },
             new ObjectEntry { AnyOf = ["wall_light"], Weight = 3 }
         ],
-        LightCoverage = new IntRange { Min = 0, Max = 6 }
+        LightCoverage = new IntRange { Min = 0, Max = 6 },
+        Clutter =
+        [
+            new ObjectEntry { AnyOf = ["scientific_clutter"], Weight = 1 },
+            new ObjectEntry { AnyOf = ["weapon_clutter"], Weight = 1 },
+            new ObjectEntry { AnyOf = ["evil_clutter"], Weight = 1 }
+        ],
+        ClutterFullness = new IntRange { Min = 40, Max = 65 }
     };
 
     /// <summary>The weights for none, one and two.</summary>
