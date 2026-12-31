@@ -130,13 +130,14 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 
 ## 4. Layers
 
-Bottom to top. All seven exist in every file, even when empty.
+Bottom to top. All eight exist in every file, even when empty.
 
 | Layer | Contains |
 |---|---|
 | `architecture` | Floors, walls, doors and terrain. Each square is exactly one of these |
 | `stairs` | Stairs and ladders. The wall or floor they stand on is on the layer below |
 | `secrets` | Secret niches in the floor and in walls. Furniture and wall decorations can cover them |
+| `rugs` | Rugs on the floor. Furniture can stand on them |
 | `wallitems` | What is on a wall: windows and wall decorations. The wall is on the layer below, and furniture can stand on the same square |
 | `furniture` | Everything placed in a room, including decorations |
 | `clutter` | Small items on a surface or on the floor |
@@ -180,6 +181,7 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | stairs | secret_ladder_down | `#5C4A00` | trapdoor; looks like a floor until found |
 | secrets | floor_secret | `#00FF00` | something hidden under the floor |
 | secrets | wall_secret | `#3D00B8` | something hidden in the wall, such as a safe behind a painting |
+| rugs | rug | `#C0FFC0` | under a bed or table, along a hallway, or a doormat |
 | architecture | pillar | `#64748B` | |
 | architecture | water | `#3A86FF` | |
 | architecture | chasm | `#120A1F` | |
@@ -229,7 +231,7 @@ Each `.ora` follows the OpenRaster layout: `mimetype`, `stack.xml`, `data/*.png`
 
 Each floor of the result has:
 
-- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all seven layers, even when one is empty.
+- **Layers:** a dictionary with the layer as key. The value is another dictionary, from position to item ID. So a square has at most one item in each layer, and a door replaces the wall on its square. Every floor has all eight layers, even when one is empty.
 - **Rooms:** the name and all squares of each room and hallway, wall squares too. Secret rooms are listed too, paddings are not. No square is in two rooms.
 
 Each generation step adds its own items when it is finished:
@@ -239,6 +241,7 @@ Each generation step adds its own items when it is finished:
 | Map plan | architecture: walls, then floors, then doors. Then the stairs and ladders on stairs |
 | Windows | wallitems: the windows. The wall below them stays |
 | Furniture | furniture, and the wall decorations on wallitems |
+| Rugs | rugs |
 | Lights | lighting |
 | Clutter | clutter |
 | Secrets | secrets |
@@ -312,6 +315,7 @@ Holds only what pixels cannot show:
 | ladder_up, ladder_down, secret_ladder_up, secret_ladder_down | 1×1 | yes |
 | pillar | 1×1 | no |
 | floor_secret, wall_secret | 1×1 | changes nothing |
+| rug | a rectangle | changes nothing |
 
 **Stairs** are read like a table: entrance and middle squares of one direction that touch are one staircase. Straight stairs have a row of entrances at one short end, as wide as the stairs, and the middle behind it. Turning stairs are an L of three squares, with the entrance at one end of it. A spiral staircase is a 2×2 square with one entrance and three middle squares. Stairs of 2×2 have two entrances, so the two are never mixed up.
 
@@ -464,7 +468,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `Doors` | Door IDs that can be used: `door`, `double_door`, `gate`, `open_doorway`. Used for rooms without their own list, and for the way into the map (section 10) |
 | `ExtraEntrances` | Range for how many more ways into the map there are, such as a back door, on top of the one that every map has. They are only in rooms with `CanHaveExtraEntrance`. A missing `Min` means 0, and a missing `Max` means the same as `Min`. If left out, there are none (section 10, "The way in") |
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
-| `Hallway` | The rules for every hallway, with fields of a room: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. They mean the same as for a room, below, and other fields are not used. If `Hallway` is left out, hallways use the `Doors` of the type, can have windows, and stay empty |
+| `Hallway` | The rules for every hallway, with fields of a room: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `NumberOfRugs`, `Rugs`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. They mean the same as for a room, below, and other fields are not used. If `Hallway` is left out, hallways use the `Doors` of the type, can have windows, and stay empty |
 | `Rooms` | List of room purposes, below |
 
 Each entry in `Rooms`:
@@ -492,6 +496,8 @@ Each entry in `Rooms`:
 | `WindowSizes` | How often each window size is rolled: a list with a `Size` from 1 to 4 and a `Weight`. A size that is not listed is not used. If left out or empty, all four are equally likely |
 | `Objects` | The furniture of the room, below |
 | `Fullness` | How many of the squares of the room are covered by objects, in percent. Wall squares count too. Only required objects can go over `Max` |
+| `NumberOfRugs` | Groups of rug counts, in the format of `NumberOfRooms`. If left out or empty, the room has no rugs |
+| `Rugs` | The kinds of rugs, below. If left out or empty, the room has no rugs |
 | `Lights` | The kinds of lights, a list with the fields of `Objects`. `Children`, `Size` and `Count.Min` are not used |
 | `LightCoverage` | How many light pixels the room has, in percent of its floor squares. If left out, the room has no lights |
 | `Clutter` | The kinds of clutter, a list with the fields of `Objects`. `Children`, `Count` and `Size` are not used. The kinds of one entry are all for tables or all for the floor |
@@ -511,6 +517,18 @@ Each entry of `Objects` has these fields. They work like the ones of rooms:
 Each item of `AnyOf` has an `Item`, its own `Children`, and a `Weight` that says how often it is rolled compared to the others. This weight is at least 1, and 1 if left out. The `Weight` of the entry says how often the entry is picked. So a room can have one or two beds of any kind, and a double bed can have more nightstands than a single one.
 
 **Children:** objects that belong to another one, such as the chairs of a table. The object with the list is their parent. They are placed right after it, only on squares beside it, and their numbers count for each parent, not for the room. An entry in `Children` uses `Item` or `AnyOf`, `Count` and `Size`. A missing `Max` of its `Count` means the same as its `Min`. `Weight` is not used, and children have no children of their own. For now, only furniture can be a child, not clutter. The type file holds this list and not `Objects.json`, because a dining table needs more chairs than a kitchen table. An object can also be listed on its own, and then stands anywhere in the room.
+
+**Rugs:** each entry of `Rugs` has these fields:
+
+| Field | Meaning |
+|---|---|
+| `At` | Where the rug is: `Under`, `InFrontOf`, `Middle` or `Entrance` (section 10, "Placing rugs") |
+| `Item` | The furniture ID that the rug belongs to. Only for `Under` and `InFrontOf` |
+| `Size` | The number of squares of the rug. Only for `InFrontOf`, because the others get their size from the furniture or the room |
+| `Gap` | How many squares stay free between the rug and the squares along the walls. Only for `Middle`. 0 if left out |
+| `Weight` | How often it is picked, compared to the others. 1 if left out |
+
+An object in `Objects.json` can have a `RugGap`: how many squares every rug stays away from it, also diagonally. The hearth has 1, because a rug near a fire is dangerous. If left out, rugs can be right beside it and under it.
 
 `Objects` can use any furniture ID, plus `pillar` and `difficult_floor`. These two are not built yet: entries with them are skipped until Crypt is built.
 
@@ -720,6 +738,15 @@ Clutter by room, with the weights of each kind and the `ClutterFullness` in perc
 | Hall | general 3, scientific 1, food 1, surface_scientific 2, surface_food 2 | 10–25 |
 | SecretRoom | scientific 1, weapon 1, evil 1 | 20–35 |
 | Hallways | general 2, rubble 1 | 5–15 |
+
+Rugs by room, with the weights of each number and each kind. Kitchen, Cellar, Attic, Storage and SecretRoom have none:
+
+| Rooms | 0 | 1 | 2 | Kinds |
+|---|---|---|---|---|
+| LivingRoom, Hall | 20 | 45 | 35 | Under standing_surface 5, Under double_sitting_spot 3, InFrontOf hearth 3 with a size of 4–6, Entrance 2 |
+| Bedroom | 40 | 45 | 15 | Under double_sleeping_spot 5, Under single_sleeping_spot 4, Entrance 1 |
+| DiningRoom | 40 | 60 | 0 | Under standing_surface 1 |
+| Hallways | 40 | 45 | 15 | Middle 4, Entrance 1 |
 
 #### Crypt (later)
 
@@ -1059,10 +1086,11 @@ One wall never mixes sizes, but different walls and rooms can have different one
 
 1. Draw the floor, walls, doors and windows from the plan.
 2. Place the furniture, as described below.
-3. Place the lights, as described below.
-4. Place the clutter, as described below.
-5. Place the secrets, as described below.
-6. Draw the layers and export.
+3. Place the rugs, as described below.
+4. Place the lights, as described below.
+5. Place the clutter, as described below.
+6. Place the secrets, as described below.
+7. Draw the layers and export.
 
 For a single room, the purpose, size and shape come from the settings or are rolled, and it gets at least one door. All its walls count as outside walls.
 
@@ -1103,6 +1131,27 @@ If an object fits nowhere, smaller sizes are tried first, then the other IDs of 
 **Placing the children of an object:** for each entry in `Children`, roll a number between its `Min` and `Max`. Place that many in the same way as other objects, with one more rule: every square of a child shares a side with its parent. So a bench stands along a table, never with one end to it. If there is no place for the `Min`, there is a warning. If there is no place for more than that, the rest is left out without a warning.
 
 Stairs and ladders do not count as open squares, so nobody has to cross them to get past.
+
+### Placing rugs
+
+Rugs are placed after the furniture, one room or hallway at a time. They never block anything and set no marks, so they do not change where furniture, lights, clutter or secrets are. Corridors and paddings get none.
+
+**Steps for each room or hallway:**
+
+1. Roll the number of rugs from `NumberOfRugs`.
+2. Pick an entry of `Rugs` by weight that still has a place, and one of its places by chance.
+3. Repeat until the number is reached or no entry has a place. There is never a warning, because rugs are always optional.
+
+**Where a rug can be:** every rug is a rectangle on the floor inside the walls, so never on a wall square. That also keeps it out of doors. It is never on stairs or a ladder, and never closer to an object than its `RugGap`. Two rugs never touch, not even diagonally, because touching squares of one item count as one object.
+
+| `At` | Places |
+|---|---|
+| `Under` | One for each `Item` in the room. The rug is as large as the item plus one square on each side, without the squares that are on a wall square or outside the room. If the rest is not a rectangle, or no square of it can be seen beside the item, there is no place |
+| `InFrontOf` | One for each `Item` in the room, on its open front and as close to it as `RugGap` allows. The rug has `Size` squares, is at least 2 wide, as close to a square as possible, and in line with the middle of the item as well as possible. If a size does not fit or cannot be 2 wide, the next smaller one is tried |
+| `Middle` | The largest rectangle in the room where a rug can be, made smaller by `Gap` on each side. In a hallway 3 wide, this is a runner 1 wide along the whole length. A hallway 2 wide has only wall squares, so it gets none |
+| `Entrance` | One square, just inside a door that leads outside. A `secret_exit` does not count |
+
+So a single bed with its head at a wall gets a rug of 2×3, a double bed one of 2×4, and a bed in a corner a small one of 1×2 beside it.
 
 ### Placing lights
 
