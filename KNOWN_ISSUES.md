@@ -27,7 +27,20 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
   - **Cause:** the wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened.
   - **Fix:** it goes away when `Corridor` is replaced.
 - **Landings that stick out:** a landing for a ladder can look like a small tower beside the house. There were 10 in 300 default `Village` maps. Stairs no longer need one.
-- **Few stairs from floor 1 to floor 2:** 21 of 52 rolled stairs became a ladder in 600 default `Village` maps, because floor 2 did not fit with them. The likely cause is that stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. From floor 0 to 1, it was 20 of 377.
+- **Few stairs from floor 1 to floor 2:** 31% of the rolled stairs become a ladder in default `Village` maps, because floor 2 does not fit with them. Stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. What counts is how large floor 2 is compared to floor 1, not how large the floors are. Left as it is for villages, but large houses must keep their stairs, see "Planned for later" in "Stairs between floors" of the [spec](SPEC.md). Measured on 2026-12-31 in 4,000 maps for each case, and 2,000 for the last one:
+
+  | Case | Lost from floor 1 to 2 | Lost from floor 0 to 1 |
+  |---|---|---|
+  | `Village` as it is | 127 of 408 (31%) | 90 of 2,501 (3.6%) |
+  | Largest size of every room +2 | 124 of 408 (30%) | 51 of 2,501 (2.0%) |
+  | Smallest and largest size +2 | 146 of 408 (36%) | 94 of 2,499 (3.8%) |
+  | Smallest and largest size +4 | 155 of 408 (38%) | 97 of 2,498 (3.9%) |
+  | Map size set to 40x40 | 127 of 408 (31%) | 85 of 2,501 (3.4%) |
+  | 12 rooms | 426 of 620 (69%) | 634 of 2,501 (25%) |
+  | Only the attic on floor 2 | 15 of 408 (3.7%) | 110 of 2,501 (4.4%) |
+  | `LargestFloorLevel` 1 | 55 of 354 (16%) | 68 of 938 (7.2%) |
+
+  In `Village` as it is, by the number of rooms without secret ones: 90 of 111 (81%) were lost with more rooms on floor 2 than on floor 1, 32 of 266 (12%) with as many, and 5 of 31 (16%) with fewer. With one room on each floor, it was 6 of 224 (2.7%).
 - **More ladders on small maps:** with at most 14x12 squares, 54 of 313 rolled stairs from floor 0 to 1 became a ladder. A map with rooms that do not fit gets ladders before it fails.
 - **Stairwells without stairs:** if stairs become a ladder after the floor beside them was placed, that floor keeps its stairwell as a narrow, empty hallway. It can be reached and does no harm. About 1 in 1,000 default `Village` maps, for example with seed 473.
 - **Long stairwells:** about 7 in 10 stairs ends on the other floors of `Village` are in a stairwell, because those floors often have no open room for them. It runs along a whole side of the floor, so it can look like a narrow hallway.

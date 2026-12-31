@@ -1270,6 +1270,7 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2Ã
 **Planned for later:**
 
 - **A stair tower** for houses with 4 or more floors, counted from floor 0. It is at the side or in the middle, and is the same on every floor.
+- **Large houses, such as those of nobles, must always keep their stairs.** Today, houses with many rooms lose the most: with 12 rooms, 69% of the stairs from floor 1 to 2 and 25% from floor 0 to 1 become a ladder ([known issues](KNOWN_ISSUES.md)). A stairwell like the tower might solve this, also with fewer than 4 floors. This is not tested yet.
 - **Grand stairs,** 3 or more wide, for a manor. They stand in the middle of the house, once, and the house has other stairs too.
 - **Spiral stairs** of 2Ã—2.
 
