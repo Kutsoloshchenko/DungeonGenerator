@@ -17,7 +17,7 @@ internal static class TextView
     /// Below it is the same floor with its furniture. There, a letter is an object, a digit is a light, any other sign
     /// in the list is clutter, and empty floor away from the walls is blank. Furniture and clutter hide the wall or window
     /// they stand at. A light, clutter or a wall decoration also hides what is below it. An x or y is a secret niche, on top of
-    /// everything else.
+    /// everything else. An underscore is a rug, where nothing stands on it.
     /// </summary>
     public static string Draw(MapPlan plan, int floor)
     {
@@ -128,6 +128,7 @@ internal static class TextView
         }
 
         text.AppendLine();
+        AddObjects(text, plan, floor, squares, "_", ObjectLayer.Rugs);
         AddObjects(text, plan, floor, squares, Symbols, ObjectLayer.Furniture, ObjectLayer.WallItems);
         AddObjects(text, plan, floor, squares, "!$&*?@~^", ObjectLayer.Clutter);
         AddObjects(text, plan, floor, squares, "123456789", ObjectLayer.Lighting);

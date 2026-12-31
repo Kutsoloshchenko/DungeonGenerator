@@ -13,14 +13,14 @@ public class GeneratedMapTests
     private static MapPlan Plan => Village.Value.Plan!;
 
     [Fact]
-    public void Every_floor_has_all_seven_layers()
+    public void Every_floor_has_all_eight_layers()
     {
         Assert.Equal((Plan.Width, Plan.Height), (Map.Width, Map.Height));
         Assert.Equal(Enumerable.Range(Plan.BottomFloor, Plan.TopFloor - Plan.BottomFloor + 1), Map.Floors.Keys.Order());
         Assert.All(Map.Floors.Values, floor => Assert.Equal(
             [
-                ObjectLayer.Architecture, ObjectLayer.Stairs, ObjectLayer.Secrets, ObjectLayer.WallItems, ObjectLayer.Furniture,
-                ObjectLayer.Clutter, ObjectLayer.Lighting
+                ObjectLayer.Architecture, ObjectLayer.Stairs, ObjectLayer.Secrets, ObjectLayer.Rugs, ObjectLayer.WallItems,
+                ObjectLayer.Furniture, ObjectLayer.Clutter, ObjectLayer.Lighting
             ],
             floor.Layers.Keys.Order()));
     }

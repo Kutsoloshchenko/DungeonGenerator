@@ -524,7 +524,7 @@ Each item of `AnyOf` has an `Item`, its own `Children`, and a `Weight` that says
 |---|---|
 | `At` | Where the rug is: `Under`, `InFrontOf`, `Middle` or `Entrance` (section 10, "Placing rugs") |
 | `Item` | The furniture ID that the rug belongs to. Only for `Under` and `InFrontOf` |
-| `Size` | The number of squares of the rug. Only for `InFrontOf`, because the others get their size from the furniture or the room |
+| `Size` | Range for the number of squares of the rug. A missing `Max` means the same as `Min`. Only for `InFrontOf`, because the others get their size from the furniture or the room |
 | `Gap` | How many squares stay free between the rug and the squares along the walls. Only for `Middle`. 0 if left out |
 | `Weight` | How often it is picked, compared to the others. 1 if left out |
 
@@ -1146,8 +1146,8 @@ Rugs are placed after the furniture, one room or hallway at a time. They never b
 
 | `At` | Places |
 |---|---|
-| `Under` | One for each `Item` in the room. The rug is as large as the item plus one square on each side, without the squares that are on a wall square or outside the room. If the rest is not a rectangle, or no square of it can be seen beside the item, there is no place |
-| `InFrontOf` | One for each `Item` in the room, on its open front and as close to it as `RugGap` allows. The rug has `Size` squares, is at least 2 wide, as close to a square as possible, and in line with the middle of the item as well as possible. If a size does not fit or cannot be 2 wide, the next smaller one is tried |
+| `Under` | One for each `Item` in the room. The rug is as large as the item plus one square on each side, without the squares that are on a wall square or outside the room. If the rest is not a rectangle, or furniture covers all of it, there is no place |
+| `InFrontOf` | One for each `Item` in the room, on its open front and as close to it as `RugGap` allows. The rug has `Size` squares, is at least 2 wide, as close to a square as possible, and in line with the middle of the item as well as possible. If a size does not fit or cannot be 2 wide, the next smaller one is tried, down to the `Min` of `Size` |
 | `Middle` | The largest rectangle in the room where a rug can be, made smaller by `Gap` on each side. In a hallway 3 wide, this is a runner 1 wide along the whole length. A hallway 2 wide has only wall squares, so it gets none |
 | `Entrance` | One square, just inside a door that leads outside. A `secret_exit` does not count |
 

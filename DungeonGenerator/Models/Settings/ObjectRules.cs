@@ -43,6 +43,9 @@ public sealed class ObjectRules
     /// <summary>For doors. Whether nothing that blocks movement can be on the wall squares next to it, so it has space to open.</summary>
     public bool KeepsSidesOpen { get; set; }
 
+    /// <summary>How many squares every rug stays away from it, also diagonally. 0 means that a rug can be beside and under it.</summary>
+    public int RugGap { get; set; }
+
     /// <summary>
     /// Points for each place it could have, by what is near: "wall", "touches_wall", "back_to_wall", "wall_middle", "corner",
     /// "window", "clutter" for any clutter on the floor, or the ID of another object. A negative number is a dislike.

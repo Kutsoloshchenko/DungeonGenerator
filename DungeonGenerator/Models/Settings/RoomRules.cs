@@ -87,6 +87,12 @@ public sealed class RoomRules
     /// <summary>How much of the room is covered by objects, in percent of all its squares.</summary>
     public IntRange Fullness { get; set; } = new();
 
+    /// <summary>Groups of rug counts. Empty means none.</summary>
+    public List<RoomCountGroup> NumberOfRugs { get; set; } = [];
+
+    /// <summary>The kinds of rugs. Empty means none.</summary>
+    public List<RugEntry> Rugs { get; set; } = [];
+
     /// <summary>The kinds of lights. Children and Size are not used, and only the Max of Count.</summary>
     public List<ObjectEntry> Lights { get; set; } = [];
 

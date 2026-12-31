@@ -9,6 +9,7 @@
   //   GivesLight     For furniture. It counts as a light.
   //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be on its squares.
   //   KeepsSidesOpen For doors. Nothing that blocks movement can be on the wall squares next to it.
+  //   RugGap         How many squares every rug stays away from it, also diagonally. Left out: a rug can be beside and under it.
   //   Likes          Points for each place it could stand. The place with the most points wins.
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
   //                  "back_to_wall" counts once if one of its longest sides lies fully against a wall.
@@ -65,7 +66,7 @@
     "Likes": { "back_to_wall": 100, "wall": -5, "standing_surface": 2, "hearth": 2, "window": 1 }
   },
   "hearth": {
-    "Layer": "Furniture", "Color": "#FF3B1F", "BlocksMovement": true, "HasOpenFront": true, "GivesLight": true,
+    "Layer": "Furniture", "Color": "#FF3B1F", "BlocksMovement": true, "HasOpenFront": true, "GivesLight": true, "RugGap": 1,
     "Likes": {
       "wall": 100, "window": -3, "single_sleeping_spot": -2, "double_sleeping_spot": -2, "giant_sleeping_spot": -2
     }
@@ -135,6 +136,9 @@
     "Layer": "Lighting", "Color": "#FFFFFF", "FixedSize": "1, 1", "HangsFromCeiling": true,
     "Likes": { "standing_surface": 2, "wall": -2 }
   },
+
+  // Always a rectangle inside the walls. Furniture can stand on it.
+  "rug": { "Layer": "Rugs", "Color": "#C0FFC0" },
 
   // Niches in the finished rooms. Furniture can stand on a floor_secret, and a wall decoration can hang over a wall_secret.
   "floor_secret": { "Layer": "Secrets", "Color": "#00FF00", "FixedSize": "1, 1" },

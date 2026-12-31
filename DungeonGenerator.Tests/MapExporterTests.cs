@@ -9,7 +9,7 @@ namespace DungeonGenerator.Tests;
 public class MapExporterTests
 {
     /// <summary>The layers as they are in a file, where the top one is first.</summary>
-    private static readonly string[] LayerNames = ["lighting", "clutter", "furniture", "wallitems", "secrets", "stairs", "architecture"];
+    private static readonly string[] LayerNames = ["lighting", "clutter", "furniture", "wallitems", "rugs", "secrets", "stairs", "architecture"];
 
     private static readonly Dictionary<string, ObjectRules> Shipped = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
@@ -69,6 +69,7 @@ public class MapExporterTests
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Clutter),
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Furniture),
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.WallItems),
+                square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Rugs),
                 square => FindObject(floor.Plan, floor.Floor, square, ObjectLayer.Secrets),
                 square => FindStairs(floor.Plan, floor.Floor, square),
                 square => FindArchitecture(floor.Plan, floor.Floor, square)
@@ -81,7 +82,7 @@ public class MapExporterTests
             for (int i = 0; i < expected.Length; i++)
             {
                 Assert.Equal(Draw(size, expected[i]), layers[i].Pixels);
-                Assert.Equal(Draw(size, i is 3 or > 4 ? expected[i] : _ => null), architecture[i].Pixels);
+                Assert.Equal(Draw(size, i is 3 or > 5 ? expected[i] : _ => null), architecture[i].Pixels);
             }
 
             string?[,] merged = Draw(size, square => expected.Select(find => find(square)).FirstOrDefault(item => item is not null));
@@ -141,8 +142,8 @@ public class MapExporterTests
             using ZipArchive zip = new(new MemoryStream(file.Value));
             Assert.Equal(
                 [
-                    "mimetype", "stack.xml", "data/architecture.png", "data/stairs.png", "data/secrets.png", "data/wallitems.png",
-                    "data/furniture.png", "data/clutter.png", "data/lighting.png", "mergedimage.png", "Thumbnails/thumbnail.png"
+                    "mimetype", "stack.xml", "data/architecture.png", "data/stairs.png", "data/secrets.png", "data/rugs.png",
+                    "data/wallitems.png", "data/furniture.png", "data/clutter.png", "data/lighting.png", "mergedimage.png", "Thumbnails/thumbnail.png"
                 ],
                 zip.Entries.Select(entry => entry.FullName));
 

@@ -46,10 +46,21 @@ public enum ObjectLayer
     Architecture,
     Stairs,
     Secrets,
+    Rugs,
     WallItems,
     Furniture,
     Clutter,
     Lighting
+}
+
+/// <summary>Where a rug is.</summary>
+public enum RugSpot
+{
+    None,
+    Under,
+    InFrontOf,
+    Middle,
+    Entrance
 }
 
 public enum FloorLink
@@ -98,7 +109,8 @@ internal enum GenerationStage
     Lights = 29,
     Clutter = 30,
     RoomSecretCounts = 31,
-    RoomSecrets = 32
+    RoomSecrets = 32,
+    Rugs = 33
 }
 
 /// <summary>What is on the other side of a door.</summary>

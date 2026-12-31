@@ -23,6 +23,7 @@ internal sealed record TestHouse(string Name, TypeRules Rules, MapPlan Plan)
         layers.AddWindows();
         layers.AddLayer(ObjectLayer.Furniture);
         layers.AddLayer(ObjectLayer.WallItems);
+        layers.AddLayer(ObjectLayer.Rugs);
         layers.AddLayer(ObjectLayer.Lighting);
         layers.AddLayer(ObjectLayer.Clutter);
         return layers.GetMap();

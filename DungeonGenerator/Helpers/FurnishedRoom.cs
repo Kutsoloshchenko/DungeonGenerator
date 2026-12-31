@@ -97,7 +97,8 @@ internal sealed class FurnishedRoom
         [ObjectLayer.WallItems] = [],
         [ObjectLayer.Lighting] = [],
         [ObjectLayer.Clutter] = [],
-        [ObjectLayer.Secrets] = []
+        [ObjectLayer.Secrets] = [],
+        [ObjectLayer.Rugs] = []
     };
 
     /// <summary>The squares of the lights and of furniture that gives light.</summary>
@@ -178,7 +179,7 @@ internal sealed class FurnishedRoom
                where free.Contains(start)
                let squares = SquareGeometry.GetSquares([new Rectangle(start, shape)]).ToList()
                where squares.TrueForAll(free.Contains) && (!rule.HangsOnWall || CanHang(squares))
-               from front in rule.HasOpenFront ? GetFronts(squares) : [[]]
+               from front in rule.HasOpenFront ? GetFrontSteps(squares).Select(step => GetSide(squares, step)) : [[]]
                select new FurniturePlace(item, squares, front);
     }
 
@@ -217,6 +218,15 @@ internal sealed class FurnishedRoom
         return free;
     }
 
+    /// <summary>The floor inside the walls where a rug can be, away from other rugs and from what has a RugGap.</summary>
+    public List<Point> GetRugSquares()
+    {
+        IEnumerable<Point> tooClose = Placed.Where(placed => _rules[placed.Item].RugGap > 0)
+            .SelectMany(placed => SquareGeometry.GetSquaresAround(placed.Squares, _rules[placed.Item].RugGap))
+            .Concat(Objects[ObjectLayer.Rugs].SelectMany(rug => SquareGeometry.GetSquaresAround(rug.Squares, 1)));
+        return [.. _ordered.Except(Space.WallSquares).Except(_stairs).Except(tooClose)];
+    }
+
     /// <summary>The floor inside the walls that has no secret yet. Furniture can be above it.</summary>
     public List<Point> GetFloorSecretPlaces() =>
         [.. _ordered.Except(Space.WallSquares).Except(_stairs).Except(GetSecrets())];
@@ -247,17 +257,16 @@ internal sealed class FurnishedRoom
         && !squares.Exists(IsCorner);
 
     /// <summary>
-    /// The squares in front of an object for each side that could be its front, if they are all open. The front is opposite
+    /// The step to each side of an object that could be its front, if the squares there are all open. The front is opposite
     /// its longest side that lies fully against a wall. Without such a side, it is away from any wall the object touches,
     /// and without a wall it can be any side.
     /// </summary>
-    private IEnumerable<List<Point>> GetFronts(List<Point> squares)
+    public IEnumerable<Size> GetFrontSteps(List<Point> squares)
     {
         return SquareGeometry.Directions
-            .GroupBy(step => RateBack(squares.Select(square => square - step).Except(squares).ToList()))
+            .GroupBy(step => RateBack(GetSide(squares, step * -1)))
             .MaxBy(group => group.Key)!
-            .Select(step => squares.Select(square => square + step).Except(squares).ToList())
-            .Where(front => front.TrueForAll(_open.Contains));
+            .Where(step => GetSide(squares, step).TrueForAll(_open.Contains));
 
         // The wall is where the room ends.
         int RateBack(List<Point> back) =>
@@ -307,7 +316,7 @@ internal sealed class FurnishedRoom
 
     /// <summary>Whether one of the longest sides lies fully against a wall. The wall is where the room ends.</summary>
     private bool HasBackAtWall(List<Point> squares) =>
-        SquareGeometry.Directions.Select(step => squares.Select(square => square + step).Except(squares).ToList())
+        SquareGeometry.Directions.Select(step => GetSide(squares, step))
             .GroupBy(side => side.Count).MaxBy(sides => sides.Key)!
             .Any(side => !side.Exists(_squares.Contains));
 
@@ -354,8 +363,9 @@ internal sealed class FurnishedRoom
     private static bool IsAboveFloor(ObjectRules rule) =>
         rule.HangsOnWall || rule.HangsFromCeiling || rule.StandsOn.Count > 0;
 
-    /// <summary>The objects of all layers.</summary>
-    private IEnumerable<PlannedObject> Placed => Objects.Values.SelectMany(layer => layer);
+    /// <summary>The objects of all layers apart from rugs, because nothing that is placed later may notice those.</summary>
+    private IEnumerable<PlannedObject> Placed =>
+        Objects.Where(layer => layer.Key != ObjectLayer.Rugs).SelectMany(layer => layer.Value);
 
     private IEnumerable<Point> GetSquaresOf(string item) =>
         Placed.Where(placed => placed.Item == item).SelectMany(placed => placed.Squares);
@@ -364,4 +374,8 @@ internal sealed class FurnishedRoom
     private bool IsCorner(Point square) => _walls.Contains(square) && SquareGeometry.IsCorner(_squares, square);
 
     private static IEnumerable<Point> GetBeside(Point square) => SquareGeometry.Directions.Select(step => square + step);
+
+    /// <summary>The squares right beside one side of an object.</summary>
+    private static List<Point> GetSide(List<Point> squares, Size step) =>
+        squares.Select(square => square + step).Except(squares).ToList();
 }

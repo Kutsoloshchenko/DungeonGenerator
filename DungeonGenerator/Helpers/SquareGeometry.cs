@@ -94,6 +94,35 @@ internal static class SquareGeometry
         from x in Enumerable.Range(square.X - 1, 3)
         select new Point(x, y);
 
+    /// <summary>The squares of a rectangular object and the ones around it, also diagonally.</summary>
+    public static HashSet<Point> GetSquaresAround(List<Point> squares, int distance) =>
+        GetSquares([Rectangle.Inflate(GetBounds([.. squares]), distance, distance)]);
+
+    /// <summary>The largest rectangle that fits in these squares. The first one if several are as large.</summary>
+    public static Rectangle GetLargestRectangle(List<Point> squares)
+    {
+        Rectangle largest = Rectangle.Empty;
+
+        foreach (Point start in squares)
+        {
+            int width = squares.Count;
+
+            // Each row further down can only make it narrower.
+            for (int height = 1; width > 0; height++)
+            {
+                width = Enumerable.Range(0, width)
+                    .TakeWhile(x => squares.Contains(start + new Size(x, height - 1))).Count();
+
+                if (width * height > largest.Width * largest.Height)
+                {
+                    largest = new Rectangle(start, new Size(width, height));
+                }
+            }
+        }
+
+        return largest;
+    }
+
     public static HashSet<Point> GetSquares(List<Rectangle> pieces) =>
     [
         .. from piece in pieces

@@ -75,6 +75,15 @@
       { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
     ],
     "Fullness": { "Min": 0, "Max": 30 },
+    "NumberOfRugs": [
+      { "Weight": 40, "Min": 0, "Max": 0 },
+      { "Weight": 45, "Min": 1, "Max": 1 },
+      { "Weight": 15, "Min": 2, "Max": 2 }
+    ],
+    "Rugs": [
+      { "At": "Middle", "Weight": 4 },
+      { "At": "Entrance", "Weight": 1 }
+    ],
     "Lights": [
       { "Item": "standing_light", "Weight": 1 },
       { "Item": "wall_light", "Weight": 9 }
@@ -118,6 +127,17 @@
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
+      "NumberOfRugs": [
+        { "Weight": 20, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 35, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 3 },
+        { "At": "Entrance", "Weight": 2 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 3 },
         { "Item": "standing_light", "Weight": 3 },
@@ -199,6 +219,16 @@
         { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 40, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 15, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "double_sleeping_spot", "Weight": 5 },
+        { "At": "Under", "Item": "single_sleeping_spot", "Weight": 4 },
+        { "At": "Entrance", "Weight": 1 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 5 },
         { "Item": "standing_light", "Weight": 4 },
@@ -239,6 +269,13 @@
         { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 30, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 40, "Min": 0, "Max": 0 },
+        { "Weight": 60, "Min": 1, "Max": 1 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 1 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 4 },
         { "Item": "standing_light", "Weight": 1 },
@@ -381,6 +418,17 @@
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
+      "NumberOfRugs": [
+        { "Weight": 20, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 35, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 3 },
+        { "At": "Entrance", "Weight": 2 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 1 },
         { "Item": "standing_light", "Weight": 2 },

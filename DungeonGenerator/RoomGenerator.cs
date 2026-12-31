@@ -65,6 +65,9 @@ public static class RoomGenerator
         layers.AddLayer(ObjectLayer.Furniture);
         layers.AddLayer(ObjectLayer.WallItems);
 
+        new RugPlacingService(seed, rules, objects, furniture.Rooms).PlaceRugs();
+        layers.AddLayer(ObjectLayer.Rugs);
+
         LightPlacingService lights = new(seed, rules, furniture.Rooms);
         lights.PlaceLights();
         layers.AddLayer(ObjectLayer.Lighting);

@@ -107,8 +107,8 @@ public sealed class TypeRules
     public List<string> Windows { get; set; } = [];
 
     /// <summary>
-    /// The rules for every hallway. Only Doors, CanHaveExtraEntrance, MaxWindows, WindowSizes, Objects, Fullness, Lights,
-    /// LightCoverage, Clutter and ClutterFullness are used. The other fields are ignored.
+    /// The rules for every hallway. Only Doors, CanHaveExtraEntrance, MaxWindows, WindowSizes, Objects, Fullness, NumberOfRugs,
+    /// Rugs, Lights, LightCoverage, Clutter and ClutterFullness are used. The other fields are ignored.
     /// </summary>
     public RoomRules Hallway { get; set; } = new();
 
