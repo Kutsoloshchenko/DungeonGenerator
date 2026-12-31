@@ -52,6 +52,44 @@ public class ConnectionServiceTests
         Assert.Contains(plan.Rooms[0].Connections, door => door.LeadsTo == ConnectionTarget.Outside);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)] // There are only three rooms, so some are missing.
+    public void Extra_ways_in_are_in_other_rooms_and_on_other_sides(int extra)
+    {
+        TypeRules rules = TestFloors.MadeUpRules();
+        rules.ExtraEntrances = new IntRange { Min = extra, Max = extra };
+        rules.GetRoom("Chamber").CanHaveExtraEntrance = true;
+
+        for (long seed = 0; seed < 50; seed++)
+        {
+            MapPlan plan = MakePlan((0, new Rectangle(0, 0, 9, 5)), (0, new Rectangle(0, 4, 5, 5)), (0, new Rectangle(4, 4, 5, 5)));
+            List<string> warnings = Connect(rules, plan, largest: 0, seed);
+
+            // The house is a full rectangle, so a door that is not in a corner has one square beside it that is outside.
+            HashSet<Point> used = [.. plan.Rooms.SelectMany(room => room.Squares)];
+            List<Size> sides = plan.Rooms.SelectMany(room => room.Connections)
+                .Where(door => door.LeadsTo == ConnectionTarget.Outside)
+                .Select(door => Assert.Single(SquareGeometry.Directions, step => !used.Contains(door.Squares[0] + step))).ToList();
+
+            Assert.InRange(sides.Count, 2, 3);
+            Assert.Equal(sides.Count, sides.Distinct().Count());
+            Assert.All(plan.Rooms, room => Assert.True(room.Connections.Count(door => door.LeadsTo == ConnectionTarget.Outside) <= 1));
+            Assert.Equal(extra == 1 ? []
+                : [$"Floor 0 has {sides.Count - 1} instead of 4 extra ways in, because there is no place for more."], warnings);
+        }
+    }
+
+    [Fact]
+    public void Only_a_room_that_allows_it_gets_an_extra_way_in()
+    {
+        TypeRules rules = TestFloors.MadeUpRules();
+        rules.ExtraEntrances = new IntRange { Min = 1, Max = 1 };
+        MapPlan plan = MakePlan((0, new Rectangle(0, 0, 6, 6)), (0, new Rectangle(5, 0, 6, 6)));
+
+        Assert.Equal(["Floor 0 has 0 instead of 1 extra ways in, because there is no place for more."], Connect(rules, plan, largest: 0));
+    }
+
     [Fact]
     public void Open_rooms_sometimes_get_an_extra_door_for_a_loop()
     {

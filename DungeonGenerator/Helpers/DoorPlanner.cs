@@ -27,6 +27,9 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     /// <summary>Doors never lead onto stairs or a ladder.</summary>
     private readonly HashSet<Point> _stairs = [.. plan.GetStairsSquares(floor)];
 
+    /// <summary>The directions that already have a door outside. The next one is on another side of the house.</summary>
+    private readonly HashSet<Size> _waysOutside = [];
+
     public SeededRandom Random => random;
 
     /// <summary>Everything on the floor that can have a door.</summary>
@@ -64,6 +67,11 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         AddConnection(first, second, spot.Near);
         AddConnection(second, first, spot.Far);
 
+        if (second.Kind == ConnectionTarget.Outside)
+        {
+            _waysOutside.Add(new Size(spot.Far[0]) - new Size(spot.Near[0]));
+        }
+
         void AddConnection(DoorArea from, DoorArea to, List<Point> squares) => from.Connections.Add(new PlannedConnection
         {
             Door = door,
@@ -79,7 +87,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     /// </summary>
     public void AddWayIn(List<string> warnings)
     {
-        if (Areas.Exists(area => area.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside)))
+        if (Areas.Exists(HasWayIn))
         {
             return;
         }
@@ -101,6 +109,41 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
 
         bool HasEntrance(DoorArea area) => area.Room is { } room && rules.GetRoom(room.Purpose).HasEntrance;
     }
+
+    /// <summary>
+    /// Adds more ways in, such as a back door. Each is in a room or hallway that allows it and has none yet, and on another
+    /// side than the others.
+    /// </summary>
+    public void AddExtraWaysIn(List<string> warnings)
+    {
+        int min = rules.ExtraEntrances.Min ?? 0;
+        int count = random.NextInt(min, rules.ExtraEntrances.Max ?? min);
+        DoorArea outside = new(ConnectionTarget.Outside, null, true, [], GetOutside(), []);
+
+        for (int added = 0; added < count; added++)
+        {
+            List<DoorArea> places = Areas
+                .Where(area => CanHaveExtra(area) && !HasWayIn(area) && HasFreePlace(area, outside))
+                .ToList();
+
+            if (places.Count == 0)
+            {
+                if (added < min)
+                {
+                    warnings.Add($"Floor {floor} has {added} instead of {min} extra ways in, because there is no place for more.");
+                }
+
+                return;
+            }
+
+            Add(random.Pick(places), outside, rules.Doors);
+        }
+
+        bool CanHaveExtra(DoorArea area) => area.Kind != ConnectionTarget.Corridor
+            && (area.Room is { } room ? rules.GetRoom(room.Purpose) : rules.Hallway).CanHaveExtraEntrance;
+    }
+
+    private static bool HasWayIn(DoorArea area) => area.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside);
 
     public void MarkOutsideWalls()
     {
@@ -154,11 +197,13 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     {
         HashSet<Point> doors = [.. Areas.SelectMany(area => area.Connections).SelectMany(door => door.Squares)];
         List<DoorSpot> spots = [];
+        List<Size> steps = SquareGeometry.Directions
+            .Where(step => second.Kind != ConnectionTarget.Outside || !_waysOutside.Contains(step)).ToList();
 
         // Sorted, because the order of a set is not promised to stay the same.
         foreach (Point start in first.Squares.OrderBy(square => square.Y).ThenBy(square => square.X))
         {
-            foreach (Size step in SquareGeometry.Directions.Where(step => second.Squares.Contains(start + step)))
+            foreach (Size step in steps.Where(step => second.Squares.Contains(start + step)))
             {
                 Size along = new(Math.Abs(step.Height), Math.Abs(step.Width));
                 List<Point> near = Enumerable.Range(0, length).Select(index => start + along * index).ToList();

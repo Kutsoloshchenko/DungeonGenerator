@@ -30,6 +30,7 @@ The short version:
 - **Stairs and ladders are on a new layer, `Stairs`,** and no longer on `Architecture`. The wall or floor below them stays on `Architecture`. The `.ora` files have this layer too.
 - Stairs stand against an outside wall, and can be longer, 2 wide, or turn in a corner.
 - **`work_spot` and `hearth` can be larger than 1 x 1.** Set their `Size` in the type file, such as 4 for an oven of 2 x 2, or 3 for a hearth of 1 x 3. Without a `Size` they stay 1 x 1. In `Village`, a work spot has 2 to 4 squares and a hearth 2 or 3. All squares of one color that touch are one object, as for tables. A work spot of 4 squares can also be 1 x 4 where 2 x 2 does not fit. If you have your own `Objects.json`, copy both entries from ours.
+- **A house can have a back door, so there can be more than one door that leads outside.** Set how many extra ones there can be with `ExtraEntrances` in the type file, and mark the rooms that can have one with `CanHaveExtraEntrance`. In `Village`, about half of the houses roll one, and the front door is the one in the living room. A back door has no color of its own. Your own type files work without the new fields, and then have one way in as before.
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
@@ -207,11 +208,13 @@ A small type that works with today's version:
 | `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
 | `FloorLinks`, `LargestFloorLinks` | The kinds of stairs and ladders between floors (see [Stairs](#stairs)). `LargestFloorLinks` is for the way up from the largest floor, and can be left out |
 | `Windows` | The kinds of windows this type uses. Empty means none |
-| `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
+| `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
 | `Count` | How many of this room a map has. No `Max` means no limit |
 | `Weight` | How often this room is picked when there are places left over |
 | `OnFloors` | The floors it can be on |
+| `ExtraEntrances` | How many more ways into the map there are, such as a back door. Every map has one anyway. Left out means none |
 | `HasEntrance` | The way into the map can be here |
+| `CanHaveExtraEntrance` | One of the `ExtraEntrances` can be here. Left out means `false`. It also works in `Hallway` |
 | `PassThrough` | `false` makes the room a dead end, such as a bedroom. No route leads through it |
 | `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it |
 | `IsHall` | A large room with no special use. A floor that needs a way through can get one |
@@ -324,7 +327,7 @@ Every room and hallway has its own walls. Its outermost squares are its **wall s
 - **Where to draw a wall:** on every edge between a wall square and a square that is not in the same room. Between two rooms that is one line, in the middle of the two wall squares. `Rooms` tells you which room a square belongs to.
 - **Wall squares are normal space.** A bed, a wardrobe or stairs can stand on them, and nothing has to be shifted.
 - **Two kinds:** `outside_wall` borders the empty space around the house, and `inside_wall` is every other wall. If a square borders both, it is an `outside_wall`.
-- **Doors** have squares on both sides of the wall, one or more in each room. The door itself is on the line between them. Only the way in from outside has squares on one side. Nothing stands on the squares of a door, except things that hide a secret door.
+- **Doors** have squares on both sides of the wall, one or more in each room. The door itself is on the line between them. Only doors that lead outside have squares on one side. Nothing stands on the squares of a door, except things that hide a secret door.
 - **Windows and wall decorations** are on the layer `WallItems`, on a wall square. The wall is still on `Architecture` below them, and furniture can stand on the same square.
 - **Wall squares that belong to no room** are decoys or solid wall. Fill them in, because nobody can stand there.
 
@@ -619,9 +622,11 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
     { "Item": "ladder", "Weight": 55 }
   ],
   "Doors": ["door"],
+  "ExtraEntrances": { "Min": 0, "Max": 1 },
   "Windows": ["window"],
   "Hallway": {
     "Doors": ["open_doorway"],
+    "CanHaveExtraEntrance": true,
     "MaxWindows": 12,
     "WindowSizes": [
       { "Size": 1, "Weight": 40 },
@@ -701,6 +706,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Count": { "Min": 1, "Max": 1 },
       "OnFloors": { "Min": 0, "Max": 0 },
       "PassThrough": true,
+      "CanHaveExtraEntrance": true,
       "ShortSide": { "Min": 5, "Max": 7 },
       "LongSide": { "Min": 5, "Max": 8 },
       "Shapes": ["Rectangle"],
@@ -737,6 +743,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "ScalesEvery": 4,
       "OnFloors": { "Min": 0 },
       "PassThrough": false,
+      "CanHaveExtraEntrance": true,
       "ShortSide": { "Min": 5, "Max": 7 },
       "LongSide": { "Min": 5, "Max": 8 },
       "Shapes": ["Rectangle"],
@@ -778,6 +785,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "OnFloors": { "Min": 0, "Max": 0 },
       "Weight": 3,
       "PassThrough": true,
+      "CanHaveExtraEntrance": true,
       "ShortSide": { "Min": 5, "Max": 7 },
       "LongSide": { "Min": 6, "Max": 9 },
       "Shapes": ["Rectangle"],
@@ -884,6 +892,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "OnFloors": { "Min": 0 },
       "Weight": 2,
       "PassThrough": false,
+      "CanHaveExtraEntrance": true,
       "ShortSide": { "Min": 4, "Max": 6 },
       "LongSide": { "Min": 4, "Max": 7 },
       "Shapes": ["Rectangle"],
@@ -915,6 +924,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Weight": 1,
       "IsHall": true,
       "PassThrough": true,
+      "CanHaveExtraEntrance": true,
       "AllowStairs": true,
       "ShortSide": { "Min": 6, "Max": 8 },
       "LongSide": { "Min": 6, "Max": 10 },

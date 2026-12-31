@@ -23,6 +23,7 @@ internal sealed class ConnectionService(long seed, TypeRules rules, FloorGenerat
         if (floor == 0)
         {
             doors.AddWayIn(Warnings);
+            doors.AddExtraWaysIn(Warnings);
         }
 
         doors.MarkOutsideWalls();

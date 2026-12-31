@@ -45,6 +45,9 @@ public sealed class RoomRules
     /// <summary>Whether the way into the map is placed in this room.</summary>
     public bool HasEntrance { get; set; }
 
+    /// <summary>Whether one of the ExtraEntrances of the type can be here, such as a back door.</summary>
+    public bool CanHaveExtraEntrance { get; set; }
+
     /// <summary>
     /// Whether stairs can stand in this room on an adjacent floor. It only counts together with <see cref="PassThrough"/>,
     /// so a dead end never has stairs. Ladders do not need it.

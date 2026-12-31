@@ -91,12 +91,18 @@ public sealed class TypeRules
     /// </summary>
     public List<string> Doors { get; set; } = [];
 
+    /// <summary>
+    /// How many more ways into the map there are, such as a back door, on top of the one that every map has. A missing Min
+    /// means 0, and a missing Max means the same as Min. Empty means none. They are only in rooms with CanHaveExtraEntrance.
+    /// </summary>
+    public IntRange ExtraEntrances { get; set; } = new();
+
     /// <summary>Window IDs that can be used in outside walls. Empty means no windows.</summary>
     public List<string> Windows { get; set; } = [];
 
     /// <summary>
-    /// The rules for every hallway. Only Doors, MaxWindows, WindowSizes, Objects, Fullness, Lights, LightCoverage, Clutter and
-    /// ClutterFullness are used. The other fields are ignored.
+    /// The rules for every hallway. Only Doors, CanHaveExtraEntrance, MaxWindows, WindowSizes, Objects, Fullness, Lights,
+    /// LightCoverage, Clutter and ClutterFullness are used. The other fields are ignored.
     /// </summary>
     public RoomRules Hallway { get; set; } = new();
 

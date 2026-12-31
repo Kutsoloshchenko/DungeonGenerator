@@ -118,6 +118,25 @@ public class AdjacentMapTests
         }));
     }));
 
+    [Fact]
+    public void Some_houses_have_a_back_door_but_only_where_the_type_allows_it()
+    {
+        List<int> counts = Maps.Value.Where(map => map.Settings.Type == "Village").Select(CountDoorsOutside).ToList();
+        Assert.Equal([1, 2], counts.Distinct().Order());
+
+        CheckAll(map => Assert.All(map.Plan.Rooms.Where(room => room.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside)), room =>
+        {
+            RoomRules rule = map.Rules.GetRoom(room.Purpose);
+            Assert.True(rule.HasEntrance || rule.CanHaveExtraEntrance);
+            Assert.False(room.IsSecret);
+            Assert.Equal(0, room.Floor);
+        }));
+
+        static int CountDoorsOutside(Map map) => map.Plan.Rooms.SelectMany(room => room.Connections)
+            .Concat(map.Plan.Hallways.SelectMany(hallway => hallway.Connections))
+            .Count(door => door.LeadsTo == ConnectionTarget.Outside);
+    }
+
     /// <remarks>The made-up type is left out. Its rooms are small, and a few have no other place.</remarks>
     [Fact]
     public void Doors_are_not_next_to_each_other() => Check(Maps.Value.Where(map => map.Settings.Type == "Village").ToList(), map =>
@@ -674,10 +693,9 @@ public class AdjacentMapTests
     /// <summary>Follows the doors and links from the way into the map.</summary>
     private static void CheckRoutes(Map map)
     {
-        PlannedRoom start = Assert.Single(map.Plan.Rooms,
-            room => room.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside));
+        PlannedRoom start = Assert.Single(map.Plan.Rooms, room => map.Rules.GetRoom(room.Purpose).HasEntrance
+            && room.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside));
         Assert.Equal(0, start.Floor);
-        Assert.True(map.Rules.GetRoom(start.Purpose).HasEntrance);
 
         // Rooms and hallways.
         HashSet<object> reached = [start];

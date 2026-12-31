@@ -117,6 +117,7 @@ Settings that can be checked right away give an `ArgumentException`. If a map ca
 - Warning: a rolled secret room is left out, because the caller set floors where it cannot go.
 - Warning: a room in the type file can be smaller than the smallest room (section 10, "Smallest room"). The warning names the room and the size used instead.
 - Warning: no room on floor 0 has `HasEntrance`, so another room got the way in.
+- Warning: floor 0 has fewer extra ways in than the `Min` of `ExtraEntrances`.
 - Warning: a ladder is in a dead end, because there was no other place for it.
 - Warning: a part of a floor was cut off, so the shape of that floor can be irregular.
 - Warning: a required object that did not fit is left out. Optional objects are skipped without a warning.
@@ -450,8 +451,9 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `FloorLinks` | The kinds of stairs and ladders between floors, each with a `Weight`. `Drawing` is what the stairs look like, and `Width` makes them wider (section 10, "Stairs between floors"). Any kind can be left out or added. A ladder is also used where stairs do not fit, even if it is not listed |
 | `LargestFloorLinks` | The same for the way up from the largest floor, which can have more impressive stairs. If left out, `FloorLinks` counts for it too |
 | `Doors` | Door IDs that can be used: `door`, `double_door`, `gate`, `open_doorway`. Used for rooms without their own list, and for the way into the map (section 10) |
+| `ExtraEntrances` | Range for how many more ways into the map there are, such as a back door, on top of the one that every map has. They are only in rooms with `CanHaveExtraEntrance`. A missing `Min` means 0, and a missing `Max` means the same as `Min`. If left out, there are none (section 10, "The way in") |
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
-| `Hallway` | The rules for every hallway, with fields of a room: `Doors`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. They mean the same as for a room, below, and other fields are not used. If `Hallway` is left out, hallways use the `Doors` of the type, can have windows, and stay empty |
+| `Hallway` | The rules for every hallway, with fields of a room: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. They mean the same as for a room, below, and other fields are not used. If `Hallway` is left out, hallways use the `Doors` of the type, can have windows, and stay empty |
 | `Rooms` | List of room purposes, below |
 
 Each entry in `Rooms`:
@@ -469,6 +471,7 @@ Each entry in `Rooms`:
 | `IsSecret` | Whether this is a secret room. It is never picked as a normal room, and its size range is also used for padding. Its `Doors` should be `secret_door` |
 | `PassThrough` | Whether a route to another room can lead through it; `false` makes it a dead end |
 | `HasEntrance` | Whether the map entrance is placed here |
+| `CanHaveExtraEntrance` | Whether one of the `ExtraEntrances` can be here. `false` if left out. A secret room should not have it, because the door would give it away |
 | `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. It only counts together with `PassThrough`: a dead end never gets stairs, even if this is `true`. Ladders do not need it (section 10, "Stairs between floors") |
 | `ShortSide`, `LongSide` | Size ranges, without walls |
 | `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
@@ -553,6 +556,7 @@ A shortened `Village.json` with one room:
     { "Item": "ladder", "Weight": 55 }
   ],
   "Doors": ["door"],
+  "ExtraEntrances": { "Min": 0, "Max": 1 },
   "Windows": ["window"],
   "Hallway": { "Doors": ["open_doorway"] },
   "Rooms": [
@@ -562,6 +566,7 @@ A shortened `Village.json` with one room:
       "ScalesEvery": 4,
       "OnFloors": { "Min": 0 },
       "PassThrough": false,
+      "CanHaveExtraEntrance": true,
       "ShortSide": { "Min": 5, "Max": 7 },
       "LongSide": { "Min": 5, "Max": 8 },
       "Shapes": ["Rectangle"],
@@ -617,6 +622,8 @@ Doors by room:
 | LivingRoom, Hall, hallways | `open_doorway` |
 | Kitchen, DiningRoom | `door`, `open_doorway` |
 | Way into the map | `door` |
+
+`Village` has 0 or 1 extra ways in. They can be in a Kitchen, DiningRoom, Bedroom, Storage, Hall or hallway: a bedroom can have a door to a garden, and a storage room one for heavy crates.
 
 SecretRoom lists `secret_door`. On a hidden floor its way in is a secret ladder instead.
 
@@ -756,7 +763,7 @@ This section describes the "smallest first" workflow.
 12. **Stairs and ladders:** link the finished floors one pair at a time, starting at the largest floor. Stairs already have their place, and ladders get one now (see "Stairs between floors").
 13. **Virtual rooms:** find a use for the space that is left over (see "Virtual rooms").
 14. **Connections:** choose which rooms are linked and the exact position of each door, and shorten the corridors.
-15. **Outside walls:** add the way in (see "The way in"), and mark which wall squares of each room face the outside.
+15. **Outside walls:** add the way in and the extra ones (see "The way in" and "Extra ways in"), and mark which wall squares of each room face the outside.
 
 **Checking the settings:** these are certain to fail, so they give an error right away:
 
@@ -964,6 +971,7 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - A room without `PassThrough` is a dead end: no route to another room may lead through it.
 - Stairs and ladders are placed as described in "Stairs between floors". If a ladder is in a dead end, routes may lead through that room.
 - **The way in:** when the map is done, floor 0 is checked for a door that leads outside. If there is none, one is added in an outside wall. This is one function that works for every connection type. It tries these rooms in order: rooms with `HasEntrance`, other open rooms, the hallway, dead ends. It never uses a secret room, and the door never opens onto stairs or a ladder. If the way in is in a dead end, routes begin there.
+- **Extra ways in:** after that, floor 0 gets as many more doors that lead outside as `ExtraEntrances` rolls, for example a back door. Each is in a random room or hallway that has `CanHaveExtraEntrance` and no door outside yet. It faces another direction than all other doors outside, so there are never more than four. It uses the `Doors` of the type, like the first one, and never stands beside another door. If no place is left, there are fewer, with a warning if that is less than `Min`. Only the type file decides which rooms can have one.
 - Outside means empty space connected to the edge of the map. A closed gap between rooms is not outside, so walls facing it are not outside walls.
 - A dead end has exactly one door. The way into the map and secret doors do not count towards this. A dead end that is alone on its floor needs no door, because it is reached by its ladder. If the floor has a landing, the room has a door to it.
 - On an `Adjacent` floor, two open rooms that share a wall and have no door between them yet get an extra one half of the time, so there can be loops.
