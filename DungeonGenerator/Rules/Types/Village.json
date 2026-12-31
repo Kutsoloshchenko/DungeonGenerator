@@ -71,7 +71,7 @@
       { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
       { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
       { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-      { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+      { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
       { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
     ],
     "Fullness": { "Min": 0, "Max": 30 },
@@ -123,7 +123,7 @@
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 },
         { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
@@ -175,7 +175,7 @@
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 0, "Max": 2 } } ] },
         { "Item": "storage", "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
@@ -304,7 +304,7 @@
       "Objects": [
         { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
         { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
@@ -340,7 +340,7 @@
       "Objects": [
         { "Item": "storage", "Count": { "Max": 4 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
         { "Item": "single_sleeping_spot", "Count": { "Max": 1 }, "Weight": 1 },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
@@ -370,7 +370,7 @@
       "MaxWindows": 0,
       "Objects": [
         { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 6, "Size": { "Min": 1, "Max": 3 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 30, "Max": 50 },
@@ -414,7 +414,7 @@
         { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },

@@ -35,6 +35,7 @@ The short version:
 - **A map can have a secret exit to the next location.** Turn it on with `"SecretExit": true` in the settings. It is a new ID, `secret_exit`, with the color `#B000FF` on the `Architecture` layer. If you have your own `Objects.json`, copy its entry from ours.
 - **Secret rooms and decoys are smaller:** 3 to 4 squares per side instead of 4 to 5. If you have your own type file, change `ShortSide` and `LongSide` of its secret room there.
 - **A map can have secret niches,** for loot or a switch. They are two new IDs on a new layer, `Secrets`: `floor_secret` with the color `#00FF00`, and `wall_secret` with `#3D00B8`. The `.ora` files have this layer too. If you have your own files, copy both entries from our `Objects.json`, and `NumberOfFloorSecrets` and `NumberOfWallSecrets` from our `Village.json` into your type files. A type file without them has no niches.
+- **Rugs are a new item, `rug`, with the color `#C0FFC0` on a new layer, `Rugs`.** They can lie under beds and tables, in front of a hearth, along a hallway or inside the front door. `passable_decoration` stays for other things, such as buckets, and is less frequent now. If you have your own files, copy `rug` from our `Objects.json` and add `"RugGap": 1` to `hearth` there, and copy `NumberOfRugs` and `Rugs` from our `Village.json` into the rooms of your type files. A room without them has no rugs. See [Rugs](#rugs).
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
@@ -318,7 +319,7 @@ foreach (GeneratedRoom room in floor.Rooms)
 }
 ```
 
-- **Layers:** `Architecture`, `Stairs`, `Secrets`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all seven. A square has at most one item in each layer.
+- **Layers:** `Architecture`, `Stairs`, `Secrets`, `Rugs`, `WallItems`, `Furniture`, `Clutter` and `Lighting`. Every floor has all eight. A square has at most one item in each layer.
 - **Positions:** 0,0 is the top left square of the map, on every floor. `Point` is `System.Drawing.Point`, which is part of .NET and works on every system.
 - **Rooms:** every room and hallway with all its squares, wall squares too. No square is in two rooms. Secret rooms are listed too. Decoys are only in the layers.
 - **Large objects** are one entry per square. A table of 2 x 3 squares is 6 entries with the same item. Squares of one item that touch are one object, but only inside the same room: hearths of two rooms can stand back to back, with the wall between them. `Rooms` tells you which room a square is in.
@@ -349,6 +350,32 @@ A niche is one square on the layer `Secrets`. It only marks a place: your game d
 
 The rest of the map is the same with or without them. The layer is below the furniture, so in the merged image and the preview a niche can be covered. Look at the layer itself to see all of them.
 
+### Rugs
+
+A rug is a rectangle on the layer `Rugs`, on the floor inside the walls. Furniture can stand on it, so draw it first. Two rugs never touch, so all `rug` squares that touch are one rug. It never lies on the squares of a door, on stairs or on a ladder.
+
+In a type file, each room and the `Hallway` can have rugs. `NumberOfRugs` says how many there are, by weight, and `Rugs` lists the kinds:
+
+```json
+"NumberOfRugs": [
+  { "Weight": 40, "Min": 0, "Max": 0 },
+  { "Weight": 60, "Min": 1, "Max": 1 }
+],
+"Rugs": [
+  { "At": "Under", "Item": "double_sleeping_spot", "Weight": 5 },
+  { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 3 },
+  { "At": "Middle", "Gap": 1, "Weight": 1 },
+  { "At": "Entrance", "Weight": 1 }
+]
+```
+
+- **`Under`:** under that item, and one square larger on each side.
+- **`InFrontOf`:** in front of that item, with `Size` squares.
+- **`Middle`:** as large as the room allows, with `Gap` free squares around it. In a hallway 3 wide, it is a runner 1 wide along the whole length.
+- **`Entrance`:** one square, just inside a door that leads outside.
+
+To keep rugs away from an item, give it a `RugGap` in `Objects.json`. The hearth has 1, so there is always a free square between it and any rug.
+
 ### The model
 
 These are all the classes of the map. They are in the namespace `DungeonGenerator`:
@@ -361,7 +388,7 @@ public sealed record GeneratedFloor(
 
 public sealed record GeneratedRoom(string Name, HashSet<Point> Squares);
 
-public enum ObjectLayer { None, Architecture, Stairs, Secrets, WallItems, Furniture, Clutter, Lighting }
+public enum ObjectLayer { None, Architecture, Stairs, Secrets, Rugs, WallItems, Furniture, Clutter, Lighting }
 ```
 
 **`dictionary.json`** is this same object, saved by the test app next to the images of each map. Shortened, it looks like this:
@@ -376,6 +403,7 @@ public enum ObjectLayer { None, Architecture, Stairs, Secrets, WallItems, Furnit
         "Architecture": { "0, 0": "outside_wall", "1, 0": "door", "2, 3": "inside_wall", "1, 1": "solid_floor" },
         "Stairs": { "5, 0": "stairs_up_entrance", "6, 0": "stairs_up_middle" },
         "Secrets": { "3, 2": "floor_secret" },
+        "Rugs": { "3, 2": "rug", "3, 3": "rug" },
         "WallItems": { "0, 2": "window" },
         "Furniture": { "3, 2": "standing_surface" },
         "Clutter": { "4, 3": "general_clutter" },
@@ -410,7 +438,7 @@ For now, the library only returns the two settings files, and the test app makes
 | `GenerationSettings.input.json` | Your settings, exactly as you passed them in |
 | `GenerationSettings.resolved.json` | Your settings with every rolled value filled in. With the same seed, they give the same map again |
 
-`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has seven layers: `architecture`, `stairs`, `secrets`, `wallitems`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
+`.ora` (OpenRaster) is an open layered image format that Krita and GIMP can open. Each file has eight layers: `architecture`, `stairs`, `secrets`, `rugs`, `wallitems`, `furniture`, `clutter` and `lighting`. One pixel is one square, so the images are tiny. Zoom in a lot, or look at the preview.
 
 - **Floors:** all floors of a map have the same image size, so they lie exactly on top of each other. A smaller floor has transparent space around it. The first floor below the ground is `floor_-1`.
 - **Room files:** they are only as large as the room. Each has its own walls, and its own side of the doors.
@@ -454,8 +482,11 @@ The library goes from the big decisions to the small ones:
 7. **Connections:** add doors and the way in.
 8. **Windows:** add them to the outside walls, from floor 0 up. All windows in one wall of a room have the same size and are spread evenly. Secret rooms and decoys never have any.
 9. **Furniture:** place what each room and hallway must have, then more until it is as full as wanted. Each object goes to the place it likes best, such as beds at a wall and chairs at a table. Everything can be reached, and the squares of doors stay empty.
-10. **Lights:** divide each room into as many zones as it should have lights, and give each zone one, in a place that suits it. A table light goes on a table, and a torch in the middle of a free wall.
-11. **Clutter:** put small things on the tables, then on the floor. Pieces on the floor are spread out, mostly along walls, and food and books are often near tables. A table light never shares its square.
+10. **Rugs:** roll how many each room gets, and put them under beds and tables, along hallways and so on. They do not change where anything else is.
+11. **Lights:** divide each room into as many zones as it should have lights, and give each zone one, in a place that suits it. A table light goes on a table, and a torch in the middle of a free wall.
+12. **Clutter:** put small things on the tables, then on the floor. Pieces on the floor are spread out, mostly along walls, and food and books are often near tables. A table light never shares its square.
+
+Last, a few secret niches are hidden in floors and walls.
 
 There are two kinds of layout. One map can use both, such as a house with caves under it:
 
@@ -506,39 +537,39 @@ stairs_up to floor 1
 
 The house is L-shaped, with the storage and the secret padding in its smaller part. The way in is at the top, in the living room (A). The walls between two rooms are two squares thick, one for each room, and so are the doors. The stairs turn in the top right corner, which is also a corner of the floor above. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
-The same floor with its furniture, lights, clutter and secret niches. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The signs such as `!` and `$` are clutter. The niches are drawn on top here, so that you can see them: `x` is under a table in the kitchen, and `y` behind a wall decoration in the living room:
+The same floor with its furniture, rugs, lights, clutter and secret niches. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The signs such as `!` and `$` are clutter. A `_` is a rug where nothing stands on it, here under a table in the living room. The niches are drawn on top here, so that you can see them: `x` is under a table in the kitchen, and `y` behind a wall decoration in the living room:
 
 ```
+_ rug, 1
 B blocking_decoration, 1
-C double_sitting_spot, 1
-F hearth, 2
-G passable_decoration, 6
-H single_sitting_spot, 5
-J standing_surface, 4
-K storage, 9
-L wall_decoration, 5
-M work_spot, 1
-! food_clutter, 10
-$ general_clutter, 9
+E hearth, 2
+F passable_decoration, 5
+G single_sitting_spot, 6
+I standing_surface, 4
+J storage, 6
+K wall_decoration, 4
+L work_spot, 1
+! food_clutter, 8
+$ general_clutter, 8
 & rubble_clutter, 1
-* scientific_clutter, 1
+* scientific_clutter, 3
 ? surface_food_clutter, 3
-1 standing_light, 1
+1 standing_light, 2
 2 surface_light, 1
-3 wall_light, 5
+3 wall_light, 4
 x floor_secret, 1
 y wall_secret, 1
-#+!3##L#++##FK+$D+$#::
-#   $#G  !  FL    G  U
-M!x DDG2?JJJ!L  !1H! +
-M ?!#LG!H !H#FGH?JJ  $
-#   3L  GGG OO !HCC  +
-KKK#K##+$+#3#$     J +
-.............BK#D#y3LK
-.............K&#D#####
-.............3   GK#%#
-.............$ G  $#%#
-.............KKK#KK###
+#!+3##K#++##EE+*D++#::
+I?G $#F  !  EKFF FF  U
+L x!DDF2?III!KFF*_G1 +
+L I #KF!G !G##!G?II* +
+# ! 3K  FFF OO _G1__ +
+#++#J##+$+#3#$FFFF   +
+.............##$D##y$B
+.............J&#D#J###
+.............3 J  J#%#
+.............$  J J#%#
+.............JJJ$#####
 ```
 
 ## What works today
@@ -554,6 +585,7 @@ KKK#K##+$+#3#$     J +
 | Round rooms and caves | Works |
 | Secret rooms, decoys and niches | Works |
 | Furniture in rooms and hallways | Works, the numbers will still be tuned |
+| Rugs in rooms and hallways | Works, the numbers will still be tuned |
 | Lights in rooms and hallways | Works, the numbers will still be tuned |
 | Clutter in rooms and hallways | Works, the numbers will still be tuned |
 | The map as objects in code | Works |
@@ -667,10 +699,19 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
       { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
       { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-      { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+      { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
       { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
     ],
     "Fullness": { "Min": 0, "Max": 30 },
+    "NumberOfRugs": [
+      { "Weight": 40, "Min": 0, "Max": 0 },
+      { "Weight": 45, "Min": 1, "Max": 1 },
+      { "Weight": 15, "Min": 2, "Max": 2 }
+    ],
+    "Rugs": [
+      { "At": "Middle", "Weight": 4 },
+      { "At": "Entrance", "Weight": 1 }
+    ],
     "Lights": [
       { "Item": "standing_light", "Weight": 1 },
       { "Item": "wall_light", "Weight": 9 }
@@ -710,10 +751,21 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1 },
         { "Item": "wall_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
+      "NumberOfRugs": [
+        { "Weight": 20, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 35, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 3 },
+        { "At": "Entrance", "Weight": 2 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 3 },
         { "Item": "standing_light", "Weight": 3 },
@@ -751,7 +803,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Item": "standing_surface", "Count": { "Min": 1, "Max": 2 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 0, "Max": 2 } } ] },
         { "Item": "storage", "Count": { "Max": 4 }, "Weight": 4, "Size": { "Min": 1, "Max": 3 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } }
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "Lights": [
@@ -795,6 +847,16 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 40, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 15, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "double_sleeping_spot", "Weight": 5 },
+        { "At": "Under", "Item": "single_sleeping_spot", "Weight": 4 },
+        { "At": "Entrance", "Weight": 1 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 5 },
         { "Item": "standing_light", "Weight": 4 },
@@ -835,6 +897,13 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 30, "Max": 45 },
+      "NumberOfRugs": [
+        { "Weight": 40, "Min": 0, "Max": 0 },
+        { "Weight": 60, "Min": 1, "Max": 1 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 1 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 4 },
         { "Item": "standing_light", "Weight": 1 },
@@ -863,7 +932,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Objects": [
         { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
         { "Item": "standing_surface", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
@@ -899,7 +968,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Objects": [
         { "Item": "storage", "Count": { "Max": 4 }, "Weight": 5, "Size": { "Min": 1, "Max": 3 } },
         { "Item": "single_sleeping_spot", "Count": { "Max": 1 }, "Weight": 1 },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 15, "Max": 35 },
@@ -929,7 +998,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "MaxWindows": 0,
       "Objects": [
         { "Item": "storage", "Count": { "Min": 1, "Max": 6 }, "Weight": 6, "Size": { "Min": 1, "Max": 3 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 30, "Max": 50 },
@@ -973,10 +1042,21 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 3 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
         { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } },
         { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
       ],
       "Fullness": { "Min": 25, "Max": 40 },
+      "NumberOfRugs": [
+        { "Weight": 20, "Min": 0, "Max": 0 },
+        { "Weight": 45, "Min": 1, "Max": 1 },
+        { "Weight": 35, "Min": 2, "Max": 2 }
+      ],
+      "Rugs": [
+        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
+        { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 3 },
+        { "At": "Entrance", "Weight": 2 }
+      ],
       "Lights": [
         { "Item": "surface_light", "Weight": 1 },
         { "Item": "standing_light", "Weight": 2 },
