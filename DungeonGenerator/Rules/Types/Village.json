@@ -54,6 +54,11 @@
     { "AnyOf": ["wall_light"], "Weight": 9 }
   ],
   "HallwayLightCoverage": { "Min": 4, "Max": 10 },
+  "HallwayClutter": [
+    {"AnyOf": [ "general_clutter" ], "Weight": 2},
+	{"AnyOf": [ "rubble_clutter" ], "Weight": 1}
+  ],
+  "HallwayClutterFullness": { "Min": 20, "Max": 40},
   "Rooms": [
     {
       "Purpose": "LivingRoom",
@@ -95,7 +100,15 @@
         { "AnyOf": ["wall_light"], "Weight": 2 },
         { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
-      "LightCoverage": { "Min": 4, "Max": 8 }
+      "LightCoverage": { "Min": 4, "Max": 8 },
+	  "Clutter": [
+        {"AnyOf": [ "general_clutter" ], "Weight": 4},
+        {"AnyOf": [ "scientific_clutter" ], "Weight": 2},
+		{"AnyOf": [ "surface_scientific_clutter" ], "Weight": 2},
+		{"AnyOf": [ "surface_food_clutter" ], "Weight": 2},
+		{"AnyOf": [ "food_clutter" ], "Weight": 1}
+      ],
+      "ClutterFullness": { "Min": 40, "Max": 60}
     },
     {
       "Purpose": "Kitchen",
@@ -126,7 +139,13 @@
         { "AnyOf": ["surface_light"], "Weight": 3 },
         { "AnyOf": ["wall_light"], "Weight": 4 }
       ],
-      "LightCoverage": { "Min": 4, "Max": 8 }
+      "LightCoverage": { "Min": 4, "Max": 8 },
+	  "Clutter": [
+		{"AnyOf": [ "general_clutter" ], "Weight": 1},
+		{"AnyOf": [ "surface_food_clutter" ], "Weight": 4},
+		{"AnyOf": [ "food_clutter" ], "Weight": 3}
+      ],
+      "ClutterFullness": { "Min": 30, "Max": 50}
     },
     {
       "Purpose": "Bedroom",
@@ -157,7 +176,13 @@
         { "AnyOf": ["standing_light"], "Weight": 4 },
         { "AnyOf": ["wall_light"], "Weight": 1 }
       ],
-      "LightCoverage": { "Min": 3, "Max": 6 }
+      "LightCoverage": { "Min": 3, "Max": 6 },
+	  "Clutter": [
+        {"AnyOf": [ "general_clutter" ], "Weight": 3},
+		{"AnyOf": [ "surface_scientific_clutter" ], "Weight": 1},
+        {"AnyOf": [ "scientific_clutter" ], "Weight": 1}
+      ],
+      "ClutterFullness": { "Min": 40, "Max": 60}
     },
     {
       "Purpose": "DiningRoom",
@@ -193,7 +218,13 @@
         { "AnyOf": ["wall_light"], "Weight": 2 },
         { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
-      "LightCoverage": { "Min": 4, "Max": 8 }
+      "LightCoverage": { "Min": 4, "Max": 8 },
+	  "Clutter": [
+        {"AnyOf": [ "general_clutter" ], "Weight": 1},
+		{"AnyOf": [ "surface_food_clutter" ], "Weight": 3},
+        {"AnyOf": [ "food_clutter" ], "Weight": 2}
+      ],
+      "ClutterFullness": { "Min": 20, "Max": 50}
     },
     {
       "Purpose": "Cellar",
@@ -219,7 +250,14 @@
         { "AnyOf": ["standing_light"], "Weight": 1 },
         { "AnyOf": ["wall_light"], "Weight": 4 }
       ],
-      "LightCoverage": { "Min": 0, "Max": 4 }
+      "LightCoverage": { "Min": 0, "Max": 4 },
+	  "Clutter": [
+        {"AnyOf": [ "general_clutter" ], "Weight": 3},
+        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
+		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
+		{"AnyOf": [ "rubble_clutter" ], "Weight": 2}
+      ],
+      "ClutterFullness": { "Min": 40, "Max": 65}
     },
     {
       "Purpose": "Attic",
@@ -248,7 +286,14 @@
       "Lights": [
         { "AnyOf": ["standing_light"], "Weight": 3 }
       ],
-      "LightCoverage": { "Min": 0, "Max": 4 }
+      "LightCoverage": { "Min": 0, "Max": 4 },
+	  "Clutter": [
+        {"AnyOf": [ "general_clutter" ], "Weight": 3},
+        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
+		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
+		{"AnyOf": [ "rubble_clutter" ], "Weight": 2}
+      ],
+	  "ClutterFullness": { "Min": 40, "Max": 65}
     },
     {
       "Purpose": "Storage",
@@ -272,7 +317,14 @@
         { "AnyOf": ["standing_light"], "Weight": 1 },
         { "AnyOf": ["wall_light"], "Weight": 4 }
       ],
-      "LightCoverage": { "Min": 0, "Max": 4 }
+      "LightCoverage": { "Min": 0, "Max": 4 },
+	  "Clutter": [
+        {"AnyOf": [ "general_clutter" ], "Weight": 3},
+        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
+		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
+		{"AnyOf": [ "rubble_clutter" ], "Weight": 2}
+      ],
+	  "ClutterFullness": { "Min": 40, "Max": 65}
     },
     {
       "Purpose": "Hall",
@@ -310,7 +362,15 @@
         { "AnyOf": ["wall_light"], "Weight": 4 },
         { "AnyOf": ["ceiling_light"], "Count": { "Max": 1 }, "Weight": 1 }
       ],
-      "LightCoverage": { "Min": 4, "Max": 8 }
+      "LightCoverage": { "Min": 4, "Max": 8 },
+	  "Clutter": [
+        {"AnyOf": [ "general_clutter" ], "Weight": 3},
+		{"AnyOf": [ "surface_scientific_clutter" ], "Weight": 2},
+		{"AnyOf": [ "surface_food_clutter" ], "Weight": 2},
+        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
+		{"AnyOf": [ "food_clutter" ], "Weight": 1},
+      ],
+	  "ClutterFullness": { "Min": 30, "Max": 45}
     },
     {
       "Purpose": "SecretRoom",
@@ -336,7 +396,13 @@
         { "AnyOf": ["surface_light"], "Weight": 2 },
         { "AnyOf": ["wall_light"], "Weight": 3 }
       ],
-      "LightCoverage": { "Min": 0, "Max": 6 }
+      "LightCoverage": { "Min": 0, "Max": 6 },
+	  "Clutter": [
+        {"AnyOf": [ "scientific_clutter" ], "Weight": 1},
+		{"AnyOf": [ "weapon_clutter" ], "Weight": 1},
+		{"AnyOf": [ "evil_clutter" ], "Weight": 1}
+      ],
+	  "ClutterFullness": { "Min": 40, "Max": 65}
     }
   ]
 }

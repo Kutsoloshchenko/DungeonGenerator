@@ -79,10 +79,15 @@ internal sealed class FurnishedRoom
     /// <summary>What a warning calls the room.</summary>
     public required string Name { get; init; }
 
+    // TODO we dont we make the lists below into one dictionary separated by layer?
+    //public Dictionary<ObjectLayer, List<PlannedObject>> Objects { get; } = [];
+
     /// <summary>The furniture.</summary>
     public List<PlannedObject> Objects { get; } = [];
 
     public List<PlannedObject> Lights { get; } = [];
+
+    public List<PlannedObject> Clutter { get; } = [];
 
     /// <summary>The squares of the lights and of furniture that gives light.</summary>
     public IEnumerable<Point> LightSquares =>
@@ -107,6 +112,22 @@ internal sealed class FurnishedRoom
             .OrderByDescending(place => GetPoints(rule, place.Squares, possible))
             .ThenBy(_ => random.NextUInt64())
             .FirstOrDefault(place => StaysReachable(rule, place));
+    }
+
+    public FurniturePlace? FindClutterPlace(string item, int size, SeededRandom random)
+    {
+        var possiblePoint = FindPlace(item, size, random);
+
+        if (possiblePoint != null)
+        {
+            var clutterContainingPoints = Clutter.SelectMany(x => x.Squares);
+            if (clutterContainingPoints.Contains(possiblePoint.Squares.FirstOrDefault()))
+            {
+                return null;
+            }
+        }
+
+        return possiblePoint;
     }
 
     /// <summary>Every place for a light in a part of the room, and how much the light likes it.</summary>
@@ -142,6 +163,27 @@ internal sealed class FurnishedRoom
         {
             _open.ExceptWith(place.Squares);
         }
+    }
+
+    public void AddClutter(FurniturePlace place)
+    {
+        ObjectRules rule = _rules[place.Item];
+        Clutter.Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
+
+        // we dont need aditional checks for clutter i think
+    }
+
+    public int GetSurfacePoints(bool excludeLight = false)
+    {
+        var listOfPoints = Objects.Where(x => x.Item.Contains("surface")).SelectMany(x => x.Squares);
+
+        // this might go so for now its a optional parameter
+        if (excludeLight)
+        {
+            listOfPoints = listOfPoints.Where(x => !LightSquares.Contains(x));
+        }
+
+        return listOfPoints.Count();
     }
 
     /// <summary>Every place where the marks of the squares and the rules of the object allow it.</summary>

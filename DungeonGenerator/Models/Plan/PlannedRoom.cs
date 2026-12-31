@@ -43,9 +43,13 @@ internal sealed class PlannedRoom
 
     public List<PlannedWindow> Windows { get; set; } = [];
 
+    // The items below should be in dictionary separated by layers?
+
     /// <summary>The furniture, in the order it was placed.</summary>
     public List<PlannedObject> Objects { get; set; } = [];
 
     /// <summary>The lights, in the order they were placed. Furniture that gives light is not one of them.</summary>
     public List<PlannedObject> Lights { get; set; } = [];
+
+    public List<PlannedObject> Clutter { get; set; } = [];
 }

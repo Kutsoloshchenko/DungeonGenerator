@@ -55,6 +55,12 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
         plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Lights));
     }
 
+    public void AddClutter()
+    {
+        plan.Rooms.ForEach(room => AddObjects(room.Floor, room.Clutter));
+        plan.Hallways.ForEach(hallway => AddObjects(hallway.Floor, hallway.Clutter));
+    }
+
     /// <summary>The map with everything that was added.</summary>
     public GeneratedMap GetMap() => new(plan.Width, plan.Height, _floors.ToDictionary(
         floor => floor.Key,

@@ -85,9 +85,12 @@
   "general_clutter": { "Layer": "Clutter", "Color": "#B8C480" },
   "weapon_clutter": { "Layer": "Clutter", "Color": "#8FA3B8" },
   "scientific_clutter": { "Layer": "Clutter", "Color": "#1976D2" },
-  "food_clutter": { "Layer": "Clutter", "Color": "#F4A6A0" },
-  "evil_clutter": { "Layer": "Clutter", "Color": "#8E0038" },
+  "food_clutter": { "Layer": "Clutter", "Color": "#F4A6A0", "Likes":  {"standing_surface": 1} },
+  "evil_clutter": { "Layer": "Clutter", "Color": "#8E0038", "Likes":  {"standing_surface": 1, "bedside_surface": 1, "single_sitting_spot": 1, "double_sitting_spot": 1} },
   "rubble_clutter": { "Layer": "Clutter", "Color": "#6B7B3A" },
+  // this stand on surface instead on the floor, so its easier for consumer to come up with items
+  "surface_scientific_clutter": { "Layer": "Clutter", "Color": "#197693", "StandsOn": ["standing_surface", "bedside_surface"]},
+  "surface_food_clutter": { "Layer": "Clutter", "Color": "#EF8D86", "StandsOn": ["standing_surface"]},
 
   "standing_light": {
     "Layer": "Lighting", "Color": "#FFFF00", "FixedSize": "1, 1", "BlocksMovement": true,

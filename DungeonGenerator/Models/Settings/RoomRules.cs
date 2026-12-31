@@ -87,6 +87,10 @@ public sealed class RoomRules
     /// <summary>How many lights the room has, in percent of all its squares. Empty means none.</summary>
     public IntRange LightCoverage { get; set; } = new();
 
+    public IntRange ClutterFullness { get; set; } = new();
+
+    public List<ObjectEntry> Clutter { get; set; } = new();
+
     /// <summary>The number of rooms on the map divided by ScalesEvery, with halves rounded up, within Count.</summary>
     internal int GetScaledCount(int numberOfRooms)
     {
