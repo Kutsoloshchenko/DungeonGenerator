@@ -50,7 +50,7 @@ internal sealed class FurniturePlacingService(
 
         Dictionary<ObjectEntry, int> counts = [];
 
-        // Clutter has its own step after the furniture.
+        // Pillars and difficult floor are not placed yet, and clutter has its own list.
         foreach (ObjectEntry entry in entries.Where(entry =>
             entry.Choices.TrueForAll(choice => objects[choice.Item].Layer is ObjectLayer.Furniture or ObjectLayer.WallItems)))
         {

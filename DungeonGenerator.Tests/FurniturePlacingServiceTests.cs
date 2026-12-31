@@ -421,6 +421,34 @@ public class FurniturePlacingServiceTests
         });
     }
 
+    /// <summary>8 of the 25 squares can be covered. The table takes 4, and its 2 stools come last.</summary>
+    [Fact]
+    public void Squares_are_kept_for_required_children_that_come_later()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["table"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(2, 2) },
+            ["crate"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) },
+            ["stool"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1) }
+        };
+        ObjectEntry table = new()
+        {
+            Item = "table", Count = new IntRange { Max = 1 }, Weight = 1,
+            Children =
+            [
+                new() { Item = "crate", Count = new IntRange { Max = 4 } },
+                new() { Item = "stool", Count = new IntRange { Min = 2 } }
+            ]
+        };
+
+        List<List<PlannedObject>> rooms = PlaceInRoom(
+                TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, new IntRange { Min = 32, Max = 32 }, table)
+            .Select(result => result.Objects).ToList();
+
+        Assert.All(rooms, placed => Assert.Equal(2, placed.Count(item => item.Item == "stool")));
+        Assert.Equal(2, rooms.Max(placed => placed.Count(item => item.Item == "crate")));
+    }
+
     /// <summary>Two squares, and one of them has to stay open.</summary>
     [Theory]
     [InlineData(2, true)]

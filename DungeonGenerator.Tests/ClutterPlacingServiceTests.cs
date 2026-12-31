@@ -143,6 +143,30 @@ public class ClutterPlacingServiceTests
         Assert.InRange(clutter.Count(placed => placed.Item == "bone"), 1130, 1210);
     }
 
+    [Fact]
+    public void Entries_are_rolled_by_weight()
+    {
+        ObjectEntry often = MakeEntry("bone");
+        often.Weight = 9;
+
+        // 26 squares in each of the 50 rooms.
+        List<PlannedObject> clutter = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), 100, often, MakeEntry("stone"))
+            .SelectMany(placed => placed).ToList();
+        Assert.InRange(clutter.Count(placed => placed.Item == "bone"), 1130, 1210);
+    }
+
+    /// <summary>10% to 50% of the 26 free squares on the floor.</summary>
+    [Fact]
+    public void The_fullness_is_rolled_for_each_room()
+    {
+        TypeRules rules = MakeRules(0, MakeEntry("bone"));
+        rules.Rooms[0].ClutterFullness = new IntRange { Min = 10, Max = 50 };
+
+        List<int> counts = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), rules).Select(clutter => clutter.Count).ToList();
+        Assert.InRange(counts.Min(), 3, 5);
+        Assert.InRange(counts.Max(), 11, 13);
+    }
+
     /// <summary>The bone and the stone dislike any clutter on the floor. Two pieces are placed in a row of 5 squares.</summary>
     [Fact]
     public void Floor_clutter_can_stay_away_from_other_kinds_of_floor_clutter()

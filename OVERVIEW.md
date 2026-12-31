@@ -231,7 +231,7 @@ A small type that works with today's version:
 - Type files are not checked, and missing fields are not filled in. Always give `ShortSide` and `LongSide` a `Min` and a `Max`.
 - Give at least one room `HasEntrance`, with a `Count.Min` of 1 and floor 0 in its `OnFloors`. If no such room is on floor 0, another room gets the way in, with a warning.
 - Clutter in `Objects` is skipped. It has its own list, `Clutter`. `pillar` and `difficult_floor` in `Objects` are skipped for now, but you can already list them.
-- A bedside table is one square, so it always gets clutter if the room lists `surface_scientific_clutter` and there is no lamp on it.
+- Clutter for tables is counted over all tables of a room together. So a room with two free bedside tables often has clutter on only one of them.
 - If you give an object a `Size`, give it a `Min` and a `Max`. Without a `Size`, it has 1 square.
 - If a room has no place for something it must have, the room stays, and you get a warning. The same goes for the `Min` of its children. This mostly happens with chairs in narrow dining rooms.
 - A table light needs a table or a bedside table in the room, so also list another kind of light. Very small rooms can have no place for any light.
@@ -523,6 +523,8 @@ dotnet run --project DungeonGenerator.TestApp -- MapSettings.json 9
 ```
 
 To try your own type, put its file in `DungeonGenerator/Rules/Types` and write its name in `MapSettings.json`.
+
+**If you run our tests,** about 40 of them fail in a fresh clone. They need saved test houses, which are not in the repository.
 
 **You can start now with** your own type files, and assets for the IDs in the spec. You can also try to read the `Map` or the images. Both can still change after your feedback, so please do not build too much on them yet.
 

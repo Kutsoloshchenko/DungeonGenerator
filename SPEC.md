@@ -727,9 +727,9 @@ An ordinary type for more generic dungeons and for testing. It can be rolled lik
 
 | Purpose | Per map | On floors | Size | Required | Optional | Fullness | Light coverage |
 |---|---|---|---|---|---|---|---|
-| Room | 1 or more, first has entrance | any | 5–9 × 5–9 | none | standing_surface, single_sitting_spot, storage, passable_decoration, blocking_decoration, general_clutter | 15–35 | 0–6 |
+| Room | 1 or more, first has entrance | any | 5–9 × 5–9 | none | standing_surface, single_sitting_spot, storage, passable_decoration, blocking_decoration | 15–35 | 0–6 |
 
-The room has `PassThrough`. Its shapes are Rectangle, Round and Cave, so the last two can be seen on corridor maps.
+Its clutter is `general_clutter`, with a `ClutterFullness` of 10–25%. The room has `PassThrough`. Its shapes are Rectangle, Round and Cave, so the last two can be seen on corridor maps.
 
 All floors of one map have the same image size, so positions match between floors. A smaller floor leaves the rest of its image empty.
 
@@ -1114,7 +1114,7 @@ Clutter is placed after the lights, one room or hallway at a time, with `Hallway
 **Filling the tables or the floor:**
 
 1. Count the squares that its entries can use. On tables, those are the squares of the objects in `StandsOn` without a table light. On the floor, those are all squares that are not marked as closed. A square below a wall light or a ceiling light can be used.
-2. The percentage of these squares, rounded up, is the number of pieces. So a bedside table without a light always gets one, if the room lists clutter for it.
+2. The percentage of these squares, rounded up, is the number of pieces. So if a room has any free square on its tables, at least one piece is placed there. With two free bedside tables, one of them can stay empty.
 3. Pick an entry by weight and roll one of its kinds, also by weight. The piece goes to the free square it likes best. Between equal squares, chance decides. If a kind has no free square, the other kinds of the entry are tried. If none has one, the entry is not picked again.
 4. Repeat until the number is reached or no entry is left.
 

@@ -41,8 +41,8 @@ public sealed class ObjectRules
     public bool LooksLikeWall { get; set; }
 
     /// <summary>
-    /// Points for each place it could have, by what is near: "wall", "touches_wall", "wall_middle", "corner", "window" or
-    /// the ID of another object. A negative number is a dislike.
+    /// Points for each place it could have, by what is near: "wall", "touches_wall", "wall_middle", "corner", "window",
+    /// "clutter" for any clutter on the floor, or the ID of another object. A negative number is a dislike.
     /// </summary>
     public Dictionary<string, int> Likes { get; set; } = [];
 }
