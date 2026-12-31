@@ -534,7 +534,7 @@ Furniture and wall decorations in `Objects.json` can have a `RugGap`: how many s
 
 `water`, `chasm` and `bridge` can be drawn by artists, but the generator does not place them yet.
 
-Every range has a `Min` and a `Max`. Unknown fields are ignored. An item ID that is not in `Objects.json` is an error.
+Every range has a `Min` and a `Max`. Unknown fields are ignored. An item ID that is not in `Objects.json` is an error, but not in the `Item` of a rug: such a rug is never placed.
 
 ### Example
 
@@ -1146,7 +1146,7 @@ Rugs are placed after the furniture, one room or hallway at a time. They never b
 
 | `At` | Places |
 |---|---|
-| `Under` | One for each `Item` in the room. The rug is as large as the item plus one square on each side. Where part of that is outside the room or a rug cannot be there, it is the largest rectangle that is left. All squares of the item must be on the rug, or there is no place |
+| `Under` | One for each `Item` in the room. The rug is as large as the item plus one square on each side. Where a rug cannot be on all of that, it is the largest rectangle that still has the whole item on it. If there is none, there is no place |
 | `InFrontOf` | One for each `Item` in the room, on its open front and as close to it as `RugGap` allows. The rug has `Size` squares, is at least 2 wide, as close to a square as possible, and in line with the middle of the item as well as possible. If a size does not fit or cannot be 2 wide, the next smaller one is tried, down to the `Min` of `Size` |
 | `Middle` | The largest rectangle in the room where a rug can be, made smaller by `Gap` on each side. In a hallway 3 wide, this is a runner 1 wide along the whole length. A hallway 2 wide has only wall squares, so it gets none |
 | `Entrance` | One square, just inside a door that leads outside. A `secret_exit` does not count |

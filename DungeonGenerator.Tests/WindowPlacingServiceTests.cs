@@ -216,6 +216,10 @@ public class WindowPlacingServiceTests
     }
 
     [Fact]
+    public void A_size_with_weight_0_is_never_used() => Assert.All(
+        PlaceInRoom(max: 4, [new() { Size = 1, Weight = 0 }], top: Enumerable.Range(1, 4), left: []), Assert.Empty);
+
+    [Fact]
     public void The_number_of_windows_is_rolled_up_to_one_for_every_4_free_squares()
     {
         // 9 squares have space for 5 windows. One for every 4 is 3, rounded up.

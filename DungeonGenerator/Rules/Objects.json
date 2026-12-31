@@ -137,7 +137,7 @@
     "Likes": { "standing_surface": 2, "wall": -2 }
   },
 
-  // Always a rectangle inside the walls. Furniture can stand on it.
+  // Always a rectangle. Only a rug under furniture can be on wall squares.
   "rug": { "Layer": "Rugs", "Color": "#C0FFC0" },
 
   // Niches in the finished rooms. Furniture can stand on a floor_secret, and a wall decoration can hang over a wall_secret.

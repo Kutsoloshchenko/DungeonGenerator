@@ -54,7 +54,7 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
     private List<PlannedObject> PlaceIn(List<WindowWall> walls, int? maxWindows, List<WindowSize> windowSizes, int id)
     {
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Windows, id);
-        List<WindowSize> sizes = windowSizes.Count > 0 ? windowSizes : AllSizes;
+        List<WindowSize> sizes = windowSizes.Count > 0 ? windowSizes.Where(size => size.Weight > 0).ToList() : AllSizes;
         List<PlannedObject> windows = [];
 
         // Shuffled, so that it is not always the same side that wins between equal walls.

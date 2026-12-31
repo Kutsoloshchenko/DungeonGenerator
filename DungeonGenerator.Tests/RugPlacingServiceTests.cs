@@ -83,6 +83,17 @@ public class RugPlacingServiceTests
             room, new() { At = RugSpot.Under, Item = "standing_surface" }, ("standing_surface", new(3, 1, 2, 2))))));
     }
 
+    /// <summary>A larger rectangle fits below the doors, but it would leave out the upper half of the table.</summary>
+    [Fact]
+    public void A_rug_is_smaller_if_only_that_covers_the_whole_table()
+    {
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 8, 8));
+        room.Connections = [new() { Door = "open_doorway", Squares = [new(2, 0), new(4, 0)], LeadsTo = ConnectionTarget.Room }];
+
+        Assert.Equal(new Rectangle(3, 0, 1, 3), GetBounds(Assert.Single(Place(
+            room, new() { At = RugSpot.Under, Item = "standing_surface" }, ("standing_surface", new(3, 0, 1, 2))))));
+    }
+
     [Fact]
     public void A_rug_with_weight_0_is_never_placed() => Assert.Empty(Place(
         TestRooms.MakeRoom(new(0, 0, 8, 8)), new() { At = RugSpot.Middle, Weight = 0 }));

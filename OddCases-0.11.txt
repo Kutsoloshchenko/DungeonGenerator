@@ -1,0 +1,207 @@
+Odd cases in version 0.11, measured on 2026-12-31
+
+Village with default settings, seeds 1 to 2000. 1999 houses were made, 1 failed.
+Each line has the count, what it is counted from, the share, and up to five seeds to look at.
+A name after a seed is the room or hallway where it happens. fN is floor N.
+
+Please have a look
+------------------
+  This file counts things in our houses that work, but can look odd in the game. Please look at some of them in your game: the
+  seeds below give the same houses for you, with the type Village, default settings and our own files. Then tell us which of
+  these should change, and which are fine.
+
+  Our questions, with the section that has the numbers:
+
+  - Windows beside the front door (2): 46% of the doors to the outside have a window right beside them. Is that fine?
+  - Stairs to the top floor (3): 31% of the stairs from floor 1 to 2 become a ladder, because the floors do not fit with
+    stairs. From floor 0 to 1 it is 3.7%. Is a ladder to the top floor fine?
+  - Seats beside a hearth (8): 37% of the hearths have a seat right beside them. Is that too close to the fire?
+  - Hearths in front of a window (8): 8% of the hearths. Does that look wrong?
+  - Tables without a seat (7): a third of all tables. In kitchens they can be worktops, and in cellars and secret rooms there
+    are never seats. Should more of them have one?
+  - Furniture in front of windows (1): 10% of the windows have a work_spot in front of them, and 5% a double bed. Storage and
+    blocking_decoration are rare there. Is that fine?
+  - Bedrooms behind another bedroom (6): 2.6% of the bedrooms.
+  - Irregular floors (9): 30% of the houses have a floor with an odd outline. Does that bother you?
+
+1. Things in front of windows
+-----------------------------
+  A thing is in front of a window if it stands on a wall square that has the window.
+
+  blocking_decoration in front of a window                       91 of 4144     2.2%   seeds: 6 LivingRoom1 f0, 50 LivingRoom1 f0, 57 Hallway1 f1, 67 LivingRoom1 f0, 87 Hallway1 f1
+  storage in front of a window                                  625 of 24260    2.6%   seeds: 3 Hall1 f1, 7 LivingRoom1 f0, 10 LivingRoom1 f0, 11 LivingRoom1 f0, 14 LivingRoom1 f0
+
+  windows with blocking_decoration in front                      91 of 23683   0.38%
+  windows with storage in front                                 622 of 23683    2.6%
+  windows with either, on at least one square                   706 of 23683    3.0%
+  windows with either, on every square                          308 of 23683    1.3%   seeds: 3 Hall1 f1, 22 LivingRoom1 f0, 32 Hallway2 f1, 36 Kitchen1 f0, 40 Attic1 f1
+
+  Windows by what stands in front of them, for all furniture:
+  work_spot                                                    2420 of 23683   10.2%
+  double_sleeping_spot                                         1230 of 23683    5.2%
+  bedside_surface                                               905 of 23683    3.8%
+  single_sitting_spot                                           709 of 23683    3.0%
+  storage                                                       622 of 23683    2.6%
+  double_sitting_spot                                           596 of 23683    2.5%
+  single_sleeping_spot                                          494 of 23683    2.1%
+  hearth                                                        198 of 23683   0.84%
+  passable_decoration                                           172 of 23683   0.73%
+  standing_surface                                              139 of 23683   0.59%
+  blocking_decoration                                            91 of 23683   0.38%
+  nothing at all                                              16850 of 23683   71.1%
+
+2. Windows right beside a door
+------------------------------
+  The window and the door are on neighboring squares of the same wall. Secret exits are counted apart.
+
+  windows beside any door                                      1440 of 23683    6.1%   seeds: 1 LivingRoom1 f0, 2 LivingRoom1 f0, 3 LivingRoom1 f0, 5 LivingRoom1 f0, 8 LivingRoom1 f0
+  windows beside a door that leads outside                     1401 of 23683    5.9%   seeds: 1 LivingRoom1 f0, 2 LivingRoom1 f0, 3 LivingRoom1 f0, 5 LivingRoom1 f0, 8 LivingRoom1 f0
+  windows beside a door inside the house                         42 of 23683   0.18%   seeds: 43 Bedroom1 f0, 56 DiningRoom1 f0, 61 LivingRoom1 f0, 64 LivingRoom1 f0, 73 DiningRoom1 f0
+  windows with a door on both sides                               3 of 23683   0.01%   seeds: 1264 DiningRoom1 f0, 1328 DiningRoom1 f0, 1856 LivingRoom1 f0
+  windows beside a secret exit                                    0 of 23683    0.0%
+  doors to the outside with a window right beside them         1389 of 3018    46.0%
+  houses with at least one such window                         1168 of 1999    58.4%
+
+3. Stairs that became a ladder
+------------------------------
+  Rolled and built, for each pair of floors. Secret ladders to hidden floors are not counted.
+
+  floor -1 to 0: rolled stairs that became a ladder               4 of 347      1.2%   seeds: 483, 590, 1154, 1369
+      765 pairs of floors. Rolled: 347 stairs, 418 ladders. Built: 343 stairs, 422 ladders.
+  floor 0 to 1: rolled stairs that became a ladder               47 of 1282     3.7%   seeds: 73, 157, 163, 211, 212
+      1351 pairs of floors. Rolled: 1282 stairs, 69 ladders. Built: 1235 stairs, 116 ladders.
+  floor 1 to 2: rolled stairs that became a ladder               60 of 192     31.3%   seeds: 68, 135, 145, 155, 196
+      451 pairs of floors. Rolled: 192 stairs, 259 ladders. Built: 132 stairs, 319 ladders.
+  all floors together                                           111 of 1821     6.1%
+
+  By the kind of stairs that was rolled:
+  .UE., width 1                                                  45 of 732      6.1%   seeds: 68 f1, 73 f0, 145 f1, 163 f0, 196 f1
+  mE. / U / ., width 1                                           46 of 547      8.4%   seeds: 155 f1, 209 f1, 211 f0, 240 f1, 345 f0
+  .UE., width 2                                                   7 of 284      2.5%   seeds: 486 f0, 680 f0, 848 f0, 885 f0, 1683 f0
+  .UmE., width 1                                                 13 of 258      5.0%   seeds: 135 f1, 157 f0, 225 f0, 641 f0, 784 f1
+
+4. Rooms that look dark
+-----------------------
+  Floor 0 and up, without secret rooms. Storage never has windows, so it is not counted. Tall means storage, blocking_decoration or hearth.
+
+  rooms without any outside wall                                 56 of 8354    0.67%   seeds: 32 Kitchen1 f0, 113 Kitchen1 f0, 157 Kitchen1 f0, 197 Kitchen1 f0, 250 DiningRoom1 f0
+  rooms with an outside wall, but no window                      14 of 8354    0.17%   seeds: 279 LivingRoom1 f0, 298 LivingRoom1 f0, 307 LivingRoom1 f0, 314 DiningRoom1 f0, 631 Kitchen1 f0
+  rooms where tall furniture hides every window                   7 of 8354    0.08%   seeds: 368 Attic1 f1, 473 Attic1 f2, 1039 LivingRoom1 f0, 1159 Attic1 f1, 1201 DiningRoom1 f0
+  hallways without any window                                   111 of 1711     6.5%   seeds: 13 Hallway3 f2, 30 Hallway2 f2, 39 Hallway2 f1, 126 Hallway1 f0, 144 Hallway1 f1
+
+  Rooms without a window or with all of them hidden, by kind:
+  Bedroom                                                         1 of 2740    0.04%   seeds: 844 Bedroom2 f0
+  Kitchen                                                        44 of 1999     2.2%   seeds: 32 Kitchen1 f0, 113 Kitchen1 f0, 157 Kitchen1 f0, 197 Kitchen1 f0, 266 Kitchen1 f0
+  LivingRoom                                                     11 of 1999    0.55%   seeds: 279 LivingRoom1 f0, 298 LivingRoom1 f0, 307 LivingRoom1 f0, 683 LivingRoom1 f0, 722 LivingRoom1 f0
+  DiningRoom                                                     17 of 730      2.3%   seeds: 250 DiningRoom1 f0, 254 DiningRoom1 f0, 266 DiningRoom1 f0, 314 DiningRoom1 f0, 521 DiningRoom1 f0
+  Attic                                                           4 of 453     0.88%   seeds: 368 Attic1 f1, 473 Attic1 f2, 1159 Attic1 f1, 1306 Attic1 f1
+  Hall                                                            0 of 433      0.0%
+
+5. Crowded doors
+----------------
+  Doors and open doorways, without secret ones.
+
+  rooms with two doors side by side or sharing a corner           0 of 12841    0.0%
+  doors in a corner of a room                                   480 of 20146    2.4%   seeds: 6 LivingRoom1 f0, 14 Bedroom1 f0, 26 LivingRoom1 f0, 33 Kitchen1 f0, 35 Kitchen1 f0
+  rooms with 4 or more doors                                    351 of 10662    3.3%   seeds: 6 LivingRoom1 f0, 19 LivingRoom1 f0, 21 LivingRoom1 f0, 26 LivingRoom1 f0, 33 LivingRoom1 f0
+  hallways with 4 or more doors                                 174 of 2179     8.0%   seeds: 6 Hallway1 f0, 8 Hallway1 f1, 11 Hallway1 f-1, 26 Hallway1 f0, 78 Hallway1 f0
+
+  Doors in one room, hallways not counted:
+  0 doors                                                       530 of 10662    5.0%   seeds: 10 Cellar1 f-1, 15 Cellar1 f-1, 21 Cellar1 f-1, 23 Cellar1 f-1, 24 Cellar1 f-1
+  1 doors                                                      5864 of 10662   55.0%
+  2 doors                                                      2781 of 10662   26.1%
+  3 doors                                                      1136 of 10662   10.7%
+  4 doors                                                       284 of 10662    2.7%
+  5 doors                                                        56 of 10662   0.53%   seeds: 6 LivingRoom1 f0, 26 LivingRoom1 f0, 139 LivingRoom1 f0, 200 LivingRoom1 f0, 209 Hall1 f2
+  6 doors                                                         9 of 10662   0.08%   seeds: 157 Hall1 f1, 307 LivingRoom1 f0, 317 LivingRoom1 f0, 471 LivingRoom1 f0, 560 LivingRoom1 f0
+  7 doors                                                         2 of 10662   0.02%   seeds: 402 LivingRoom1 f0, 1256 LivingRoom1 f0
+
+6. Long walks
+-------------
+  From the closest way in, without secret doors. Open doorways count as doors, stairs do not. The way in itself counts.
+
+  bedrooms that are only reached through another bedroom         70 of 2740     2.6%   seeds: 35 Bedroom2 f2, 68 Bedroom1 f2, 103 Bedroom2 f2, 132 Bedroom2 f2, 193 Bedroom2 f2
+  houses with such a bedroom                                     67 of 1999     3.4%   seeds: 35, 68, 103, 132, 193
+  rooms that cannot be reached at all                             0 of 10662    0.0%
+
+  Doors on the way to the farthest room of a house:
+  1 doors                                                        11 of 1999    0.55%   seeds: 63, 415, 642, 678, 706
+  2 doors                                                      1239 of 1999    62.0%
+  3 doors                                                       566 of 1999    28.3%
+  4 doors                                                       166 of 1999     8.3%
+  5 doors                                                        17 of 1999    0.85%   seeds: 81, 82, 160, 195, 254
+
+7. Odd rooms
+------------
+  Without secret rooms, apart from the tables. Covered means furniture and wall decorations, as for Fullness in the type file.
+
+  rooms with less than 10% covered                                0 of 10662    0.0%
+  rooms below the Min of their Fullness                          60 of 10662   0.56%   seeds: 13 DiningRoom1 f0, 97 Bedroom2 f1, 128 Kitchen1 f0, 130 Attic1 f1, 165 Bedroom1 f0
+  rooms above the Max of their Fullness                           0 of 10662    0.0%
+  rooms with more than half covered                               0 of 10662    0.0%
+  bedrooms with a bed, but no storage                           250 of 2740     9.1%   seeds: 6 Bedroom3 f0, 27 Bedroom1 f1, 35 Bedroom1 f1, 36 Bedroom2 f1, 38 Bedroom1 f1
+  tables without any seat beside them                          2593 of 7888    32.9%   seeds: 1 Kitchen1 f0, 2 LivingRoom1 f0, 3 LivingRoom1 f0, 4 LivingRoom1 f0, 5 Kitchen1 f0
+
+  Tables without a seat, by room:
+  LivingRoom                                                    614 of 2976    20.6%   seeds: 2 LivingRoom1 f0, 3 LivingRoom1 f0, 4 LivingRoom1 f0, 6 LivingRoom1 f0, 13 LivingRoom1 f0
+  Kitchen                                                      1020 of 2971    34.3%   seeds: 1 Kitchen1 f0, 5 Kitchen1 f0, 8 Kitchen1 f0, 13 Kitchen1 f0, 18 Kitchen1 f0
+  DiningRoom                                                      0 of 730      0.0%
+  SecretRoom                                                    514 of 514    100.0%   seeds: 3 SecretRoom1 f1, 5 SecretRoom1 f-1, 10 SecretRoom1 f0, 13 SecretRoom2 f1, 32 SecretRoom1 f0
+  Cellar                                                        365 of 365    100.0%   seeds: 3 Cellar1 f-1, 6 Cellar3 f-1, 10 Cellar1 f-1, 11 Cellar2 f-1, 13 Cellar2 f-1
+  Hall                                                           80 of 332     24.1%   seeds: 14 Hall1 f0, 33 Hall1 f0, 89 Hall1 f1, 153 Hall1 f0, 157 Hall1 f1
+
+  Rooms above the Max of their Fullness, by kind:
+  Bedroom                                                         0 of 2740     0.0%
+  Kitchen                                                         0 of 1999     0.0%
+  LivingRoom                                                      0 of 1999     0.0%
+  Storage                                                         0 of 1235     0.0%
+  Cellar                                                          0 of 1073     0.0%
+  DiningRoom                                                      0 of 730      0.0%
+  Attic                                                           0 of 453      0.0%
+  Hall                                                            0 of 433      0.0%
+
+8. Hearths
+----------
+
+  hearths at an outside wall                                   1239 of 2395    51.7%
+  hearths not at an outside wall                               1156 of 2395    48.3%
+  rooms with two or more hearths                                  0 of 2395     0.0%
+  hearths with a seat right beside them, also diagonally        898 of 2395    37.5%   seeds: 3 Hall1 f1, 4 LivingRoom1 f0, 6 LivingRoom1 f0, 7 LivingRoom1 f0, 8 LivingRoom1 f0
+  hearths with a bed right beside them, also diagonally           0 of 2395     0.0%
+  hearths in front of a window                                  196 of 2395     8.2%   seeds: 13 LivingRoom1 f0, 21 LivingRoom1 f0, 40 Hall1 f1, 45 LivingRoom1 f0, 56 LivingRoom1 f0
+
+9. Odd house shapes
+-------------------
+
+  houses with an irregular floor (warning)                      607 of 1999    30.4%   seeds: 6, 10, 14, 15, 16
+  ladder landings                                                17 of 4873    0.35%
+  ladder landings with nothing beside them on 3 sides             7 of 4873    0.14%   seeds: 145 Hallway2 f1, 438 Hallway2 f1, 1175 Hallway2 f1, 1931 Hallway3 f1
+  stairwells                                                   1225 of 4873    25.1%
+  stairwells with a long side of 8 or more                       90 of 1225     7.3%   seeds: 13 Hallway2 f1, 30 Hallway1 f1, 51 Hallway1 f1, 59 Hallway1 f1, 67 Hallway2 f1
+  stairwells without any furniture                              486 of 1225    39.7%   seeds: 1 Hallway1 f1, 7 Hallway1 f1, 9 Hallway1 f1, 13 Hallway3 f2, 15 Hallway1 f1
+  stairwells without stairs or a ladder                           2 of 4873    0.04%   seeds: 473 Hallway1 f1, 819 Hallway1 f1
+  floors with solid wall                                        536 of 4873    11.0%   seeds: 1 f1, 3 f1, 4 f1, 11 f1, 13 f1
+
+10. Failures and warnings
+-------------------------
+
+  houses that failed                                              1 of 2000    0.05%   seeds: 1685
+      1 x Place the rooms at their smallest: Storage does not fit on any floor, even at its smallest size.
+  houses with at least one warning                              636 of 1999    31.8%
+
+  Houses with each warning. Numbers and names are replaced by #.
+                                                                607 of 1999    30.4%   seeds: 6, 10, 14, 15, 16
+      A part of floor # was cut off, so its shape can be irregular.
+                                                                 20 of 1999     1.0%   seeds: 447, 453, 596, 651, 688
+      # on floor # has no light, because there is no place for one.
+                                                                 14 of 1999    0.70%   seeds: 44, 209, 345, 377, 535
+      The ladder between floors # and # is in a dead end, because it fits nowhere else.
+                                                                  2 of 1999    0.10%   seeds: 1094, 1667
+      # on floor # has a standing_surface with # instead of # single_sitting_spot, because there is no place for more.
+                                                                  2 of 1999    0.10%   seeds: 402, 1174
+      A secret padding did not fit on any floor and was left out.
+                                                                  1 of 1999    0.05%   seeds: 1002
+      # on floor # has a double_sleeping_spot with # instead of # bedside_surface, because there is no place for more.
+
+How many of each thing there are
+  4873 floors, 10662 rooms, 2179 hallways with stairwells and landings, 23683 windows, 2740 bedrooms, 4144 blocking_decoration, 24260 storage, 2395 hearths, 7888 tables.

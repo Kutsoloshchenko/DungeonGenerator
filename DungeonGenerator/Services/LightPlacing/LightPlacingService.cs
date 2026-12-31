@@ -45,7 +45,7 @@ internal sealed class LightPlacingService(long seed, TypeRules rules, List<Furni
         foreach (HashSet<Point> zone in ZoneSplitter.Split(room.Space.Squares, wanted)
             .Where(zone => !zone.Overlaps(lit)).OrderBy(_ => random.NextUInt64()))
         {
-            List<ObjectEntry> available = entries.Where(entry => !(counts[entry] >= entry.Count.Max)).ToList();
+            List<ObjectEntry> available = entries.Where(entry => entry.Weight > 0 && !(counts[entry] >= entry.Count.Max)).ToList();
 
             if (FindPlace(room, zone, available, random) is (ObjectEntry entry, FurniturePlace place))
             {

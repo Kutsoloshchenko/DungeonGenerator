@@ -3,8 +3,8 @@ using System.Drawing;
 namespace DungeonGenerator;
 
 /// <summary>
-/// A room or hallway while furniture, lights and clutter are placed in it. It knows what can still stand on each square and
-/// what is near it, and finds the best place for an object.
+/// A room or hallway while furniture, rugs, lights, clutter and secrets are placed in it. It knows what can still stand on
+/// each square and what is near it, and finds the best place for an object.
 /// </summary>
 internal sealed class FurnishedRoom
 {

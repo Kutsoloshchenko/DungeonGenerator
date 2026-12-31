@@ -56,15 +56,23 @@ internal sealed class RugPlacingService(
     }
 
     /// <summary>
-    /// The item and one square on each side of it, or less where a rug cannot be. All of the item is on the rug, because
-    /// pictures of furniture can be partly transparent.
+    /// The item and one square on each side of it, or without some of these sides where a rug cannot be. All of the item is on
+    /// the rug, because pictures of furniture can be partly transparent.
     /// </summary>
     /// <returns>Empty if there is no place, like for every method below.</returns>
     private static List<Rectangle> GetUnder(PlannedObject item, List<Point> free)
     {
-        HashSet<Point> around = SquareGeometry.GetSquaresAround(item.Squares, 1);
-        Rectangle rug = SquareGeometry.GetLargestRectangle(free.Where(around.Contains).ToList());
-        return item.Squares.TrueForAll(rug.Contains) ? [rug] : [];
+        Rectangle bounds = SquareGeometry.GetBounds([.. item.Squares]);
+        int[] sides = [1, 0];
+
+        return (from left in sides
+                from top in sides
+                from right in sides
+                from bottom in sides
+                let rug = Rectangle.FromLTRB(bounds.Left - left, bounds.Top - top, bounds.Right + right, bounds.Bottom + bottom)
+                where SquareGeometry.GetSquares([rug]).IsSubsetOf(free)
+                orderby rug.Width * rug.Height descending
+                select rug).Take(1).ToList();
     }
 
     /// <summary>The best place in front of the item for a rug of a rolled size, or of the largest smaller size that fits.</summary>

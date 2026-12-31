@@ -394,6 +394,16 @@ public class LightPlacingServiceTests
             .Count(result => Assert.Single(result.Lights).Item == "often"), 40, 49);
     }
 
+    [Fact]
+    public void A_light_with_weight_0_is_never_placed()
+    {
+        Dictionary<string, ObjectRules> objects = new() { ["lamp"] = MakeLight(new() { HangsFromCeiling = true }) };
+        TypeRules rules = MakeRules(objects, new IntRange { Min = 10, Max = 10 }, []);
+        rules.Rooms[0].Lights[0].Weight = 0;
+
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, rules), result => Assert.Empty(result.Lights));
+    }
+
     /// <summary>The room has 30 squares, so 1 to 10 percent are 1 to 3 lights.</summary>
     [Fact]
     public void The_coverage_is_rolled_between_its_minimum_and_maximum()

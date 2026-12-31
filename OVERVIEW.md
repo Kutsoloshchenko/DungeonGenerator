@@ -10,20 +10,19 @@ The short version:
 - **You add** your own place types as JSON files, without rebuilding the library.
 - **You get back** the item on every square, layer by layer, which can also be saved as plain, color-coded pictures. It says what each square is for, and your game decides what it looks like.
 
-**Changed on 2026-12-30, if you used an earlier version:**
+**Changed since version 0.10:**
+
+If you have your own type files or `Objects.json`, go through the whole list. It is easiest to start again from our `Objects.json` and put your own changes back in.
 
 - Every room has its own walls, so there are two wall squares between two rooms, and furniture can stand on them. [Walls](#walls) shows how to draw them.
-- `wall` is now `outside_wall` or `inside_wall`. The outside wall keeps the old color.
-- Windows and wall decorations moved to the new layer `wallitems`.
+- `wall` is now `outside_wall` or `inside_wall`. The outside wall keeps the old color. **If you have your own `Objects.json`, copy both entries from ours. Without them, no map can be made.**
+- Windows and wall decorations moved to the new layer `WallItems`. **If you have your own `Objects.json`, copy `window`, `broken_window`, `battlement` and `wall_decoration` from ours.** With the old layers there is no error, but windows replace the wall on their squares, and wall decorations and furniture on the same square replace each other.
 - Hallways are now in the list of rooms, and have their own files.
 - In your own type files, raise `HallwayWidth` and `MinArmWidth` by 1. Leave the other sizes as they are: the rooms get more usable space.
 - A map size you set yourself should be a bit larger than before, because rooms no longer overlap at their walls.
 - Objects can have `Children`, such as the chairs of a table. They always stand right beside it. Your own type files work without it.
 - New ID `bedside_surface` with the color `#9C5FFF`, for the small table beside a bed. Before, this was a `standing_surface` of one square.
 - If you have your own `Objects.json`, add `bedside_surface` to it, and make `StandsOn` a list: `["standing_surface", "bedside_surface"]`.
-
-**Changed on 2026-12-31, not in version 0.10:**
-
 - **You have to change your own type files:** write `"Item": "storage"` instead of `"AnyOf": ["storage"]`. The old form no longer loads. To choose between several items, `AnyOf` is now a list of items that each have their own `Weight` and `Children`, as the beds in [Village.json](#full-example-villagejson).
 - **`FloorLinks` is written differently, so change it in your own type files too.** It was a list of names, such as `["stairs", "ladder"]`. Now each kind of stairs is an entry with a drawing and a `Weight`, and there is a second list, `LargestFloorLinks`. The old form no longer loads. See [Stairs](#stairs).
 - **Stairs have four IDs instead of two:** `stairs_up_entrance`, `stairs_up_middle`, `stairs_down_entrance` and `stairs_down_middle`. They replace `stairs_up` and `stairs_down`. If you have your own `Objects.json`, copy all entries for stairs and ladders from ours.
@@ -36,7 +35,7 @@ The short version:
 - **Secret rooms and decoys are smaller:** 3 to 4 squares per side instead of 4 to 5. If you have your own type file, change `ShortSide` and `LongSide` of its secret room there.
 - **A map can have secret niches,** for loot or a switch. They are two new IDs on a new layer, `Secrets`: `floor_secret` with the color `#00FF00`, and `wall_secret` with `#3D00B8`. The `.ora` files have this layer too. If you have your own files, copy both entries from our `Objects.json`, and `NumberOfFloorSecrets` and `NumberOfWallSecrets` from our `Village.json` into your type files. A type file without them has no niches.
 - **Rugs are a new item, `rug`, with the color `#C0FFC0` on a new layer, `Rugs`.** They can lie under beds and tables, in front of a hearth, along a hallway or inside the front door. `passable_decoration` stays for other things, such as buckets, and is less frequent now. If you have your own files, copy `rug` from our `Objects.json` and add `"RugGap": 1` to `hearth` there, and copy `NumberOfRugs` and `Rugs` from our `Village.json` into the rooms of your type files. A room without them has no rugs. See [Rugs](#rugs).
-- Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
+- Double beds have one or two nightstands, and stand away from corners so that there is space on both sides. If you have your own `Objects.json`, change `corner` in the `Likes` of `double_sleeping_spot` from 2 to -2.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
 - New IDs for clutter on tables: `surface_scientific_clutter` with the color `#197693`, and `surface_food_clutter` with `#EF8D86`. If you have your own `Objects.json`, copy all clutter entries from ours.
@@ -218,7 +217,7 @@ A small type that works with today's version:
 | `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
 | `FloorLinks`, `LargestFloorLinks` | The kinds of stairs and ladders between floors (see [Stairs](#stairs)). `LargestFloorLinks` is for the way up from the largest floor, and can be left out |
 | `Windows` | The kinds of windows this type uses. Empty means none |
-| `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
+| `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `NumberOfRugs`, `Rugs`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
 | `Count` | How many of this room a map has. No `Max` means no limit |
 | `Weight` | How often this room is picked when there are places left over |
 | `OnFloors` | The floors it can be on |
@@ -374,7 +373,7 @@ In a type file, each room and the `Hallway` can have rugs. `NumberOfRugs` says h
 - **`Middle`:** as large as the room allows, with `Gap` free squares around it. In a hallway 3 wide, it is a runner 1 wide along the whole length.
 - **`Entrance`:** one square, just inside a door that leads outside.
 
-To keep rugs away from furniture or a wall decoration, give it a `RugGap` in `Objects.json`. The hearth has 1, so there is always a free square between it and any rug.
+To keep rugs away from furniture or a wall decoration, give it a `RugGap` in `Objects.json`. The hearth has 1, so there is always a free square between it and any rug in the same room.
 
 ### The model
 
@@ -459,7 +458,7 @@ A pixel says what something is **for**, not what it **is**. There are no styles,
 
 To prepare, your game needs:
 
-- **An asset for each ID,** for each kind of place you support. The full list of about 45 IDs and colors is in section 5 of the [spec](SPEC.md).
+- **An asset for each ID,** for each kind of place you support. The full list of 55 IDs and colors is in section 5 of the [spec](SPEC.md).
 - **A reader for the layers,** if you use the images. Colors are flat and unique, so match the exact RGB value.
 - **Tolerance for unknown layers.** `traps`, `enemies` and `loot` are planned for later.
 
@@ -578,7 +577,7 @@ L I #KF!G !G##!G?II* +
 |---|---|
 | Settings and type files | Works |
 | Choosing rooms, floors and sizes | Works |
-| `Adjacent` layout | Complete, with a few [known issues](KNOWN_ISSUES.md) |
+| `Adjacent` layout | Complete, with a few [known issues](KNOWN_ISSUES.md). [OddCases-0.11.txt](OddCases-0.11.txt) counts what can look odd in 2,000 houses. Please look at it and tell us what to change |
 | `Corridor` layout | Works for now, will be replaced |
 | Doors, stairs and the way in | Works |
 | Windows | Works, but not symmetrical yet |

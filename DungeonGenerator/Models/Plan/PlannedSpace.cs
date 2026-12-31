@@ -37,8 +37,8 @@ internal abstract class PlannedSpace
     public List<PlannedObject> Windows { get; set; } = [];
 
     /// <summary>
-    /// The furniture, lights and clutter, by layer. Each list is in the order it was placed. Furniture that gives light is not
-    /// one of the lights. Not used by corridors.
+    /// The furniture, rugs, lights, clutter and secrets, by layer. Each list is in the order it was placed. Furniture that
+    /// gives light is not one of the lights. Not used by corridors.
     /// </summary>
     public Dictionary<ObjectLayer, List<PlannedObject>> Objects { get; set; } = [];
 }
