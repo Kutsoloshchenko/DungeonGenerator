@@ -9,8 +9,13 @@ namespace DungeonGenerator;
 internal sealed class StairsService(long seed, int largestFloor, TypeRules rules, MapPlan plan)
 {
     /// <summary>Two floors that need stairs or a ladder.</summary>
-    /// <param name="Places">The squares that work on both floors.</param>
-    private sealed record FloorPair(int Lower, bool NeedsLadder, HashSet<Point> Places);
+    /// <param name="OnLower">The free squares of the lower floor.</param>
+    /// <param name="OnUpper">The free squares of the upper floor.</param>
+    private sealed record FloorPair(int Lower, bool NeedsLadder, HashSet<Point> OnLower, HashSet<Point> OnUpper)
+    {
+        /// <summary>The squares that work on both floors.</summary>
+        public HashSet<Point> Places => [.. OnLower.Intersect(OnUpper)];
+    }
 
     /// <summary>Links each floor to the one above it, unless it already is.</summary>
     public void AddStairs()
@@ -27,19 +32,8 @@ internal sealed class StairsService(long seed, int largestFloor, TypeRules rules
             FloorPair pair = pairs.MinBy(pair => pair.Places.Count)!;
             pairs.Remove(pair);
             List<FloorPair> neighbors = pairs.Where(other => Math.Abs(other.Lower - pair.Lower) == 1).ToList();
-
-            // Sorted, because the order of a set is not promised to stay the same.
-            List<Point> places = pair.Places.OrderBy(square => square.Y).ThenBy(square => square.X).ToList();
-            List<List<Point>> ladders = places.Select(square => new List<Point> { square }).Where(LeavesPlaces).ToList();
-            List<List<Point>> stairs =
-            [
-                .. from square in places
-                   from step in SquareGeometry.Directions[..2]
-                   where pair.Places.Contains(square + step)
-                   let squares = new List<Point> { square, square + step }
-                   where LeavesPlaces(squares)
-                   select squares
-            ];
+            List<PlacedLink> ladders = PlacedLink.FindAll(new FloorLinkEntry { Item = FloorLink.Ladder }, pair.Places)
+                .Where(LeavesPlaces).ToList();
 
             if (ladders.Count == 0)
             {
@@ -47,16 +41,30 @@ internal sealed class StairsService(long seed, int largestFloor, TypeRules rules
                     $"There is no place for a ladder between floors {pair.Lower} and {pair.Lower + 1}.");
             }
 
-            FloorLink link = pair.NeedsLadder || stairs.Count == 0 || rules.FloorLinks.Count == 0
-                ? FloorLink.Ladder
-                : random.Pick(rules.FloorLinks);
-            List<Point> chosen = random.Pick(link == FloorLink.Stairs ? stairs : ladders);
-            plan.AddStairs(pair.Lower, link, chosen, IsHidden(pair.Lower), IsHidden(pair.Lower + 1));
-            neighbors.ForEach(other => other.Places.ExceptWith(chosen));
+            // Larger stairs only go between floors where rooms share walls.
+            List<FloorLinkEntry> kinds = rules.GetFloorLinks(pair.Lower, largestFloor)
+                .Where(kind => kind is { Item: FloorLink.Ladder } or { Item: FloorLink.Stairs, Width: 1, Length: 2 }).ToList();
+            List<PlacedLink> places = pair.NeedsLadder || kinds.Count == 0
+                ? ladders
+                : PlacedLink.FindAll(random.PickWeighted(kinds, kind => kind.Weight), pair.Places)
+                    .Where(link => LeavesPlaces(link) && link.GetEnd(isUpper: false).InFront.TrueForAll(pair.OnLower.Contains)
+                        && link.GetEnd(isUpper: true).InFront.TrueForAll(pair.OnUpper.Contains)).ToList();
+            PlacedLink chosen = random.Pick(places.Count > 0 ? places : ladders);
+            plan.AddStairs(pair.Lower, chosen, IsHidden(pair.Lower), IsHidden(pair.Lower + 1));
+
+            foreach (FloorPair other in neighbors)
+            {
+                other.OnLower.ExceptWith(GetTaken(chosen));
+                other.OnUpper.ExceptWith(GetTaken(chosen));
+            }
 
             // Stairs never take the last place of the stairs above or below them.
-            bool LeavesPlaces(List<Point> squares) => neighbors.All(other => other.Places.Except(squares).Any());
+            bool LeavesPlaces(PlacedLink link) => neighbors.All(other => other.Places.Except(GetTaken(link)).Any());
         }
+
+        // With the squares in front of both ends.
+        static IEnumerable<Point> GetTaken(PlacedLink link) =>
+            [.. SquareGeometry.GetSquares([link.Squares]), .. link.GetEnd(isUpper: false).InFront, .. link.GetEnd(isUpper: true).InFront];
     }
 
     private bool IsHidden(int floor) => MapRooms.IsHidden(plan.Rooms.Where(room => room.Floor == floor).ToList());
@@ -68,12 +76,13 @@ internal sealed class StairsService(long seed, int largestFloor, TypeRules rules
         bool needsLadder = plan.FloorsWithLadderInAnyRoom.Contains(outer);
 
         // Stairs to a floor where rooms share walls are already there.
-        IEnumerable<Point> taken = plan.Stairs.Where(stairs => stairs.Floor == lower || stairs.Floor == lower + 1)
-            .SelectMany(stairs => stairs.Squares);
-        return new FloorPair(lower, needsLadder, [.. GetSquares(lower).Intersect(GetSquares(lower + 1)).Except(taken)]);
+        return new FloorPair(lower, needsLadder, GetSquares(lower), GetSquares(lower + 1));
 
-        IEnumerable<Point> GetSquares(int floor) =>
-            Area.FindForStairs(GetAreas(floor), needsLadder).SelectMany(area => area.Floor);
+        HashSet<Point> GetSquares(int floor) =>
+        [
+            .. Area.FindForStairs(GetAreas(floor), needsLadder).SelectMany(area => area.Floor)
+                .Except(plan.GetStairs(floor).SelectMany(stairs => stairs.Squares.Concat(stairs.InFront)))
+        ];
     }
 
     private List<Area> GetAreas(int floor)

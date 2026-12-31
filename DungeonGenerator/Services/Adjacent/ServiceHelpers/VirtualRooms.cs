@@ -57,7 +57,7 @@ internal sealed class VirtualRooms(long seed, TypeRules rules, MapDraft map, Flo
     private void AddHalls()
     {
         List<Area> open = stack.Layouts[floor].GetAreas(rules).Where(area => area.IsOpen).ToList();
-        HashSet<Point> links = SquareGeometry.GetSquares(stack.GetLinks(floor));
+        HashSet<Point> links = [.. stack.GetLinks(floor).SelectMany(link => link.Squares)];
 
         // A dead end only counts as open while it is alone on its floor. With a hall, its ladder would be in a dead end.
         if (open.Exists(area => area.Room is { } room && !rules.GetRoom(room.Purpose).PassThrough && area.Floor.Overlaps(links)))

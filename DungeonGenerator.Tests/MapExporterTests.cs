@@ -209,7 +209,9 @@ public class MapExporterTests
         List<PlannedCorridor> passages = plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor).ToList();
         List<Rectangle> paddings = plan.Paddings.Where(padding => padding.Floor == floor).Select(padding => padding.Bounds).ToList();
 
-        string? item = plan.Stairs.Find(stairs => stairs.Floor == floor && stairs.Squares.Contains(square))?.Item
+        string? item = plan.GetStairs(floor).Where(stairs => stairs.Squares.Contains(square)).Select(stairs =>
+                stairs.Entrance.Count == 0 ? stairs.Item : stairs.Item + (stairs.Entrance.Contains(square) ? "_entrance" : "_middle"))
+                .SingleOrDefault()
 
             ?? rooms.SelectMany(room => room.Connections).Concat(passages.SelectMany(passage => passage.Connections))
                 .FirstOrDefault(door => door.Squares.Contains(square))?.Door;

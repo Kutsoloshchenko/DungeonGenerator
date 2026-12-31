@@ -24,7 +24,7 @@ internal sealed class MapPlan
 
     public List<PlannedCorridor> Corridors { get; set; } = [];
 
-    /// <summary>Passages on adjacent floors, landings included. They are stored like corridors and are not rooms.</summary>
+    /// <summary>Passages on adjacent floors, stairwells and landings included. They are stored like corridors and are not rooms.</summary>
     public List<PlannedCorridor> Hallways { get; set; } = [];
 
     public List<PlannedStairs> Stairs { get; set; } = [];
@@ -83,19 +83,15 @@ internal sealed class MapPlan
     }
 
     /// <summary>Links a floor to the one above it.</summary>
-    /// <param name="squares">Where the stairs or ladder are, on both floors.</param>
-    public void AddStairs(int lower, FloorLink link, List<Point> squares, bool isLowerHidden, bool isUpperHidden)
+    public void AddStairs(int lower, PlacedLink link, bool isLowerHidden, bool isUpperHidden)
     {
-        string item = link == FloorLink.Stairs ? "stairs" : "ladder";
+        string item = link.Kind == FloorLink.Stairs ? "stairs" : "ladder";
+        PlannedStairs up = link.GetEnd(isUpper: false);
+        PlannedStairs down = link.GetEnd(isUpper: true);
 
         // Only the end outside a hidden floor is secret.
-        Stairs.Add(new PlannedStairs
-        {
-            Item = isUpperHidden ? "secret_ladder_up" : $"{item}_up", Floor = lower, LeadsToFloor = lower + 1, Squares = [.. squares]
-        });
-        Stairs.Add(new PlannedStairs
-        {
-            Item = isLowerHidden ? "secret_ladder_down" : $"{item}_down", Floor = lower + 1, LeadsToFloor = lower, Squares = [.. squares]
-        });
+        (up.Item, up.Floor, up.LeadsToFloor) = (isUpperHidden ? "secret_ladder_up" : $"{item}_up", lower, lower + 1);
+        (down.Item, down.Floor, down.LeadsToFloor) = (isLowerHidden ? "secret_ladder_down" : $"{item}_down", lower + 1, lower);
+        Stairs.AddRange([up, down]);
     }
 }

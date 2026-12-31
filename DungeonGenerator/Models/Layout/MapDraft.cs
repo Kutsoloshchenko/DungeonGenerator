@@ -17,6 +17,7 @@ internal sealed class MapDraft
         Floors = rooms.All.Select(room => room.Floor).Distinct()
             .OrderBy(floor => Math.Abs(floor - LargestFloor)).ThenBy(floor => floor)
             .ToList();
+        Floors.Skip(1).ToList().ForEach(RollLink);
     }
 
     public TypeRules Rules { get; }
@@ -34,6 +35,12 @@ internal sealed class MapDraft
     /// <summary>The number of every floor, hidden ones included. The largest one is first, then the ones closest to it.</summary>
     public List<int> Floors { get; }
 
+    /// <summary>
+    /// The stairs that get a space of their own, by the number of the lower floor. It lies or stands the same way on both.
+    /// Any other pair of floors gets a ladder, or has corridors.
+    /// </summary>
+    public Dictionary<int, (FloorLinkEntry Kind, Size Space)> StairSpaces { get; } = [];
+
     /// <summary>The floors that are placed at their smallest, by floor number.</summary>
     public Dictionary<int, FloorDraft> Drafts { get; } = [];
 
@@ -48,6 +55,12 @@ internal sealed class MapDraft
     public int GetNeighbor(int floor) => floor + Math.Sign(LargestFloor - floor);
 
     public bool IsHidden(int floor) => MapRooms.IsHidden(Rooms.GetRooms(floor));
+
+    /// <summary>The spaces for stairs that a floor needs. A floor with corridors has none.</summary>
+    public List<StairsPiece> GetStairSpaces(int floor) => GetGenerator(floor).SharesWalls
+        ? StairSpaces.Where(stairs => stairs.Key == floor || stairs.Key == floor - 1).OrderBy(stairs => stairs.Key)
+            .Select(stairs => new StairsPiece(stairs.Key, stairs.Value.Space)).ToList()
+        : [];
 
     /// <summary>
     /// The generator that links a floor to its neighbor. Null if both have corridors: <see cref="CorridorStacker"/> puts
@@ -120,4 +133,25 @@ internal sealed class MapDraft
 
     public Size GetSmallestSize(FloorDraft draft, int floor, params SpaceNeed[] more) =>
         KeepProportions(floor, draft.GetNeededSize(more), StartSize);
+
+    /// <summary>Rolls whether stairs or a ladder link a floor to its neighbor. A hidden floor always has a ladder.</summary>
+    private void RollLink(int floor)
+    {
+        int lower = Math.Min(floor, GetNeighbor(floor));
+        List<FloorLinkEntry> kinds = Rules.GetFloorLinks(lower, LargestFloor);
+
+        if (kinds.Count == 0 || GetLinker(floor) is null || IsHidden(floor) || IsHidden(GetNeighbor(floor)))
+        {
+            return;
+        }
+
+        SeededRandom random = SeededRandom.ForRoom(_seed, GenerationStage.FloorLinks, lower);
+        FloorLinkEntry kind = random.PickWeighted(kinds, kind => kind.Weight);
+
+        if (kind.Item == FloorLink.Stairs)
+        {
+            Size space = kind.GetSpace();
+            StairSpaces[lower] = (kind, random.NextInt(0, 1) == 0 ? space : new Size(space.Height, space.Width));
+        }
+    }
 }

@@ -65,11 +65,11 @@ internal sealed class FurnishedRoom
         _stairs = [.. stairsInside.SelectMany(end => end.Squares)];
         _open.ExceptWith(_stairs);
 
-        // One square beside each of them stays empty. A door already does.
+        // The squares in front of stairs and one beside each ladder stay empty. A door already does.
         foreach (PlannedStairs end in stairsInside)
         {
             _closed.UnionWith(end.Squares);
-            _closed.UnionWith(end.Squares.SelectMany(GetBeside).Where(_open.Contains)
+            _closed.UnionWith(end.InFront.Count > 0 ? end.InFront : end.Squares.SelectMany(GetBeside).Where(_open.Contains)
                 .OrderByDescending(_closed.Contains).Take(1).ToList());
         }
     }

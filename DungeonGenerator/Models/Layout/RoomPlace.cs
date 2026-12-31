@@ -36,6 +36,27 @@ internal sealed record RoomPlace(RoomShape Shape, Rectangle Bounds, HashSet<Poin
     /// <param name="move">Where a rectangle of the floor goes.</param>
     public RoomPlace Move(Func<Rectangle, Rectangle> move) => new(Shape, move(Bounds), SquareGeometry.MoveSquares(Squares, move));
 
+    /// <summary>The room with the space beside it. It can be over its largest size.</summary>
+    /// <returns>Null if the two do not make a shape that the room can have.</returns>
+    public RoomPlace? Add(Rectangle space, RoomRules rule)
+    {
+        Rectangle bounds = Rectangle.Union(Bounds, space);
+        HashSet<Point> squares = [.. Squares, .. SquareGeometry.GetSquares([space])];
+        HashSet<Point> missing = [.. SquareGeometry.GetSquares([bounds]).Except(squares)];
+        RoomShape shape = missing.Count == 0 ? RoomShape.Rectangle : RoomShape.LShape;
+
+        return (rule.Shapes.Count == 0 || rule.Shapes.Contains(shape))
+            && (missing.Count == 0 || IsCorner(SquareGeometry.GetBounds(missing)))
+            ? new RoomPlace(shape, bounds, squares)
+            : null;
+
+        // The two arms beside a missing corner have a wall on each side.
+        bool IsCorner(Rectangle corner) => corner.Width * corner.Height == missing.Count
+            && (corner.Left == bounds.Left || corner.Right == bounds.Right)
+            && (corner.Top == bounds.Top || corner.Bottom == bounds.Bottom)
+            && Math.Min(bounds.Width - corner.Width, bounds.Height - corner.Height) >= rule.MinArmWidth + 2;
+    }
+
     /// <summary>A rectangle, or two that together make an L-shape.</summary>
     public static RoomPlace FromPieces(List<Rectangle> pieces) => new(
         pieces.Count > 1 ? RoomShape.LShape : RoomShape.Rectangle,

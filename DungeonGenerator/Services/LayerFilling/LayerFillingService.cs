@@ -32,7 +32,7 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
             padding.Floor, Floor, SquareGeometry.GetSquares([Rectangle.Inflate(padding.Bounds, -1, -1)])));
 
         spaces.ForEach(space => AddDoors(space.Floor, space.Connections));
-        plan.Stairs.ForEach(stairs => Add(stairs.Floor, stairs.Item, stairs.Squares));
+        plan.Stairs.ForEach(AddStairs);
     }
 
     public void AddWindows() =>
@@ -68,6 +68,14 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
 
     private void AddDoors(int floor, List<PlannedConnection> doors) =>
         doors.ForEach(door => Add(floor, door.Door, door.Squares));
+
+    private void AddStairs(PlannedStairs stairs)
+    {
+        // A ladder has no entrance.
+        bool hasParts = stairs.Entrance.Count > 0;
+        Add(stairs.Floor, hasParts ? $"{stairs.Item}_middle" : stairs.Item, stairs.Squares.Except(stairs.Entrance));
+        Add(stairs.Floor, $"{stairs.Item}_entrance", stairs.Entrance);
+    }
 
     private void AddObjects(int floor, List<PlannedObject> placed) =>
         placed.ForEach(item => Add(floor, item.Item, item.Squares));

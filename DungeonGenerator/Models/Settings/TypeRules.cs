@@ -34,7 +34,7 @@ public sealed class TypeRules
     /// </summary>
     public IntRange CorridorWidth { get; set; } = new();
 
-    /// <summary>How wide hallways are, without walls. At least 2, and stairs need 3. Empty means no hallways.</summary>
+    /// <summary>How wide hallways are, without walls. At least 2. Empty means no hallways.</summary>
     public IntRange HallwayWidth { get; set; } = new();
 
     /// <summary>
@@ -80,8 +80,11 @@ public sealed class TypeRules
     /// <summary>Connection types for underground floors. Empty means the same as the other floors.</summary>
     public List<ConnectionType> UndergroundConnectionTypes { get; set; } = [];
 
-    /// <summary>What can link two floors.</summary>
-    public List<FloorLink> FloorLinks { get; set; } = [];
+    /// <summary>The kinds of stairs and ladders between two floors. A ladder is also used where stairs do not fit.</summary>
+    public List<FloorLinkEntry> FloorLinks { get; set; } = [];
+
+    /// <summary>The same for the way up from the largest floor. Empty means those of <see cref="FloorLinks"/>.</summary>
+    public List<FloorLinkEntry> LargestFloorLinks { get; set; } = [];
 
     /// <summary>
     /// Door IDs that can be used, such as "door" or "gate". For rooms without their own list, and the way into the map.
@@ -102,6 +105,10 @@ public sealed class TypeRules
     /// <summary>How many normal rooms every map of this type has.</summary>
     internal int GetRequiredRooms() =>
         Rooms.Where(room => !room.IsSecret).Sum(room => room.Count.Min ?? 0);
+
+    /// <summary>The kinds of stairs and ladders that can link a floor to the one above it.</summary>
+    internal List<FloorLinkEntry> GetFloorLinks(int lower, int largestFloor) =>
+        lower == largestFloor && LargestFloorLinks.Count > 0 ? LargestFloorLinks : FloorLinks;
 
     /// <summary>The range for corridors, with the maximum from the settings if there is one.</summary>
     internal (int Min, int Max) GetCorridorWidth(int? maxFromSettings)

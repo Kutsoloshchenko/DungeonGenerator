@@ -12,7 +12,7 @@ internal sealed class FloorStack(MapDraft map, Size size)
     public Dictionary<int, FloorLayout> Layouts { get; } = [];
 
     /// <summary>The stairs or ladder between a floor and the one above it, by the number of the lower one.</summary>
-    public Dictionary<int, (FloorLink Kind, Rectangle Squares)> Links { get; } = [];
+    public Dictionary<int, PlacedLink> Links { get; } = [];
 
     /// <summary>The space inside the largest floor that all others stay in, apart from their landings.</summary>
     public Rectangle Space { get; } = map.Largest.GetOutline(size).FloorSpaces[map.Largest.SpaceIndex];
@@ -38,16 +38,16 @@ internal sealed class FloorStack(MapDraft map, Size size)
         ? FloorDraft.Fits(Rectangle.Union(Area, landing).Size, new Rectangle(Point.Empty, map.StartSize))
         : Space.Contains(landing) || SquareGeometry.GetSquares([landing]).IsSubsetOf(Layouts[map.LargestFloor].Used);
 
-    /// <summary>The squares of all stairs and ladders on a floor.</summary>
-    public List<Rectangle> GetLinks(int floor) =>
-        Links.Where(link => link.Key == floor || link.Key == floor - 1).Select(link => link.Value.Squares).ToList();
+    /// <summary>All stairs and ladders on a floor.</summary>
+    public List<PlannedStairs> GetLinks(int floor) => Links.Where(link => link.Key == floor || link.Key == floor - 1)
+        .Select(link => link.Value.GetEnd(isUpper: link.Key < floor)).ToList();
 
     /// <summary>Whether a floor works with its stairs and ladders.</summary>
     /// <param name="more">Other stairs or ladders it should get.</param>
-    public bool CanHold(int floor, FloorLayout layout, params Rectangle[] more)
+    public bool CanHold(int floor, FloorLayout layout, params PlannedStairs[] more)
     {
-        List<Rectangle> links = [.. GetLinks(floor), .. more];
-        return SquareGeometry.GetSquares(links).Count == links.Sum(link => link.Width * link.Height)
+        List<PlannedStairs> links = [.. GetLinks(floor), .. more];
+        return links.SelectMany(link => link.Squares).Distinct().Count() == links.Sum(link => link.Squares.Count)
             && (!map.GetGenerator(floor).SharesWalls || FloorChecks.CanHold(layout, map.Rules, links, needsEntrance: floor == 0));
     }
 
@@ -80,10 +80,9 @@ internal sealed class FloorStack(MapDraft map, Size size)
             }
         }
 
-        foreach ((int lower, (FloorLink kind, Rectangle squares)) in Links.OrderBy(link => link.Key))
+        foreach ((int lower, PlacedLink link) in Links.OrderBy(link => link.Key))
         {
-            plan.AddStairs(lower, kind, SquareGeometry.GetSquares([squares]).Select(square => square + toStart).ToList(),
-                map.IsHidden(lower), map.IsHidden(lower + 1));
+            plan.AddStairs(lower, link.Move(toStart), map.IsHidden(lower), map.IsHidden(lower + 1));
         }
 
         plan.Rooms = map.Rooms.All.Where(room => !room.IsPadding).OrderBy(room => room.Id).ToList();

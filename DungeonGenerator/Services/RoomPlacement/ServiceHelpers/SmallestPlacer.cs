@@ -9,7 +9,8 @@ internal sealed class SmallestPlacer(
     string? type, TypeRules rules, ShapeChooser shapes, MapDraft map, DraftMaker maker, List<string> warnings)
 {
     /// <summary>
-    /// Places all floors. Rooms that do not fit are tried on every other floor. Stairs and ladders play no part yet.
+    /// Places all floors. Rooms that do not fit are tried on every other floor. Stairs only have the space that was set
+    /// aside, and ladders play no part yet.
     /// </summary>
     public void Place()
     {
@@ -161,7 +162,10 @@ internal sealed class SmallestPlacer(
         Dictionary<int, Size> others = new(largest.OtherFloors);
         others.Remove(floor);
 
-        foreach (Rectangle space in outline.GetFloorSpacesBySize()
+        // The other floors can only reach the stairs if they are over them.
+        List<Rectangle> stairs = map.LayOut(largest, map.LargestFloor, map.StartSize)?.StairSpaces.Values.ToList() ?? [];
+
+        foreach (Rectangle space in outline.GetFloorSpacesBySize().OrderByDescending(space => stairs.Count(space.Contains))
             .Where(space => others.Values.All(other => FloorDraft.Fits(other, space))))
         {
             int spaceIndex = outline.FloorSpaces.IndexOf(space);

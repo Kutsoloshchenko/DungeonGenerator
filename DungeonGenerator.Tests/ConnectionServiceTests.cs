@@ -11,7 +11,7 @@ public class ConnectionServiceTests
     {
         // The upper room only overlaps the lower one in part.
         TypeRules rules = TestFloors.MadeUpRules();
-        rules.FloorLinks = [FloorLink.Stairs];
+        rules.FloorLinks = [new FloorLinkEntry { Item = FloorLink.Stairs }];
         MapPlan plan = MakePlan((0, new Rectangle(0, 0, 6, 6)), (1, new Rectangle(4 - sharedSquares, 3, 6, 6)));
         plan.Rooms[1].Squares.RemoveWhere(square => square.Y > 5);
 
@@ -23,13 +23,13 @@ public class ConnectionServiceTests
     [Fact]
     public void Stairs_leave_a_place_for_the_next_ones()
     {
-        // The middle floor shares its only two squares with both of the others.
+        // The middle floor shares its only squares with both of the others. Stairs need all of them for their open squares.
         TypeRules rules = TestFloors.MadeUpRules();
-        rules.FloorLinks = [FloorLink.Stairs];
+        rules.FloorLinks = [new FloorLinkEntry { Item = FloorLink.Stairs }];
 
         for (long seed = 0; seed < 50; seed++)
         {
-            Rectangle small = new(0, 0, 4, 3);
+            Rectangle small = new(0, 0, 5, 3);
             MapPlan plan = MakePlan((0, small), (1, small), (2, small));
             Connect(rules, plan, largest: 0, seed);
 

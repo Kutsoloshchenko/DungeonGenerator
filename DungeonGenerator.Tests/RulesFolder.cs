@@ -34,7 +34,7 @@ internal sealed class RulesFolder : IDisposable
           "NumberOfRooms": [{ "Min": 2, "Max": 4 }],
           "BottomFloor": { "Min": -2, "Max": -1 },
           "TopFloor": { "Min": 0, "Max": 0 },
-          "FloorLinks": ["ladder"],
+          "FloorLinks": [{ "Item": "ladder" }],
           "Doors": ["gate", "open_doorway"],
           "Rooms": [
             {

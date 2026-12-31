@@ -21,7 +21,7 @@
   "FloorShapes": [],
   "ConnectionTypes": [],
   "UndergroundConnectionTypes": [],
-  "FloorLinks": ["stairs", "ladder"],
+  "FloorLinks": [{ "Item": "stairs" }, { "Item": "ladder" }],
   "Doors": ["door"],
   "Windows": [],
   "Rooms": [

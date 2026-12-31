@@ -15,7 +15,9 @@ public sealed class RuleLoaderTests : IDisposable
 
         Assert.Equal("Village", name);
         Assert.Equal([70, 25, 5], rules.NumberOfRooms.Select(group => group.Weight));
-        Assert.Equal([FloorLink.Stairs, FloorLink.Ladder], rules.FloorLinks);
+        Assert.Equal([(FloorLink.Stairs, 1, 2, 45), (FloorLink.Ladder, 1, 2, 55)],
+            rules.FloorLinks.Select(kind => (kind.Item, kind.Width, kind.Length, kind.Weight)));
+        Assert.Equal([45, 5], rules.LargestFloorLinks.Select(kind => kind.Weight));
         Assert.Equal(9, rules.Rooms.Count);
 
         Assert.True(rules.PreferHallways);
@@ -62,7 +64,7 @@ public sealed class RuleLoaderTests : IDisposable
     {
         Dictionary<string, ObjectRules> objects = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
-        Assert.Equal(49, objects.Count);
+        Assert.Equal(51, objects.Count);
         Assert.Equal(objects.Count, objects.Values.Select(rule => rule.Color).Distinct().Count());
         Assert.DoesNotContain(objects.Values, rule => rule.Layer == ObjectLayer.None);
         Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);

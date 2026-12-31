@@ -23,7 +23,7 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
         FloorOutline outline = FloorOutline.Make(
             new SeededRandom(GetOutlineSeed(index)), floor == map.LargestFloor ? map.Shape : FloorShape.Rectangle, new Size(200, 200));
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.SmallestLayout, floor * CutTries + index);
-        return map.GetGenerator(floor).Splitter.Split(random, rooms, outline, isLargest);
+        return map.GetGenerator(floor).Splitter.Split(random, rooms, map.GetStairSpaces(floor), outline, isLargest);
     }
 
     /// <summary>The ways to cut the largest floor that fit in the start size.</summary>

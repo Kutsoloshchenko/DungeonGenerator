@@ -31,7 +31,14 @@
   "FloorShapes": ["Rectangle", "LShape"],
   "ConnectionTypes": ["Adjacent"],
   "UndergroundConnectionTypes": ["Adjacent"],
-  "FloorLinks": ["stairs", "ladder"],
+  "LargestFloorLinks": [
+    { "Item": "stairs", "Width": 1, "Length": 2, "Weight": 45 },
+    { "Item": "ladder", "Weight": 5 }
+  ],
+  "FloorLinks": [
+    { "Item": "stairs", "Width": 1, "Length": 2, "Weight": 45 },
+    { "Item": "ladder", "Weight": 55 }
+  ],
   "Doors": ["door"],
   "Windows": ["window"],
   "Hallway": {

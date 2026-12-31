@@ -6,12 +6,13 @@ namespace DungeonGenerator.TestApp;
 /// <summary>Draws a floor of a map plan as text, so a layout can be checked without opening an image.</summary>
 internal static class TextView
 {
-    // Without D, O, S, U, N, u and n, which are doors, stairs and ladders.
+    // Without D, O, S, U, N, u and n, which are doors, stairs and ladders. The rest of the stairs is a colon.
     private const string Symbols = "ABCEFGHIJKLMPQRTVWXYZabcdefghijklmopqrstvwxyz";
 
     /// <summary>
     /// One character per square: # is a square at a wall or solid wall, a letter is the rest of a room, = is a hallway or corridor, a dot is empty.
-    /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder.
+    /// D is a door, O an open doorway, S a secret door, U goes up and N goes down. A small u or n is a secret ladder. Stairs have
+    /// U or N on their first step, and a colon on the others.
     /// % is the floor of a secret padding. + is a window.
     /// Below it is the same floor with its furniture. There, a letter is an object, a digit is a light, any other sign
     /// in the list is clutter, and empty floor away from the walls is blank. Furniture and clutter hide the wall or window
@@ -103,7 +104,8 @@ internal static class TextView
             text.AppendLine($"{stairs.Item} to floor {stairs.LeadsToFloor}");
             char symbol = stairs.LeadsToFloor > floor ? 'U' : 'N';
             symbol = stairs.Item.StartsWith("secret") ? char.ToLowerInvariant(symbol) : symbol;
-            stairs.Squares.ForEach(square => squares[square.Y][square.X] = symbol);
+            stairs.Squares.ForEach(square =>
+                squares[square.Y][square.X] = stairs.Entrance.Count == 0 || stairs.Entrance.Contains(square) ? symbol : ':');
         }
 
         AddRows(text, squares);

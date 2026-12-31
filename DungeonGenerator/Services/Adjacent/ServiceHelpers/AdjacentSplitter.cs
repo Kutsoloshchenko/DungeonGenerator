@@ -15,6 +15,9 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
     {
         /// <summary>The area for its rooms.</summary>
         public int Area { get; set; }
+
+        /// <summary>The spaces for stairs that go in it.</summary>
+        public List<StairsPiece> Stairs { get; } = [];
     }
 
     /// <summary>The way the zones of a part are stacked.</summary>
@@ -40,10 +43,10 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         RoomPiece.GetLargest(Rules.GetRoom(room.Purpose)) + (room.IsSecret ? Size.Empty : new Size(MostOverRange, MostOverRange));
 
     public override List<List<FloorPiece>>? Split(
-        SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, bool isLargest)
+        SeededRandom random, List<PlannedRoom> rooms, List<StairsPiece> stairs, FloorOutline outline, bool isLargest)
     {
         // A floor with a single room has no zones.
-        if (rooms.Count == 1 && outline.Parts.Count == 1)
+        if (rooms.Count == 1 && stairs.Count == 0 && outline.Parts.Count == 1)
         {
             return [MakeRoom(rooms[0], isLargest)];
         }
@@ -67,6 +70,9 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         List<Part> parts = outline.Parts.Select(space => new Part(space, [], [])).ToList();
         Part? hallwayPart = hasHallway ? random.Pick(parts) : null;
         DivideRooms(random, parts, open, deadEnds, hallwayPart);
+
+        // The stairs need an open room or the hallway beside them, like a dead end.
+        random.Pick(parts.Where(part => part.Open.Count > 0 || part == hallwayPart).ToList()).Stairs.AddRange(stairs);
 
         List<List<FloorPiece>> pieces = [];
 
@@ -92,6 +98,7 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
     {
         List<PlannedCorridor> hallways = [];
         Dictionary<PlannedRoom, RoomPlace> rooms = [];
+        Dictionary<int, Rectangle> stairs = [];
 
         foreach (PlacedPiece piece in placed)
         {
@@ -101,13 +108,19 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
                 continue;
             }
 
+            if (piece.Piece is StairsPiece { Lower: var lower })
+            {
+                stairs[lower] = piece.Spaces[0];
+                continue;
+            }
+
             // The piece of a hallway includes its walls.
             Rectangle floor = Rectangle.Inflate(piece.Spaces[0], -1, -1);
             hallways.Add(new PlannedCorridor { Width = piece.Width - 2, Squares = SquareGeometry.GetSquares([floor]) });
         }
 
         // An L-shape can be over its limit, because it is as large as the room in its corner needs.
-        FloorLayout layout = new(rooms) { Hallways = hallways, Space = parts };
+        FloorLayout layout = new(rooms) { Hallways = hallways, StairSpaces = stairs, Space = parts };
         return rooms.All(pair => RoomPiece.IsWithin(GetLimit(pair.Key), pair.Value.Bounds.Size))
             && FloorChecks.CanReachAllRooms(layout, Rules) ? layout : null;
     }
@@ -146,14 +159,15 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
 
     /// <summary>
     /// Stacks the zones of one part from one side to the other: a strip, the hallway, the open rooms and a second
-    /// strip. Any of them can be missing.
+    /// strip. Any of them can be missing. The spaces for stairs are at the ends of a strip, or at an end of the hallway if
+    /// that is as wide as they are.
     /// </summary>
     /// <returns>Null if there is no side for a strip or hallway.</returns>
     private List<FloorPiece>? SplitPart(SeededRandom random, Part part, List<Part> parts, bool hasHallway, bool isLargest)
     {
         // The hallway is next to a strip.
         List<Direction> directions = GetDirections(part, parts)
-            .Where(way => way.CanStart || way.CanEnd || (part.DeadEnds.Count == 0 && !hasHallway))
+            .Where(way => way.CanStart || way.CanEnd || (part.DeadEnds.Count == 0 && part.Stairs.Count == 0 && !hasHallway))
             .ToList();
 
         if (directions.Count == 0)
@@ -165,11 +179,13 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         bool isFlipped = !direction.CanStart || (direction.CanEnd && random.NextInt(0, 1) == 0);
         (List<PlannedRoom> firstStrip, List<PlannedRoom> secondStrip) = DivideDeadEnds(random, part, direction);
         List<List<FloorPiece>> zones = [];
-        AddStrip(firstStrip);
+
+        StairsPiece? inHallway = hasHallway ? part.Stairs.Find(piece => FitsHallway(piece, direction.IsTurned)) : null;
+        AddStrip(firstStrip, part.Stairs.Where(piece => piece != inHallway));
 
         if (hasHallway)
         {
-            zones.Add([MakeHallway(direction.IsTurned, isLargest)]);
+            zones.Add([MakeHallway(direction.IsTurned, isLargest, inHallway, isAtStart: random.NextInt(0, 1) == 0)]);
         }
 
         List<List<FloorPiece>> units = MakeUnits(random, part.Open, isLargest);
@@ -179,7 +195,7 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             zones.Add(SplitOpenZone(random, units));
         }
 
-        AddStrip(secondStrip);
+        AddStrip(secondStrip, []);
 
         if (isFlipped)
         {
@@ -189,12 +205,18 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         return zones.Aggregate((first, second) => FloorPiece.Combine(first, second, direction.IsTurned, sharedWalls: 1));
 
         // Strips are only cut crosswise, so each dead end has a full side against the zone next to it.
-        void AddStrip(List<PlannedRoom> strip)
+        void AddStrip(List<PlannedRoom> strip, IEnumerable<StairsPiece> stairs)
         {
-            if (strip.Count > 0)
+            List<List<FloorPiece>> pieces = strip.Select(room => MakeRoom(room, isLargest)).ToList();
+
+            foreach (StairsPiece piece in stairs)
             {
-                zones.Add(strip.Select(room => MakeRoom(room, isLargest))
-                    .Aggregate((first, second) => FloorPiece.Combine(first, second, !direction.IsTurned, sharedWalls: 1)));
+                pieces.Insert(random.NextInt(0, 1) == 0 ? 0 : pieces.Count, [piece]);
+            }
+
+            if (pieces.Count > 0)
+            {
+                zones.Add(pieces.Aggregate((first, second) => FloorPiece.Combine(first, second, !direction.IsTurned, sharedWalls: 1)));
             }
         }
     }
@@ -236,16 +258,22 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         return (first, second);
     }
 
+    /// <summary>How wide the hallway is at its narrowest, without walls.</summary>
+    private int NarrowestHallway => Rules.HallwayWidth.Min ?? 1;
+
+    /// <summary>Whether a space for stairs is as wide as the hallway, so the two make one longer hallway.</summary>
+    private bool FitsHallway(StairsPiece stairs, bool isTurned) =>
+        (isTurned ? stairs.Size.Width : stairs.Size.Height) == NarrowestHallway + 2;
+
     /// <summary>A hallway with its walls, across the direction the zones are stacked in. It grows wider with the rooms.</summary>
-    private PassagePiece MakeHallway(bool isTurned, bool isLargest)
+    private PassagePiece MakeHallway(bool isTurned, bool isLargest, StairsPiece? stairs, bool isAtStart)
     {
-        int narrowest = Rules.HallwayWidth.Min ?? 1;
-        int widest = Math.Max(Rules.HallwayWidth.Max ?? narrowest, narrowest);
-        int width = (isLargest ? widest : narrowest) + 2;
-        const int length = 3;
+        int widest = Math.Max(Rules.HallwayWidth.Max ?? NarrowestHallway, NarrowestHallway);
+        int width = (isLargest ? widest : NarrowestHallway) + 2;
+        int length = 3 + (stairs is null ? 0 : (isTurned ? stairs.Size.Height : stairs.Size.Width) - 1);
         return isTurned
-            ? new PassagePiece(new Size(width, length), size => size.Width <= widest + 2 && size.Height == length)
-            : new PassagePiece(new Size(length, width), size => size.Height <= widest + 2 && size.Width == length);
+            ? new PassagePiece(new Size(width, length), size => size.Width <= widest + 2 && size.Height == length, stairs, isAtStart)
+            : new PassagePiece(new Size(length, width), size => size.Height <= widest + 2 && size.Width == length, stairs, isAtStart);
     }
 
     /// <summary>The open rooms in random order. An L-shape goes together with the room in its corner.</summary>

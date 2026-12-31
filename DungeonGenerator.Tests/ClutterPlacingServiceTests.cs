@@ -52,7 +52,7 @@ public class ClutterPlacingServiceTests
                 [
                     .. squares.Except(GetSquares(item => item is not ("wall_light" or "ceiling_light")))
                         .Except(doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares))
-                        .Except(plan.GetStairsSquares(floor))
+                        .Except(plan.GetStairs(floor).SelectMany(end => end.Squares.Concat(end.InFront)))
                 ],
                 objects[ObjectLayer.Clutter], entries, fullness);
 
@@ -76,7 +76,7 @@ public class ClutterPlacingServiceTests
         return furniture.Rooms;
     }
 
-    /// <summary>So never on a table light, a door, stairs, furniture or other clutter.</summary>
+    /// <summary>So never on a table light, a door, stairs or the square in front of them, furniture or other clutter.</summary>
     [Fact]
     public void Table_clutter_is_only_on_free_tables_and_floor_clutter_only_on_free_floor()
     {

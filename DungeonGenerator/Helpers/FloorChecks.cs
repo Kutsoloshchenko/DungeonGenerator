@@ -9,7 +9,7 @@ internal static class FloorChecks
     /// Whether every room can be reached without crossing a dead end. Two rooms are neighbors if a door fits in their
     /// shared wall, with floor on both sides of it. Not for floors with corridors.
     /// </summary>
-    /// <param name="blocked">Squares that no door can lead to.</param>
+    /// <param name="blocked">Squares that no door can lead to once the walls are split.</param>
     public static bool CanReachAllRooms(FloorLayout layout, TypeRules rules, HashSet<Point>? blocked = null)
     {
         List<Area> areas = layout.GetAreas(rules);
@@ -43,7 +43,7 @@ internal static class FloorChecks
     /// Whether a room that can have the way into the map has an outside wall with a place for a door. Without any room
     /// that is meant for it, any one that is not secret can.
     /// </summary>
-    /// <param name="blocked">Squares that the door cannot lead to.</param>
+    /// <param name="blocked">Squares that the door cannot lead to once the walls are split.</param>
     public static bool HasPlaceForEntrance(FloorLayout layout, TypeRules rules, HashSet<Point>? blocked = null)
     {
         bool hasEntrance = layout.Rooms.Keys.Any(room => rules.GetRoom(room.Purpose).HasEntrance);
@@ -51,29 +51,27 @@ internal static class FloorChecks
         return layout.Rooms
             .Where(pair => hasEntrance ? rules.GetRoom(pair.Key.Purpose).HasEntrance : !pair.Key.IsSecret)
             .Any(pair => SquareGeometry.GetPlacesForDoors(pair.Value.Floor, layout.Outside.Contains)
-                .Any(place => !(blocked?.Contains(place.Near) ?? false)));
+                .Any(place => !(blocked?.Contains(WallSplitter.GetDoorSquare(place.Near, place.Step)) ?? false)));
     }
 
     /// <summary>
     /// Whether these stairs and ladders can be on the floor together. No door leads onto them, nobody has to cross them
-    /// to get anywhere, and there is as much space to stand on as the stairs take.
+    /// to get anywhere, and the squares in front of the stairs are free. Stairs can be on wall squares, so this looks at the
+    /// rooms the way they are once the walls are split.
     /// </summary>
     /// <param name="needsEntrance">Whether the way into the map is on this floor.</param>
-    public static bool CanHold(FloorLayout layout, TypeRules rules, List<Rectangle> links, bool needsEntrance)
+    public static bool CanHold(FloorLayout layout, TypeRules rules, List<PlannedStairs> links, bool needsEntrance)
     {
-        HashSet<Point> blocked = SquareGeometry.GetSquares(links);
+        HashSet<Point> blocked = [.. links.SelectMany(link => link.Squares)];
 
-        foreach (HashSet<Point> floor in layout.GetAreas(rules)
-            .Select(area => area.Floor).Where(floor => floor.Overlaps(blocked)))
+        foreach (HashSet<Point> squares in layout.GetAreas(rules)
+            .Select(area => WallSplitter.SplitFloor(area.Floor)).Where(squares => squares.Overlaps(blocked)))
         {
-            HashSet<Point> free = [.. floor.Except(blocked)];
+            HashSet<Point> free = [.. squares.Except(blocked)];
 
-            int stairs = links.Where(link => link.Width * link.Height > 1 && floor.Contains(link.Location))
-                .Sum(link => link.Width * link.Height);
-
-            if (free.Count < stairs || SquareGeometry.GetPieces(free).Count != 1
-                || links.Exists(link => floor.Contains(link.Location) && !SquareGeometry.GetSquares([link])
-                    .Any(square => SquareGeometry.Directions.Any(step => free.Contains(square + step)))))
+            if (SquareGeometry.GetPieces(free).Count != 1
+                || links.Exists(link => squares.Contains(link.Squares[0]) && !(link.InFront.TrueForAll(free.Contains)
+                    && SquareGeometry.GetBeside(link.Squares, free).Any())))
             {
                 return false;
             }

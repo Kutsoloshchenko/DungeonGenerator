@@ -8,6 +8,7 @@ internal abstract class FloorSplitter(TypeRules rules)
     protected TypeRules Rules => rules;
 
     /// <summary>Decides the order of the cuts. The same seed always gives the same order, whatever the room sizes are.</summary>
+    /// <param name="stairs">The spaces that are set aside for stairs.</param>
     /// <param name="outline">The parts of the floor shape. Their sizes only matter compared to each other.</param>
     /// <param name="isLargest">Whether all rooms and passages have their largest size, instead of their smallest.</param>
     /// <returns>
@@ -15,7 +16,7 @@ internal abstract class FloorSplitter(TypeRules rules)
     /// not be reached.
     /// </returns>
     public abstract List<List<FloorPiece>>? Split(
-        SeededRandom random, List<PlannedRoom> rooms, FloorOutline outline, bool isLargest);
+        SeededRandom random, List<PlannedRoom> rooms, List<StairsPiece> stairs, FloorOutline outline, bool isLargest);
 
     /// <summary>Turns the placed pieces into rooms and passages. Null if a room cannot be reached.</summary>
     /// <param name="parts">The parts of the floor shape at their final size.</param>

@@ -26,7 +26,7 @@ internal static class WallSplitter
         foreach (PlannedCorridor hallway in plan.Hallways)
         {
             hallway.Width++;
-            hallway.Squares = SplitPassage(hallway);
+            hallway.Squares = SplitFloor(hallway.Squares);
             hallway.WallSquares = SquareGeometry.GetWallSquares(hallway.Squares);
         }
 
@@ -45,9 +45,14 @@ internal static class WallSplitter
 
     private static Rectangle Split(Rectangle bounds) => bounds with { Width = bounds.Width - 1, Height = bounds.Height - 1 };
 
-    /// <summary>A passage of the layout is only a floor, so its walls are added first.</summary>
-    private static HashSet<Point> SplitPassage(PlannedCorridor passage) =>
-        Split([.. passage.Squares.SelectMany(SquareGeometry.GetSquaresAround)]);
+    /// <summary>What a room or passage of the layout becomes. Only its floor is known, so its walls are added first.</summary>
+    public static HashSet<Point> SplitFloor(HashSet<Point> floor) =>
+        Split([.. floor.SelectMany(SquareGeometry.GetSquaresAround)]);
+
+    /// <summary>Where a door is in a room once its walls are split. A room only keeps the walls on its left and at its top.</summary>
+    /// <param name="near">The square of the layout in front of the door.</param>
+    /// <param name="step">The step from there to the door.</param>
+    public static Point GetDoorSquare(Point near, Size step) => step.Width + step.Height > 0 ? near : near + step;
 
     /// <summary>Where two corridors meet, the squares go to the earlier one.</summary>
     private static void SplitCorridors(MapPlan plan)
@@ -57,7 +62,7 @@ internal static class WallSplitter
         foreach (PlannedCorridor corridor in plan.Corridors)
         {
             corridor.Width--;
-            corridor.Squares = [.. SplitPassage(corridor).Where(square => taken.Add((corridor.Floor, square)))];
+            corridor.Squares = [.. SplitFloor(corridor.Squares).Where(square => taken.Add((corridor.Floor, square)))];
         }
     }
 

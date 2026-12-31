@@ -122,6 +122,7 @@ public class FurniturePlacingServiceTests
 
         Assert.False(all.Overlaps(place.GetDoors(isSecret: false)), place.Name);
         Assert.False(all.Overlaps(place.StairSquares), place.Name);
+        Assert.False(place.Covered.Overlaps(place.Stairs.SelectMany(end => end.InFront)), place.Name);
         Assert.False(place.Blocked.Overlaps(place.GetDoors(isSecret: true)), place.Name);
         Assert.All(place.Stairs, end => Assert.Contains(
             end.Squares.SelectMany(GetBeside), square => place.Open.Contains(square) && !place.Covered.Contains(square)));
