@@ -110,7 +110,9 @@ internal sealed class MapDraft
         Rectangle space = outline.FloorSpaces[draft.SpaceIndex];
         layout = layout with
         {
-            Links = Stairs.Where(pair => stairs.Contains(pair.Value)).ToDictionary(pair => pair.Key, pair => pair.Value.Place(space))
+            // By floor number, because stairs elsewhere in the house can have the same spot.
+            Links = Stairs.Where(pair => pair.Key == floor || pair.Key == floor - 1)
+                .ToDictionary(pair => pair.Key, pair => pair.Value.Place(space))
         };
         return stairs.TrueForAll(spot => outline.FindPart(space, spot.Corner) >= 0)
             && FloorChecks.CanHold(layout, Rules, layout.GetLinkEnds(floor), needsEntrance: floor == 0) ? layout : null;

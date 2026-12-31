@@ -423,6 +423,24 @@ public class AdjacentMapTests
             SquareGeometry.GetBounds(stairs.Squares.ToHashSet()) is var bounds && (bounds.Width == 1 || bounds.Height == 1);
     }
 
+    /// <remarks>In these houses, the stairs at the bottom and at the top have the same spot, but do not share a floor.</remarks>
+    [Theory]
+    [InlineData(11)]
+    [InlineData(57)]
+    public void Stairs_with_the_same_spot_on_other_floors_are_not_mixed_up(long seed)
+    {
+        GenerationSettings settings = MakeVillage();
+        (settings.NumberOfRooms, settings.BottomFloor, settings.TopFloor, settings.HiddenFloors) = (8, -1, 2, []);
+        TypeRules rules = SettingsService.Resolve(seed, settings, RulesFolder.Shipped);
+        rules.FloorLinks = rules.LargestFloorLinks = [new FloorLinkEntry { Item = FloorLink.Stairs, Drawing = ["mE.", "U", "."] }];
+        MapPlannerService planner = new(seed, settings, rules);
+        Map map = new(seed, settings, rules, planner.Plan(), planner.Warnings);
+
+        Assert.Equal(3, map.Plan.Stairs.Count(stairs => stairs.Item == "stairs_up"));
+        CheckLinks(map);
+        CheckStairs(map);
+    }
+
     [Fact]
     public void Ladders_are_only_in_a_dead_end_with_a_warning() => CheckAll(map => Assert.All(
         map.Plan.Stairs.Where(stairs => stairs.Squares.Count == 1), ladder =>

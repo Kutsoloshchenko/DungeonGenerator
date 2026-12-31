@@ -25,6 +25,10 @@ The short version:
 **Changed on 2026-12-31, not in version 0.10:**
 
 - **You have to change your own type files:** write `"Item": "storage"` instead of `"AnyOf": ["storage"]`. The old form no longer loads. To choose between several items, `AnyOf` is now a list of items that each have their own `Weight` and `Children`, as the beds in [Village.json](#full-example-villagejson).
+- **`FloorLinks` is written differently, so change it in your own type files too.** It was a list of names, such as `["stairs", "ladder"]`. Now each kind of stairs is an entry with a drawing and a `Weight`, and there is a second list, `LargestFloorLinks`. The old form no longer loads. See [Stairs](#stairs).
+- **Stairs have four IDs instead of two:** `stairs_up_entrance`, `stairs_up_middle`, `stairs_down_entrance` and `stairs_down_middle`. They replace `stairs_up` and `stairs_down`. If you have your own `Objects.json`, copy all entries for stairs and ladders from ours.
+- **Stairs and ladders are on a new layer, `Stairs`,** and no longer on `Architecture`. The wall or floor below them stays on `Architecture`. The `.ora` files have this layer too.
+- Stairs stand against an outside wall, and can be longer, 2 wide, or turn in a corner.
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.

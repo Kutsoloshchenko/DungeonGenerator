@@ -2,7 +2,7 @@ namespace DungeonGenerator;
 
 /// <summary>
 /// Chooses where stairs stand before the rooms are placed. Both floors get them at the same distance from the same corner, so
-/// they line up without a search. Part of planning step 10.
+/// they line up without a search. Planning step 8. If the rooms do not fit in step 10, it moves the stairs or makes them a ladder.
 /// </summary>
 internal sealed class StairsPlanner(long seed, TypeRules rules, MapDraft map)
 {
@@ -98,13 +98,15 @@ internal sealed class StairsPlanner(long seed, TypeRules rules, MapDraft map)
     private StairsSpot RollSpot(int floor, FloorLinkEntry kind)
     {
         int lower = map.GetLower(floor);
+        int neighbor = map.GetNeighbor(floor);
         SeededRandom random = _randoms[lower];
-        int longest = Math.Min(GetLongest(floor), GetLongest(map.GetNeighbor(floor)));
+        int longest = Math.Min(GetLongest(floor), GetLongest(neighbor));
         int distance = kind.CanMove ? random.NextInt(0, Math.Max(0, longest - kind.Length)) : 0;
         bool isReversed = random.NextInt(0, 1) == 0;
 
-        if (map.Stairs.Where(pair => pair.Key != lower).Select(pair => pair.Value)
-            .FirstOrDefault(map.GetStairs(map.GetNeighbor(floor)).Contains) is not { Corner: var corner, IsTurned: var isTurned })
+        // The other stairs on the neighbor, if it has any.
+        if (map.Stairs.GetValueOrDefault(lower == neighbor ? neighbor - 1 : neighbor)
+            is not { Corner: var corner, IsTurned: var isTurned })
         {
             HouseCorner any = new(random.NextInt(0, 1) == 0, random.NextInt(0, 1) == 0);
             return new StairsSpot(kind, any, random.NextInt(0, 1) == 0, distance, isReversed);
