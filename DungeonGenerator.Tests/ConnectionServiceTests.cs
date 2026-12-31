@@ -123,6 +123,20 @@ public class ConnectionServiceTests
             Assert.Single(room.Connections, door => door.RoomId == to).Squares;
     }
 
+    [Fact]
+    public void A_door_is_only_beside_a_ladder_without_another_place()
+    {
+        for (long seed = 0; seed < 50; seed++)
+        {
+            MapPlan plan = MakePlan((0, new Rectangle(0, 0, 6, 8)), (0, new Rectangle(5, 0, 6, 8)));
+            plan.Stairs.Add(new PlannedStairs { Item = "ladder_up", Floor = 0, LeadsToFloor = 1, Squares = [new Point(5, 3)] });
+            Connect(TestFloors.MadeUpRules(), plan, largest: 0, seed);
+
+            Point door = Assert.Single(plan.Rooms[0].Connections, door => door.RoomId == 2).Squares[0];
+            Assert.True(door.Y is 1 or 5);
+        }
+    }
+
     /// <summary>Neighbors share a wall, as they do before the walls are split.</summary>
     private static MapPlan MakePlan(params (int Floor, Rectangle Bounds)[] rooms) => new()
     {

@@ -31,6 +31,7 @@ The short version:
 - Stairs stand against an outside wall, and can be longer, 2 wide, or turn in a corner.
 - **`work_spot` and `hearth` can be larger than 1 x 1.** Set their `Size` in the type file, such as 4 for an oven of 2 x 2, or 3 for a hearth of 1 x 3. Without a `Size` they stay 1 x 1. In `Village`, a work spot has 2 to 4 squares and a hearth 2 or 3. All squares of one color that touch are one object, as for tables. A work spot of 4 squares can also be 1 x 4 where 2 x 2 does not fit. If you have your own `Objects.json`, copy both entries from ours.
 - **A house can have a back door, so there can be more than one door that leads outside.** Set how many extra ones there can be with `ExtraEntrances` in the type file, and mark the rooms that can have one with `CanHaveExtraEntrance`. In `Village`, about half of the houses roll one, and the front door is the one in the living room. A back door has no color of its own. Your own type files work without the new fields, and then have one way in as before.
+- **Doors have space to open.** In both rooms, nothing that blocks the way stands on the squares to the left and right of a door. This does not count for open doorways and secret doors. If you have your own `Objects.json`, add `"KeepsSidesOpen": true` to `door`, `double_door` and `gate`. Without it, furniture can stand there as before.
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
 - **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
 - Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
@@ -327,7 +328,7 @@ Every room and hallway has its own walls. Its outermost squares are its **wall s
 - **Where to draw a wall:** on every edge between a wall square and a square that is not in the same room. Between two rooms that is one line, in the middle of the two wall squares. `Rooms` tells you which room a square belongs to.
 - **Wall squares are normal space.** A bed, a wardrobe or stairs can stand on them, and nothing has to be shifted.
 - **Two kinds:** `outside_wall` borders the empty space around the house, and `inside_wall` is every other wall. If a square borders both, it is an `outside_wall`.
-- **Doors** have squares on both sides of the wall, one or more in each room. The door itself is on the line between them. Only doors that lead outside have squares on one side. Nothing stands on the squares of a door, except things that hide a secret door.
+- **Doors** have squares on both sides of the wall, one or more in each room. The door itself is on the line between them. Only doors that lead outside have squares on one side. Nothing stands on the squares of a door, except things that hide a secret door. On the wall squares next to a door, in both rooms, there is nothing that blocks the way, so you can let it open to either side. Clutter, rugs and things on the wall can be there. In rare cases, stairs or a ladder are next to a door.
 - **Windows and wall decorations** are on the layer `WallItems`, on a wall square. The wall is still on `Architecture` below them, and furniture can stand on the same square.
 - **Wall squares that belong to no room** are decoys or solid wall. Fill them in, because nobody can stand there.
 
@@ -470,12 +471,12 @@ C DiningRoom1, 7 x 7, Rectangle
 E Storage1, 5 x 5, Rectangle
 % Secret padding, 4 x 5
 stairs_up to floor 1
-##++####++#####+++##::
+##++####++####++D++#::
 #BBBB##CCCCC##AAAAAAAU
-+BBBB##CCCCC##AAAAAAAD
++BBBB##CCCCC##AAAAAAA+
 +BBBBDDCCCCCOOAAAAAAA+
 #BBBB##CCCCC##AAAAAAA+
-#BBBB##CCCCC##AAAAAAA#
+#BBBB##CCCCC##AAAAAAA+
 ##++####+++###D#######
 .............#D#######
 .............#EEE##%%#
@@ -486,40 +487,39 @@ stairs_up to floor 1
 
 `#` wall square, `D` door, `O` open doorway, `+` window, `U` entrance of the stairs up, `:` middle of the stairs, `%` secret padding, `.` outside. The other letters are the rooms listed above the map.
 
-The house is L-shaped, with the storage and the secret padding in its smaller part. The way in is on the right, in the living room (A). The walls between two rooms are two squares thick, one for each room, and so are the doors. The stairs turn in the top right corner, which is also a corner of the floor above. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
+The house is L-shaped, with the storage and the secret padding in its smaller part. The way in is at the top, in the living room (A). The walls between two rooms are two squares thick, one for each room, and so are the doors. The stairs turn in the top right corner, which is also a corner of the floor above. The secret padding is a sealed decoy, so that a gap on a map does not always mean a secret room.
 
 The same floor with its furniture, lights and clutter. Here each letter is a kind of object and each digit a kind of light, and the list says how many there are. A light hides the letter of what is below it, and so does a wall decoration. Furniture on a wall square hides the `#`. The signs such as `!` and `$` are clutter:
 
 ```
-B blocking_decoration, 2
-E hearth, 2
-F passable_decoration, 4
-G single_sitting_spot, 9
-H standing_surface, 5
-I storage, 7
-J wall_decoration, 5
-K work_spot, 1
-! food_clutter, 12
-$ general_clutter, 6
-& scientific_clutter, 4
-* surface_food_clutter, 3
+B blocking_decoration, 1
+C double_sitting_spot, 1
+F hearth, 2
+G passable_decoration, 6
+H single_sitting_spot, 6
+J standing_surface, 5
+K storage, 7
+L wall_decoration, 6
+M work_spot, 1
+! food_clutter, 10
+$ general_clutter, 10
+& scientific_clutter, 3
+* surface_food_clutter, 4
 @ weapon_clutter, 1
-1 ceiling_light, 1
-2 standing_light, 1
-3 surface_light, 1
-4 wall_light, 5
-I4KKHG#!+FFEEBB&++#&::
-# ! H!G*G  F##  F!1HHU
-!HH*G#GH!  FJ#  F  G&D
-+  ! DD3G  FOO  F    +
-#!   #!HGF  #$2 F !H $
-4    ##HG!  4#       #
-##++4I#!+++#$IDIIJEJ$B
-.............IDIII####
-.............I&  @#%%#
-.............I   4#%%#
-.............$   ##%%#
-.............I#$######
+1 standing_light, 3
+2 wall_light, 5
+#2H+$#1H++$#FB++D$+#::
+# J  ##*!   LL &*    U
+MGJ! ##J    L$  1H & +
+M!J JDDJH!  OO  !JJJ &
+# H *!!J    #L 1CCG  +
+2GG *H#J!   2#  G G  +
+K#++2K#!++$LK$DLFFL$#K
+.............$D@######
+.............# G K#%%#
+.............#G  2#%%#
+.............$G  $#%%#
+.............K#KKK####
 ```
 
 ## What works today

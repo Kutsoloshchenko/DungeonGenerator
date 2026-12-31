@@ -58,7 +58,12 @@ internal sealed class FurnishedRoom
         _windows = [.. space.Windows.SelectMany(window => window.Squares)];
         _hung = [.. _windows];
         _closed = [.. doorSquares[false]];
-        _walkable = [.. doorSquares[true]];
+        _walkable =
+        [
+            .. doorSquares[true],
+            .. SquareGeometry.GetBeside(space.WallSquares,
+                [.. space.Connections.Where(door => rules[door.Door].KeepsSidesOpen).SelectMany(door => door.Squares)])
+        ];
         _open = [.. _squares];
 
         List<PlannedStairs> stairsInside = stairs.Where(end => _squares.Contains(end.Squares[0])).ToList();

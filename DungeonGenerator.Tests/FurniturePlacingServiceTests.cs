@@ -153,6 +153,14 @@ public class FurniturePlacingServiceTests
             List<Point> GetSide(Size step) => placed.Squares.Select(square => square + step).Except(placed.Squares).ToList();
         }));
 
+    [Fact]
+    public void Nothing_blocks_the_wall_squares_beside_a_door() => Assert.All(Places.Value, place =>
+    {
+        IEnumerable<Point> beside = place.Doors.Where(door => Shipped[door.Door].KeepsSidesOpen)
+            .SelectMany(door => door.Squares).SelectMany(GetBeside).Where(square => GetBeside(square).Any(place.IsWall));
+        Assert.Empty(place.Blocked.Intersect(beside));
+    });
+
     /// <summary>The short end of a long object in a corner is at a wall too, but its front is still along its long side.</summary>
     [Fact]
     public void A_long_object_in_a_corner_has_its_long_side_as_its_front()

@@ -57,7 +57,8 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     public bool HasFreePlace(DoorArea first, DoorArea second) =>
         GetSpots(first, second, 1).Exists(IsFree);
 
-    private static bool IsFree(DoorSpot spot) => spot.Quality is DoorSpotQuality.Good or DoorSpotQuality.InCorner;
+    private static bool IsFree(DoorSpot spot) =>
+        spot.Quality is DoorSpotQuality.Good or DoorSpotQuality.BesideStairs or DoorSpotQuality.InCorner;
 
     /// <summary>Adds a door between two neighbors. Both list their own squares of it.</summary>
     /// <param name="kinds">The kinds of door to roll from.</param>
@@ -231,8 +232,13 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
                 return DoorSpotQuality.BesideDoor;
             }
 
-            return near.Exists(square => SquareGeometry.IsCorner(first.Squares, square))
-                || far.Exists(square => SquareGeometry.IsCorner(second.Squares, square)) ? DoorSpotQuality.InCorner : DoorSpotQuality.Good;
+            if (near.Exists(square => SquareGeometry.IsCorner(first.Squares, square))
+                || far.Exists(square => SquareGeometry.IsCorner(second.Squares, square)))
+            {
+                return DoorSpotQuality.InCorner;
+            }
+
+            return SquareGeometry.GetBeside(near.Concat(far), _stairs).Any() ? DoorSpotQuality.BesideStairs : DoorSpotQuality.Good;
         }
     }
 

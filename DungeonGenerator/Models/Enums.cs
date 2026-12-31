@@ -112,6 +112,10 @@ internal enum ConnectionTarget
 internal enum DoorSpotQuality
 {
     Good,
+
+    /// <summary>Directly next to stairs or a ladder, which take space that the door could use.</summary>
+    BesideStairs,
+
     InCorner,
 
     /// <summary>Directly next to another door.</summary>

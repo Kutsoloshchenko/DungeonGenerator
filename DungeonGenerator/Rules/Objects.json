@@ -8,6 +8,7 @@
   //   StandsOn       The IDs of the objects it can stand on. Left out: it stands on the floor.
   //   GivesLight     For furniture. It counts as a light.
   //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be on its squares.
+  //   KeepsSidesOpen For doors. Nothing that blocks movement can be on the wall squares next to it.
   //   Likes          Points for each place it could stand. The place with the most points wins.
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
   //                  "back_to_wall" counts once if one of its longest sides lies fully against a wall.
@@ -142,9 +143,9 @@
   "window": { "Layer": "WallItems", "Color": "#5AC8FA" },
   "broken_window": { "Layer": "WallItems", "Color": "#2F7FA8" },
   "battlement": { "Layer": "WallItems", "Color": "#A39BD0" },
-  "door": { "Layer": "Architecture", "Color": "#FF8C00" },
-  "double_door": { "Layer": "Architecture", "Color": "#C65D00" },
-  "gate": { "Layer": "Architecture", "Color": "#7A3300" },
+  "door": { "Layer": "Architecture", "Color": "#FF8C00", "KeepsSidesOpen": true },
+  "double_door": { "Layer": "Architecture", "Color": "#C65D00", "KeepsSidesOpen": true },
+  "gate": { "Layer": "Architecture", "Color": "#7A3300", "KeepsSidesOpen": true },
   "open_doorway": { "Layer": "Architecture", "Color": "#FFCBA4" },
   "secret_door": { "Layer": "Architecture", "Color": "#FF0090", "LooksLikeWall": true },
   "bridge": { "Layer": "Architecture", "Color": "#D2A45A" },

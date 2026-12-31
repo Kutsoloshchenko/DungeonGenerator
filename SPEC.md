@@ -378,14 +378,14 @@ Wall lights and wall decorations are on a wall square of their own room, so it i
 
 ### Rules
 
-1. Every square of a door, double door, gate or open doorway stays empty. The squares next to it can be used. On a secret door, passable decorations, wall decorations, wall lights and clutter are allowed, so they can hide it. The open square in front of each entrance of a staircase also stays empty, and one square beside each ladder.
+1. Every square of a door, double door, gate or open doorway stays empty. On the wall squares next to a door, double door or gate, only things that do not block movement are allowed, so the door has space to open to either side, in both rooms. The squares next to an open doorway can be used. On a secret door, passable decorations, wall decorations, wall lights and clutter are allowed, so they can hide it. The open square in front of each entrance of a staircase also stays empty, and one square beside each ladder.
 2. Every door, staircase and ladder, secret ones included, can be reached from every other one on the same floor without crossing anything that blocks movement. Movement is in four directions.
 3. All open squares of a room are connected, and every piece of furniture has at least one of them beside it. Things that hang on a wall or the ceiling do not need one.
 4. Two separate objects of the same ID never touch side by side, except fixed 1×1 items such as single sitting spots. This keeps the image readable without shading.
 5. Clutter and a surface light never share a pixel.
 6. Furniture, clutter and lights are only placed on `solid_floor`, `difficult_floor` and wall squares. Solid wall that belongs to no room is never used.
 7. The number of lights depends on the size of the room and its `LightCoverage` (section 9). A hearth counts as a light, because it has `GivesLight` in `Objects.json`. Two lights are never less than 3 squares apart.
-8. Windows are never in corners. A door is only in a corner if there is no other place for it, and doors of any kind are never directly next to each other.
+8. Windows are never in corners. A door is only in a corner if there is no other place for it, only next to stairs or a ladder if the only other places are in corners, and doors of any kind are never directly next to each other.
 9. A single room has at least one door. Windows appear only in types that allow them, and never underground.
 10. A door on a full map that borders empty space or the edge of the image leads outside. There is no separate entrance color.
 11. A closed area of floor with no door, stairs or ladder of any kind is secret padding.
@@ -1064,7 +1064,7 @@ Furniture is placed after the windows, one room at a time. Like the windows, thi
 | Mark | What can go there | Squares |
 |---|---|---|
 | Closed | nothing | on all other doors, on stairs and ladders, on the open square in front of each entrance of a staircase, on one square beside each ladder, and where something already stands |
-| Walkable | only things that do not block movement | on a door with `LooksLikeWall`, so a secret door, and the open front of an object |
+| Walkable | only things that do not block movement | on a door with `LooksLikeWall`, so a secret door, on the wall squares next to a door with `KeepsSidesOpen`, so a door, double door or gate, and the open front of an object |
 | Free | everything | the rest, also at windows |
 
 **Steps for each room or hallway:**
