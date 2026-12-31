@@ -72,8 +72,7 @@ public static class RoomGenerator
         lights.PlaceLights();
         layers.AddLights();
 
-        ClutterPlacingService clutterPlacingService = new(seed, rules, plan, furniture.Rooms);
-        clutterPlacingService.PlaceClutter();
+        new ClutterPlacingService(seed, rules, objects, plan, furniture.Rooms).PlaceClutter();
         layers.AddClutter();
 
         return new GenerationResult(

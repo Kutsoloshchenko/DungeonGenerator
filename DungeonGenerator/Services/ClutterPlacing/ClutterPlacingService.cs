@@ -1,97 +1,61 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Drawing;
-using System.Numerics;
-using System.Text;
+namespace DungeonGenerator;
 
-namespace DungeonGenerator
+/// <summary>
+/// Puts clutter in the rooms and hallways of a plan, after the lights. First on the tables, and then on the floor.
+/// </summary>
+/// <param name="objects">The items of Objects.json by their ID.</param>
+/// <param name="furnished">The rooms of the plan and then its hallways, as the lights left them.</param>
+internal sealed class ClutterPlacingService(
+    long seed, TypeRules rules, Dictionary<string, ObjectRules> objects, MapPlan plan, List<FurnishedRoom> furnished)
 {
-    internal class ClutterPlacingService(long seed, TypeRules rules, MapPlan plan, List<FurnishedRoom> furnished)
+    public void PlaceClutter()
     {
-
-        public void PlaceClutter()
+        foreach ((PlannedRoom room, FurnishedRoom place) in plan.Rooms.Zip(furnished))
         {
-            foreach ((PlannedRoom room, FurnishedRoom place) in plan.Rooms.Zip(furnished))
-            {
-                RoomRules rule = rules.GetRoom(room.Purpose);
-                room.Clutter = AddClutter(place, room.Squares, rule.Clutter, rule.ClutterFullness);
-            }
-
-            foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
-            {
-                hallway.Clutter = AddClutter(place, hallway.Squares, rules.HallwayClutter, rules.HallwayClutterFullness);
-            }
+            RoomRules rule = rules.GetRoom(room.Purpose);
+            room.Clutter = AddClutter(place, rule.Clutter, rule.ClutterFullness);
         }
 
-
-        private List<PlannedObject> AddClutter(FurnishedRoom room, HashSet<Point> squares, List<ObjectEntry> entries, IntRange coverage)
+        foreach ((PlannedCorridor hallway, FurnishedRoom place) in plan.Hallways.Zip(furnished.Skip(plan.Rooms.Count)))
         {
-
-            var clutter = new List<PlannedObject>();
-
-            //we need to take into account the fullness of room - the more furniture the room has, the more clutter it produces
-            // REASONING - the more furniture the room has (persentage wise) the more likely its to produce clutter
-
-            SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Clutter, room.Id);
-            var entriesCopy = new List<ObjectEntry>(entries);
-
-            int min = (room.CoveredSquares * 100) / room.SquareCount;
-
-            if (coverage.Min.HasValue && min < coverage.Min.Value)
-            {
-                min = coverage.Min.Value;
-            }
-
-            // if we dont have max at this point does it go to min only? Might want to generate a number before hand, from min to 100
-            int targetPercent = random.NextInt(min, coverage.Max ?? min);
-
-            // I moved it to the below in line expression, but we might want to return it for readability
-            // lets calculate all availible surface pixels
-            // int numberOfSurfacePoints = room.GetSurfacePoints(true);
-            // int numberOfFreePoints = room.SquareCount - room.CoveredSquares;
-
-            // lets calculate how many pixels of clutter we want on the surfaces.
-
-            int surfacePixelsToFill = (room.GetSurfacePoints(true) * targetPercent) / 100;
-            int floorPixelsToFill = ((room.SquareCount - room.CoveredSquares) * targetPercent) / 100;
-
-            int itemSize = 1; // i should set the clutter to have fixed size but i dont feel like messing with Object.json right now. Maybe it wont allow it to be next to each other then? Ill check
-
-            while ((surfacePixelsToFill > 0) || (floorPixelsToFill > 0) && entriesCopy.Any())
-            {
-                // lets pick a random one
-                ObjectEntry picked = random.PickWeighted(entriesCopy, entry => entry.Weight);
-
-                // so far all our entries in "AnyOf" is a single item, we should maybe change AnyOf to Name and just be a string.
-
-                var itemName = picked.AnyOf.FirstOrDefault();
-
-                var place = room.FindClutterPlace(itemName, itemSize, random);
-
-                if (place == null)
-                {
-                    // so we cant add this type of object
-                    entriesCopy.Remove(picked);
-                    continue;
-                }
-
-                room.AddClutter(place);
-
-                if (place.Item.Contains("surface"))
-                {
-                    surfacePixelsToFill--;
-                }
-                else
-                {
-                    floorPixelsToFill--;
-                }
-
-            }
-
-            return room.Clutter;
-
+            hallway.Clutter = AddClutter(place, rules.HallwayClutter, rules.HallwayClutterFullness);
         }
+    }
 
+    private List<PlannedObject> AddClutter(FurnishedRoom room, List<ObjectEntry> entries, IntRange fullness)
+    {
+        SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Clutter, room.Id);
+        int min = fullness.Min ?? 0;
+        int percent = random.NextInt(min, fullness.Max ?? min);
+        ILookup<bool, ObjectEntry> byPlace = entries.Where(entry => entry.Weight > 0)
+            .ToLookup(entry => entry.AnyOf.TrueForAll(item => objects[item].StandsOn.Count > 0));
+
+        Fill(room, byPlace[true].ToList(), percent, random);
+        Fill(room, byPlace[false].ToList(), percent, random);
+        return room.Clutter;
+    }
+
+    /// <summary>Adds clutter by weight until it covers its part of the squares that it can use.</summary>
+    /// <param name="entries">Only the ones for tables, or only the ones for the floor.</param>
+    private static void Fill(FurnishedRoom room, List<ObjectEntry> entries, int percent, SeededRandom random)
+    {
+        // Rounded up.
+        int left = (entries.SelectMany(entry => entry.AnyOf).SelectMany(room.GetFree).Distinct().Count() * percent + 99) / 100;
+
+        while (left > 0 && entries.Count > 0)
+        {
+            ObjectEntry picked = random.PickWeighted(entries, entry => entry.Weight);
+            FurniturePlace? place = picked.AnyOf.OrderBy(_ => random.NextUInt64())
+                .Select(item => room.FindPlace(item, 1, random)).FirstOrDefault(place => place is not null);
+
+            if (place is null)
+            {
+                entries.Remove(picked);
+                continue;
+            }
+
+            room.Add(place);
+            left--;
+        }
     }
 }

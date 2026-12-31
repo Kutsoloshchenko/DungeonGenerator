@@ -3,8 +3,8 @@ using System.Drawing;
 namespace DungeonGenerator;
 
 /// <summary>
-/// A room or hallway while furniture and lights are placed in it. It knows what can still stand on each square and what is
-/// near it, and finds the best place for an object.
+/// A room or hallway while furniture, lights and clutter are placed in it. It knows what can still stand on each square and
+/// what is near it, and finds the best place for an object.
 /// </summary>
 internal sealed class FurnishedRoom
 {
@@ -23,6 +23,9 @@ internal sealed class FurnishedRoom
 
     /// <summary>The wall squares where something hangs already, windows included. Furniture can stand below it.</summary>
     private readonly HashSet<Point> _hung;
+
+    /// <summary>The squares of furniture where something stands on it already.</summary>
+    private readonly HashSet<Point> _onFurniture = [];
 
     /// <summary>The stairs and ladders inside the room.</summary>
     private readonly HashSet<Point> _stairs;
@@ -79,9 +82,6 @@ internal sealed class FurnishedRoom
     /// <summary>What a warning calls the room.</summary>
     public required string Name { get; init; }
 
-    // TODO we dont we make the lists below into one dictionary separated by layer?
-    //public Dictionary<ObjectLayer, List<PlannedObject>> Objects { get; } = [];
-
     /// <summary>The furniture.</summary>
     public List<PlannedObject> Objects { get; } = [];
 
@@ -114,22 +114,6 @@ internal sealed class FurnishedRoom
             .FirstOrDefault(place => StaysReachable(rule, place));
     }
 
-    public FurniturePlace? FindClutterPlace(string item, int size, SeededRandom random)
-    {
-        var possiblePoint = FindPlace(item, size, random);
-
-        if (possiblePoint != null)
-        {
-            var clutterContainingPoints = Clutter.SelectMany(x => x.Squares);
-            if (clutterContainingPoints.Contains(possiblePoint.Squares.FirstOrDefault()))
-            {
-                return null;
-            }
-        }
-
-        return possiblePoint;
-    }
-
     /// <summary>Every place for a light in a part of the room, and how much the light likes it.</summary>
     public List<(FurniturePlace Place, double Points)> GetLightPlaces(string item, HashSet<Point> zone)
     {
@@ -142,12 +126,22 @@ internal sealed class FurnishedRoom
     public void Add(FurniturePlace place)
     {
         ObjectRules rule = _rules[place.Item];
-        (rule.Layer == ObjectLayer.Lighting ? Lights : Objects)
-            .Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
+        List<PlannedObject> layer = rule.Layer switch
+        {
+            ObjectLayer.Lighting => Lights,
+            ObjectLayer.Clutter => Clutter,
+            _ => Objects
+        };
+        layer.Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
 
         if (rule.HangsOnWall)
         {
             _hung.UnionWith(place.Squares);
+        }
+
+        if (rule.StandsOn.Count > 0)
+        {
+            _onFurniture.UnionWith(place.Squares);
         }
 
         // What is above the floor does not change what can stand there.
@@ -165,32 +159,11 @@ internal sealed class FurnishedRoom
         }
     }
 
-    public void AddClutter(FurniturePlace place)
-    {
-        ObjectRules rule = _rules[place.Item];
-        Clutter.Add(new PlannedObject { Item = place.Item, Squares = place.Squares });
-
-        // we dont need aditional checks for clutter i think
-    }
-
-    public int GetSurfacePoints(bool excludeLight = false)
-    {
-        var listOfPoints = Objects.Where(x => x.Item.Contains("surface")).SelectMany(x => x.Squares);
-
-        // this might go so for now its a optional parameter
-        if (excludeLight)
-        {
-            listOfPoints = listOfPoints.Where(x => !LightSquares.Contains(x));
-        }
-
-        return listOfPoints.Count();
-    }
-
     /// <summary>Every place where the marks of the squares and the rules of the object allow it.</summary>
     /// <param name="zone">The part of the room to look in.</param>
     private IEnumerable<FurniturePlace> GetPlaces(string item, ObjectRules rule, int size, IEnumerable<Point> zone)
     {
-        HashSet<Point> free = GetFree(item, rule);
+        HashSet<Point> free = GetFree(item);
         free.IntersectWith(zone);
 
         return from shape in GetShapes(rule, size)
@@ -203,8 +176,10 @@ internal sealed class FurnishedRoom
     }
 
     /// <summary>The squares that an object can use. The marks do not matter for things above the floor.</summary>
-    private HashSet<Point> GetFree(string item, ObjectRules rule)
+    public HashSet<Point> GetFree(string item)
     {
+        ObjectRules rule = _rules[item];
+
         if (rule.HangsFromCeiling)
         {
             return [.. _ordered.Except(_stairs)];
@@ -212,7 +187,7 @@ internal sealed class FurnishedRoom
 
         if (rule.StandsOn.Count > 0)
         {
-            return [.. rule.StandsOn.SelectMany(GetSquaresOf)];
+            return [.. rule.StandsOn.SelectMany(GetSquaresOf).Except(_onFurniture)];
         }
 
         // The same object right beside it would look like one larger object, unless both can only be 1x1.
@@ -288,7 +263,9 @@ internal sealed class FurnishedRoom
             case "window":
                 return squares.Count(_windows.Contains);
             default:
-                List<Point> others = GetSquaresOf(name).ToList();
+                List<Point> others = (name == "clutter"
+                    ? Clutter.Where(placed => _rules[placed.Item].StandsOn.Count == 0).SelectMany(placed => placed.Squares)
+                    : GetSquaresOf(name)).ToList();
                 return squares.Sum(square => others.Select(other => SquareGeometry.GetDistance(square, other)).DefaultIfEmpty(int.MaxValue).Min() switch
                 {
                     0 => 2, // Directly above it, such as a ceiling light above a table.

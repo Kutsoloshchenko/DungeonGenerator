@@ -1,5 +1,5 @@
 {
-  // Every item that can be in an image. These say how furniture and lights are placed:
+  // Every item that can be in an image. These say how furniture, lights and clutter are placed:
   //   FixedSize      Width and length. Can be turned. Left out: a rectangle with as many squares as the type file says.
   //   BlocksMovement Nobody can walk over it.
   //   HasOpenFront   The squares in front of it, away from its wall, stay open.
@@ -13,6 +13,7 @@
   //                  "wall_middle" counts 1 in the middle of a free stretch of wall, and less towards its ends.
   //                  The ID of another object counts for each square beside it, and half for each square two steps away.
   //                  Directly above it, such as a ceiling light above a table, counts double.
+  //                  "clutter" counts in the same way for any clutter on the floor, but not for clutter on a table.
 
   "single_sleeping_spot": {
     "Layer": "Furniture", "Color": "#2ECC40", "FixedSize": "1, 2", "BlocksMovement": true,
@@ -81,16 +82,37 @@
   },
   "wall_decoration": { "Layer": "WallItems", "Color": "#7FFFD4", "HangsOnWall": true },
 
-  // How clutter is placed is still open, so it only has a layer and a color.
-  "general_clutter": { "Layer": "Clutter", "Color": "#B8C480" },
-  "weapon_clutter": { "Layer": "Clutter", "Color": "#8FA3B8" },
-  "scientific_clutter": { "Layer": "Clutter", "Color": "#1976D2" },
-  "food_clutter": { "Layer": "Clutter", "Color": "#F4A6A0", "Likes":  {"standing_surface": 1} },
-  "evil_clutter": { "Layer": "Clutter", "Color": "#8E0038", "Likes":  {"standing_surface": 1, "bedside_surface": 1, "single_sitting_spot": 1, "double_sitting_spot": 1} },
-  "rubble_clutter": { "Layer": "Clutter", "Color": "#6B7B3A" },
-  // this stand on surface instead on the floor, so its easier for consumer to come up with items
-  "surface_scientific_clutter": { "Layer": "Clutter", "Color": "#197693", "StandsOn": ["standing_surface", "bedside_surface"]},
-  "surface_food_clutter": { "Layer": "Clutter", "Color": "#EF8D86", "StandsOn": ["standing_surface"]},
+  "general_clutter": {
+    "Layer": "Clutter", "Color": "#B8C480", "FixedSize": "1, 1",
+    "Likes": { "wall": 1, "clutter": -3 }
+  },
+  "weapon_clutter": {
+    "Layer": "Clutter", "Color": "#8FA3B8", "FixedSize": "1, 1",
+    "Likes": { "wall": 1, "clutter": -3 }
+  },
+  "scientific_clutter": {
+    "Layer": "Clutter", "Color": "#1976D2", "FixedSize": "1, 1",
+    "Likes": { "standing_surface": 2, "bedside_surface": 2, "wall": 1, "clutter": -3 }
+  },
+  "food_clutter": {
+    "Layer": "Clutter", "Color": "#F4A6A0", "FixedSize": "1, 1",
+    "Likes": { "standing_surface": 2, "clutter": -3 }
+  },
+  "evil_clutter": {
+    "Layer": "Clutter", "Color": "#8E0038", "FixedSize": "1, 1",
+    "Likes": {
+      "standing_surface": 1, "bedside_surface": 1, "single_sitting_spot": 1, "double_sitting_spot": 1, "wall": 1, "clutter": -3
+    }
+  },
+  "rubble_clutter": {
+    "Layer": "Clutter", "Color": "#6B7B3A", "FixedSize": "1, 1",
+    "Likes": { "wall": 1, "clutter": -3 }
+  },
+  // These stand on furniture instead of the floor, so that the consumer can tell the two apart.
+  "surface_scientific_clutter": {
+    "Layer": "Clutter", "Color": "#197693", "FixedSize": "1, 1", "StandsOn": ["standing_surface", "bedside_surface"]
+  },
+  "surface_food_clutter": { "Layer": "Clutter", "Color": "#EF8D86", "FixedSize": "1, 1", "StandsOn": ["standing_surface"] },
 
   "standing_light": {
     "Layer": "Lighting", "Color": "#FFFF00", "FixedSize": "1, 1", "BlocksMovement": true,
