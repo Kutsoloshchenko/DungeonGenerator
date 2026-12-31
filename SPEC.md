@@ -346,7 +346,7 @@ Holds only what pixels cannot show:
 | `window` | for each square with a window. It is also a wall square |
 | an object ID | for each square near such an object: all points directly beside it, half two steps away, so with one square in between or diagonally, none further away |
 
-"Beside" means sharing a side, never diagonal, and always inside the same room. A door square is not a wall, but a secret door counts as one, because it has `LooksLikeWall` in `Objects.json`. A square counts once for each kind of object, however many of that kind are near it.
+"Beside" means sharing a side, never diagonal, and always inside the same room. A door square is not a wall, but a secret door or secret exit counts as one, because it has `LooksLikeWall` in `Objects.json`. A square counts once for each kind of object, however many of that kind are near it.
 
 There is no separate "must": 100 is large enough to win whenever there is such a place. If there is none, the object stands somewhere else, which is rare and looks like a quirk of the people who live there. Only objects that hang on a wall have a fixed rule: without a place on a wall, they are left out.
 
@@ -388,7 +388,7 @@ Wall lights and wall decorations are on a wall square of their own room, so it i
 
 ### Rules
 
-1. Every square of a door, double door, gate or open doorway stays empty. On the wall squares next to a door, double door or gate, only things that do not block movement are allowed, so the door has space to open to either side, in both rooms. The squares next to an open doorway can be used. On a secret door, passable decorations, wall decorations, wall lights and clutter are allowed, so they can hide it. The open square in front of each entrance of a staircase also stays empty, and one square beside each ladder.
+1. Every square of a door, double door, gate or open doorway stays empty. On the wall squares next to a door, double door or gate, only things that do not block movement are allowed, so the door has space to open to either side, in both rooms. The squares next to an open doorway can be used. On a secret door or secret exit, passable decorations, wall decorations, wall lights and clutter are allowed, so they can hide it. The open square in front of each entrance of a staircase also stays empty, and one square beside each ladder.
 2. Every door, staircase and ladder, secret ones included, can be reached from every other one on the same floor without crossing anything that blocks movement. Movement is in four directions.
 3. All open squares of a room are connected, and every piece of furniture has at least one of them beside it. Things that hang on a wall or the ceiling do not need one.
 4. Two separate objects of the same ID never touch side by side, except fixed 1×1 items such as single sitting spots. This keeps the image readable without shading.
@@ -397,7 +397,7 @@ Wall lights and wall decorations are on a wall square of their own room, so it i
 7. The number of lights depends on the size of the room and its `LightCoverage` (section 9). A hearth counts as a light, because it has `GivesLight` in `Objects.json`. Two lights are never less than 3 squares apart.
 8. Windows are never in corners. A door is only in a corner if there is no other place for it, only next to stairs or a ladder if the only other places are in corners, and doors of any kind are never directly next to each other.
 9. A single room has at least one door. Windows appear only in types that allow them, and never underground.
-10. A door on a full map that borders empty space or the edge of the image leads outside. There is no separate entrance color.
+10. A door on a full map that borders empty space or the edge of the image leads outside, except a `secret_exit`. There is no separate entrance color.
 11. A closed area of floor with no door, stairs or ladder of any kind is secret padding.
 
 The tables in this section are stored in `Objects.json`. The numbered rules are part of the library.
@@ -976,7 +976,7 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - **Padding:** walls around an empty floor, with no door and no items. It can appear on maps with no secret rooms. It is only used on `Adjacent` floors, because corridor floors already have gaps between rooms.
 - **Way in:** a secret room is a dead end, so it has exactly one. It is a secret door, from its own `Doors` list. It can lead to any normal room, a hallway or a corridor.
 - **Hidden floors:** a hidden floor has one secret room and nothing else, such as a secret cellar under a house. When a secret room gets its floor, it can also roll the floor just below or above the others. The type file must allow that floor, and the caller must not have set that end of the floor range. A hidden floor gets its own files, and does not count as the top floor for attics. The resolved settings list it in `HiddenFloors`, while `BottomFloor` and `TopFloor` hold the other floors, so a rerun hides the same floors.
-- **Secret exit:** with `SecretExit`, the lowest floor is always a hidden one, also if the caller set `BottomFloor`. Its secret room gets one `secret_exit` in a wall, placed like a door. It leads to no room, and only marks where the next location starts, such as a cave below a witch's house.
+- **Secret exit:** with `SecretExit`, the lowest floor is always a hidden one, also if the caller set `BottomFloor`. The type file must allow one of its secret rooms there. This secret room gets one `secret_exit` in a wall, placed like a door. It leads to no room, and only marks where the next location starts, such as a cave below a witch's house.
 - **Secret ladders:** only used to reach a hidden floor. They can be in any room, hallway or corridor of the floor next to it. The end there is `secret_ladder_up` or `secret_ladder_down`. The end inside the secret room is a normal ladder, because it is only secret from outside.
 
 ### Connections
@@ -1155,7 +1155,7 @@ A secret is a niche of one square, for loot or a switch. The library only gives 
 2. For each one, pick a random room or hallway that still has a place, on any floor. Secret rooms count too. Corridors and paddings do not.
 3. Pick one of its places by chance:
    - **`floor_secret`:** any floor square that is not a wall square. It can be under furniture. It is never on stairs or a ladder.
-   - **`wall_secret`:** a wall square with a wall decoration. If the room has none left, any wall square where one could hang: not in a corner, and not at a window, a door or stairs.
+   - **`wall_secret`:** a wall square with a wall decoration. If the room has none left, any wall square where one could hang: not in a corner, and not at a window, a door or stairs. It can be behind a wall light.
 
 A square has one secret at most. If no room has a place left, the map gets fewer, with a warning.
 

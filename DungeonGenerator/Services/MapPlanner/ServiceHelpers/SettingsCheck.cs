@@ -67,9 +67,9 @@ internal static class SettingsCheck
     private static void CheckFloors(GenerationSettings settings, TypeRules rules, List<RequiredRoom> required)
     {
         // The caller can ask for secret rooms, but not for which ones. So it is enough that one kind has a floor.
-        // If there are hidden floors, they can be there, which is checked when they are picked.
+        // If there are hidden floors, or one for the secret exit, they can be there, which is checked when they are picked.
         List<RequiredRoom> secrets = GetRooms(settings, rules,
-            rule => rule.IsSecret && settings is { NumberOfSecretRooms: > 0, HiddenFloors: null or { Count: 0 } });
+            rule => rule.IsSecret && settings is { NumberOfSecretRooms: > 0, HiddenFloors: null or { Count: 0 }, SecretExit: false });
         RequiredRoom? withoutFloor = required.Find(HasNoFloor) ?? (secrets.TrueForAll(HasNoFloor) ? secrets.FirstOrDefault() : null);
 
         if (withoutFloor is not null)

@@ -558,6 +558,31 @@ public class AdjacentMapTests
         }
     }
 
+    [Theory]
+    [InlineData(null, -1)]
+    [InlineData(0, -1)]
+    [InlineData(null, -2)]
+    public void A_secret_exit_works_if_only_some_secret_rooms_can_be_underground(int? bottomFloor, int highestFloor)
+    {
+        for (long seed = 1; seed <= 15; seed++)
+        {
+            GenerationSettings settings = MakeVillage();
+            (settings.SecretExit, settings.BottomFloor, settings.NumberOfSecretRooms) = (true, bottomFloor, 1);
+            TypeRules rules = SettingsService.Resolve(seed, settings, RulesFolder.Shipped);
+            RoomRules underground = rules.Rooms.Single(room => room.IsSecret);
+            RoomRules above = JsonConvert.DeserializeObject<RoomRules>(JsonConvert.SerializeObject(underground))!;
+            (above.Purpose, above.OnFloors) = ("SecretAttic", new IntRange { Min = 0 });
+            underground.OnFloors = new IntRange { Max = highestFloor };
+            rules.Rooms.Add(above);
+
+            MapPlan plan = new MapPlannerService(seed, settings, rules).Plan();
+
+            PlannedRoom room = Assert.Single(plan.Rooms, room => room.Floor == plan.BottomFloor);
+            Assert.Equal(underground.Purpose, room.Purpose);
+            Assert.Equal("secret_exit", Assert.Single(room.Connections).Door);
+        }
+    }
+
     [Fact]
     public void The_same_seed_gives_the_same_map_also_from_the_resolved_settings() => Check(Maps.Value.Take(300).ToList(), map =>
     {

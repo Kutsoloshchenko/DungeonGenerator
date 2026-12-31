@@ -93,7 +93,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
             return;
         }
 
-        DoorArea outside = new(ConnectionTarget.Outside, null, true, [], GetOutside(), []);
+        DoorArea outside = MakeOutside();
         List<DoorArea> entrances = Areas
             .Where(area => area.Kind != ConnectionTarget.Corridor && !area.IsSecret && AreNeighbors(area, outside))
             .GroupBy(area => HasEntrance(area) ? 0 : !area.IsOpen ? 3 : area.Room is null ? 2 : 1)
@@ -119,7 +119,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     {
         int min = rules.ExtraEntrances.Min ?? 0;
         int count = random.NextInt(min, rules.ExtraEntrances.Max ?? min);
-        DoorArea outside = new(ConnectionTarget.Outside, null, true, [], GetOutside(), []);
+        DoorArea outside = MakeOutside();
 
         for (int added = 0; added < count; added++)
         {
@@ -145,8 +145,9 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     }
 
     /// <summary>Adds the exit to the next location. The floor is a hidden one, so it only has a secret room.</summary>
-    public void AddSecretExit() =>
-        Add(Areas.Single(), new DoorArea(ConnectionTarget.Outside, null, true, [], GetOutside(), []), ["secret_exit"]);
+    public void AddSecretExit() => Add(Areas.Single(), MakeOutside(), ["secret_exit"]);
+
+    private DoorArea MakeOutside() => new(ConnectionTarget.Outside, null, true, [], GetOutside(), []);
 
     private static bool HasWayIn(DoorArea area) => area.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside);
 

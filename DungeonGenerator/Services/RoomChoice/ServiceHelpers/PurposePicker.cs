@@ -96,7 +96,7 @@ internal sealed class PurposePicker(
             throw new ArgumentException($"The type {settings.Type} has no secret rooms, so it cannot have paddings either.");
         }
 
-        List<int> hidden = settings.HiddenFloors ?? [];
+        List<int> hidden = settings.HiddenFloors ?? (settings.SecretExit ? [GetExitFloor()] : []);
 
         if (hidden.FindIndex(floor => !_secretRules.Exists(rule => generators.CanBeOn(rule, floor))) is >= 0 and var index)
         {
@@ -136,6 +136,12 @@ internal sealed class PurposePicker(
         }
 
         return picked;
+
+        // Without a floor range from the caller, the closest underground floor that a secret room allows.
+        int GetExitFloor() => settings.BottomFloor - 1 ?? _secretRules
+            .Select(rule => (Rule: rule, Floor: Math.Min(-1, rule.GetClosestFloor())))
+            .Where(room => generators.CanBeOn(room.Rule, room.Floor))
+            .Select(room => room.Floor).DefaultIfEmpty(-1).Max();
 
         RoomRules Pick(List<RoomRules> rules) => random.PickWeighted(rules, rule => rule.Weight);
 
