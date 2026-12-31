@@ -51,11 +51,11 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
 
     /// <param name="maxWindows">How many squares can be windows on all walls together. Null means no limit.</param>
     /// <param name="id">Gives the room or hallway its own sub-seed.</param>
-    private List<PlannedWindow> PlaceIn(List<WindowWall> walls, int? maxWindows, List<WindowSize> windowSizes, int id)
+    private List<PlannedObject> PlaceIn(List<WindowWall> walls, int? maxWindows, List<WindowSize> windowSizes, int id)
     {
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Windows, id);
         List<WindowSize> sizes = windowSizes.Count > 0 ? windowSizes : AllSizes;
-        List<PlannedWindow> windows = [];
+        List<PlannedObject> windows = [];
 
         // Shuffled, so that it is not always the same side that wins between equal walls.
         walls = walls.OrderBy(_ => random.NextUInt64()).ToList();
@@ -73,7 +73,7 @@ internal sealed class WindowPlacingService(long seed, TypeRules rules, MapPlan p
             // Up to one for every 4 free squares, rounded up.
             int count = random.NextInt(1, Math.Min(wall.CountFitting(size), (wall.FreeSquares + 3) / 4));
             windows.AddRange(wall.Place(random, size, count)
-                .Select(squares => new PlannedWindow { Item = random.Pick(rules.Windows), Squares = squares }));
+                .Select(squares => new PlannedObject { Item = random.Pick(rules.Windows), Squares = squares }));
         }
 
         return windows;

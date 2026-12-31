@@ -36,7 +36,7 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
     }
 
     public void AddWindows() =>
-        plan.GetRoomsAndHallways().ForEach(space => AddWindows(space.Floor, space.Windows));
+        plan.GetRoomsAndHallways().ForEach(space => AddObjects(space.Floor, space.Windows));
 
     /// <summary>Adds the objects of one layer.</summary>
     public void AddLayer(ObjectLayer layer) =>
@@ -68,9 +68,6 @@ internal sealed class LayerFillingService(MapPlan plan, Dictionary<string, Objec
 
     private void AddDoors(int floor, List<PlannedConnection> doors) =>
         doors.ForEach(door => Add(floor, door.Door, door.Squares));
-
-    private void AddWindows(int floor, List<PlannedWindow> windows) =>
-        windows.ForEach(window => Add(floor, window.Item, window.Squares));
 
     private void AddObjects(int floor, List<PlannedObject> placed) =>
         placed.ForEach(item => Add(floor, item.Item, item.Squares));

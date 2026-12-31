@@ -22,7 +22,7 @@ public class LightPlacingServiceTests
     /// <param name="Walls">The ones at its walls, without doors. A secret door looks like a wall.</param>
     private sealed record Place(
         string Name, HashSet<Point> Squares, HashSet<Point> Walls, HashSet<Point> Stairs, List<PlannedConnection> Doors,
-        List<PlannedWindow> Windows, List<PlannedObject> Objects, List<PlannedObject> Lights, List<ObjectEntry> Entries, IntRange Coverage)
+        List<PlannedObject> Windows, List<PlannedObject> Objects, List<PlannedObject> Lights, List<ObjectEntry> Entries, IntRange Coverage)
     {
         public HashSet<Point> GetSquares(Func<ObjectRules, bool> isWanted) =>
             [.. Objects.Concat(Lights).Where(placed => isWanted(Shipped[placed.Item])).SelectMany(placed => placed.Squares)];
@@ -45,7 +45,7 @@ public class LightPlacingServiceTests
         ];
 
         Place Make(string room, int floor, HashSet<Point> squares, HashSet<Point> walls, List<PlannedConnection> doors,
-            List<PlannedWindow> windows, List<PlannedObject> objects, List<PlannedObject> lights, List<ObjectEntry> entries, IntRange coverage) =>
+            List<PlannedObject> windows, List<PlannedObject> objects, List<PlannedObject> lights, List<ObjectEntry> entries, IntRange coverage) =>
             new($"{name}, seed {seed}, {room}", squares,
                 [.. walls.Except(doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares))],
                 [.. plan.GetStairsSquares(floor)], doors, windows, objects, lights, entries, coverage);
@@ -235,7 +235,7 @@ public class LightPlacingServiceTests
 
         if (window is { } x)
         {
-            room.Windows.Add(new PlannedWindow { Squares = [new(x, 0)] });
+            room.Windows.Add(new PlannedObject { Squares = [new(x, 0)] });
             expected = [.. expected, 6, 7];
         }
 
@@ -333,7 +333,7 @@ public class LightPlacingServiceTests
         };
         PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 2, 1));
         room.Connections.Add(new PlannedConnection { Door = "secret_door", Squares = [new(0, 0)] });
-        room.Windows.Add(new PlannedWindow { Squares = [new(0, 0)] });
+        room.Windows.Add(new PlannedObject { Squares = [new(0, 0)] });
 
         Assert.All(PlaceInRoom(room, objects, 1, []), result =>
             Assert.Equal([new Point(1, 0)], Assert.Single(result.Lights).Squares));
@@ -353,7 +353,7 @@ public class LightPlacingServiceTests
             ["lamp"] = MakeLight(new() { BlocksMovement = true, Likes = { ["closet"] = 1, ["wall"] = -1 } })
         };
         PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 3, 3));
-        room.Windows.Add(new PlannedWindow { Squares = [new(1, 0)] });
+        room.Windows.Add(new PlannedObject { Squares = [new(1, 0)] });
 
         Assert.All(PlaceInRoom(room, objects, 1, ["closet"]), result =>
         {

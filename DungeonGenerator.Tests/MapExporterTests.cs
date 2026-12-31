@@ -193,7 +193,7 @@ public class MapExporterTests
         List<PlannedCorridor> hallways = plan.Hallways.Where(hallway => hallway.Floor == floor).ToList();
         IEnumerable<PlannedObject> objects = rooms.Select(room => room.Objects).Concat(hallways.Select(hallway => hallway.Objects))
             .SelectMany(layers => layers.Values).SelectMany(placed => placed);
-        IEnumerable<PlannedWindow> windows = rooms.SelectMany(room => room.Windows)
+        IEnumerable<PlannedObject> windows = rooms.SelectMany(room => room.Windows)
             .Concat(hallways.SelectMany(hallway => hallway.Windows));
 
         string? item = objects.Select(placed => (placed.Item, placed.Squares))

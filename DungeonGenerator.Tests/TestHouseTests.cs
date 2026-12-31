@@ -37,7 +37,7 @@ public class TestHouseTests
         static Func<Point, bool> IsAtWall(HashSet<Point> squares) =>
             square => SquareGeometry.Directions.Any(step => !squares.Contains(square + step));
 
-        static HashSet<Point> GetOpenings(List<PlannedConnection> doors, List<PlannedWindow> windows) =>
+        static HashSet<Point> GetOpenings(List<PlannedConnection> doors, List<PlannedObject> windows) =>
             [.. doors.SelectMany(door => door.Squares), .. windows.SelectMany(window => window.Squares)];
     });
 

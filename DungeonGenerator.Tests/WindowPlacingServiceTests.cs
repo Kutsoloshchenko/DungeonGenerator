@@ -23,7 +23,7 @@ public class WindowPlacingServiceTests
     /// <param name="Squares">Every square of it.</param>
     private sealed record Place(
         string Name, MapPlan Plan, TypeRules Rules, int Floor, bool IsSecret, HashSet<Point> Squares, List<Point> OutsideWalls,
-        List<PlannedWindow> Windows, int? Max, List<WindowSize> Sizes)
+        List<PlannedObject> Windows, int? Max, List<WindowSize> Sizes)
     {
         public List<int> AllowedSizes => Sizes.Count > 0 ? Sizes.Select(size => size.Size).ToList() : [1, 2, 3, 4];
 
@@ -209,7 +209,7 @@ public class WindowPlacingServiceTests
     {
         List<WindowSize> sizes = [new() { Size = 1, Weight = 1 }, new() { Size = 2, Weight = 9 }];
 
-        List<List<PlannedWindow>> placed = PlaceInRoom(max: 4, sizes, top: Enumerable.Range(1, 4), left: []);
+        List<List<PlannedObject>> placed = PlaceInRoom(max: 4, sizes, top: Enumerable.Range(1, 4), left: []);
 
         // About 45 of the 50. Without the weights it would be about 25.
         Assert.InRange(placed.Count(windows => windows[0].Squares.Count == 2), 38, 49);
@@ -250,7 +250,7 @@ public class WindowPlacingServiceTests
     /// <summary>Places windows in the top and left wall of a room, with 50 seeds.</summary>
     /// <param name="top">The free squares, counted from the corner.</param>
     /// <returns>The windows for each seed.</returns>
-    private static List<List<PlannedWindow>> PlaceInRoom(
+    private static List<List<PlannedObject>> PlaceInRoom(
         int max, List<WindowSize> sizes, IEnumerable<int> top, IEnumerable<int> left, int id = 1)
     {
         PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 20, 20));

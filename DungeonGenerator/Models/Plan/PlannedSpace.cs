@@ -33,8 +33,8 @@ internal abstract class PlannedSpace
     /// </summary>
     public List<Point> OutsideWalls { get; set; } = [];
 
-    /// <summary>Not used by corridors.</summary>
-    public List<PlannedWindow> Windows { get; set; } = [];
+    /// <summary>Not part of the objects, because they are not furniture. Not used by corridors.</summary>
+    public List<PlannedObject> Windows { get; set; } = [];
 
     /// <summary>
     /// The furniture, lights and clutter, by layer. Each list is in the order it was placed. Furniture that gives light is not

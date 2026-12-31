@@ -21,7 +21,7 @@ public class FurniturePlacingServiceTests
     /// <param name="Squares">Every square of it.</param>
     /// <param name="Warnings">The ones about this room.</param>
     private sealed record Place(
-        string Name, HashSet<Point> Squares, List<PlannedStairs> Stairs, List<PlannedConnection> Doors, List<PlannedWindow> Windows,
+        string Name, HashSet<Point> Squares, List<PlannedStairs> Stairs, List<PlannedConnection> Doors, List<PlannedObject> Windows,
         List<PlannedObject> Objects, List<ObjectEntry> Entries, IntRange Fullness, List<string> Warnings)
     {
         public HashSet<Point> StairSquares => [.. Stairs.SelectMany(end => end.Squares)];
@@ -287,7 +287,7 @@ public class FurniturePlacingServiceTests
     [InlineData(1, true)]
     [InlineData(-1, false)]
     public void Window_counts_below_it(int points, bool isAtWindow) => Assert.All(
-        PlaceOne(new() { FixedSize = new(1, 1), Likes = { ["window"] = points } }, new PlannedWindow { Squares = [new(2, 0)] }),
+        PlaceOne(new() { FixedSize = new(1, 1), Likes = { ["window"] = points } }, new PlannedObject { Squares = [new(2, 0)] }),
         squares => Assert.Equal(isAtWindow, squares[0] == new Point(2, 0)));
 
     /// <summary>
@@ -310,7 +310,7 @@ public class FurniturePlacingServiceTests
         objects["door"] = new();
         PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 7, 1));
         room.Connections.Add(new PlannedConnection { Door = "door", Squares = [new(6, 0)] });
-        room.Windows.Add(new PlannedWindow { Squares = [new(windowDistance, 0)] });
+        room.Windows.Add(new PlannedObject { Squares = [new(windowDistance, 0)] });
 
         Assert.All(PlaceInRoom(room, objects, MakeEntry(["first"]), MakeEntry(["second"])), result =>
             Assert.Equal([new(0, 0), new(expectedDistance, 0)], result.Objects.Select(placed => placed.Squares[0])));
@@ -715,7 +715,7 @@ public class FurniturePlacingServiceTests
 
     /// <summary>Places one object in a room with 5x5 squares, with 50 seeds.</summary>
     /// <returns>Its squares for each seed.</returns>
-    private static List<List<Point>> PlaceOne(ObjectRules rule, params PlannedWindow[] windows)
+    private static List<List<Point>> PlaceOne(ObjectRules rule, params PlannedObject[] windows)
     {
         rule.Layer = ObjectLayer.Furniture;
         PlannedRoom room = TestRooms.MakeRoom(new(0, 0, 5, 5));
