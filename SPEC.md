@@ -448,12 +448,8 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `FloorLinks` | The kinds of stairs and ladders between floors (section 10, "Stairs between floors"). A ladder is also used where stairs do not fit, even if it is not listed |
 | `LargestFloorLinks` | The same for the way up from the largest floor, which can have more impressive stairs. If left out, `FloorLinks` counts for it too |
 | `Doors` | Door IDs that can be used: `door`, `double_door`, `gate`, `open_doorway`. Used for rooms without their own list, and for the way into the map (section 10) |
-| `HallwayDoors` | The same for doors of hallways. If left out or empty, `Doors` is used |
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
-| `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` of a room, for each hallway |
-| `HallwayObjects`, `HallwayFullness` | The same as `Objects` and `Fullness` of a room, for each hallway. If left out, hallways stay empty |
-| `HallwayLights`, `HallwayLightCoverage` | The same as `Lights` and `LightCoverage` of a room, for each hallway. If left out, hallways have no lights |
-| `HallwayClutter`, `HallwayClutterFullness` | The same as `Clutter` and `ClutterFullness` of a room, for each hallway. If left out, hallways have no clutter |
+| `Hallway` | The rules for every hallway, with fields of a room: `Doors`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. They mean the same as for a room, below, and other fields are not used. If `Hallway` is left out, hallways use the `Doors` of the type, can have windows, and stay empty |
 | `Rooms` | List of room purposes, below |
 
 Each entry in `Rooms`:
@@ -552,8 +548,8 @@ A shortened `Village.json` with one room:
     { "Item": "ladder", "Weight": 55 }
   ],
   "Doors": ["door"],
-  "HallwayDoors": ["open_doorway"],
   "Windows": ["window"],
+  "Hallway": { "Doors": ["open_doorway"] },
   "Rooms": [
     {
       "Purpose": "Bedroom",
@@ -1045,7 +1041,7 @@ Every room and hallway has a name that is unique on the map: its purpose and a n
 
 ### Placing furniture
 
-Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways are filled in the same way as rooms, with `HallwayObjects` and `HallwayFullness`. Corridors and paddings get no furniture.
+Furniture is placed after the windows, one room at a time. Like the windows, this step never asks how a floor was made. Hallways are filled in the same way as rooms, with the rules from `Hallway`. Corridors and paddings get no furniture.
 
 **Marks:** every square of the room, wall squares included, has one of three marks. A mark can only get stricter.
 
@@ -1079,7 +1075,7 @@ Stairs and ladders do not count as open squares, so nobody has to cross them to 
 
 ### Placing lights
 
-Lights are placed after the furniture, one room or hallway at a time, with `HallwayLights` and `HallwayLightCoverage` for hallways. Corridors and paddings get none. This step continues with the marks that the furniture left, and does not work them out again. It does not change any furniture.
+Lights are placed after the furniture, one room or hallway at a time, with the rules from `Hallway` for hallways. Corridors and paddings get none. This step continues with the marks that the furniture left, and does not work them out again. It does not change any furniture.
 
 The goal is lights in logical places, of kinds that suit the room, and roughly as many as its size needs. How far a light shines is not calculated.
 
@@ -1103,7 +1099,7 @@ All lights are one pixel now. A larger one would count for as many zones as it h
 
 ### Placing clutter
 
-Clutter is placed after the lights, one room or hallway at a time, with `HallwayClutter` and `HallwayClutterFullness` for hallways. Corridors and paddings get none. This step continues with the marks that the furniture and lights left. How much furniture a room has makes no difference.
+Clutter is placed after the lights, one room or hallway at a time, with the rules from `Hallway` for hallways. Corridors and paddings get none. This step continues with the marks that the furniture and lights left. How much furniture a room has makes no difference.
 
 **Steps for each room or hallway:**
 

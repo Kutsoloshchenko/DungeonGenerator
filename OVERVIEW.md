@@ -26,7 +26,8 @@ The short version:
 
 - **You have to change your own type files:** write `"Item": "storage"` instead of `"AnyOf": ["storage"]`. The old form no longer loads. To choose between several items, `AnyOf` is now a list of items that each have their own `Weight` and `Children`, as the beds in [Village.json](#full-example-villagejson).
 - Double beds have one or two nightstands, and stand away from corners so that there is space on both sides.
-- Rooms and hallways have clutter, from the new lists `Clutter` and `HallwayClutter`. Remove clutter from `Objects`, where it is skipped.
+- **The rules for hallways moved into one entry, `Hallway`.** Its fields have the names that rooms use, so `HallwayObjects` is now `Objects` inside `Hallway`. The same goes for `HallwayDoors`, `HallwayMaxWindows`, `HallwayWindowSizes`, `HallwayFullness`, `HallwayLights` and `HallwayLightCoverage`. The old names are ignored without a message, and the hallways then stay empty. `HallwayWidth` and `PreferHallways` stay where they are.
+- Rooms and hallways have clutter, from the new list `Clutter`. Remove clutter from `Objects`, where it is skipped.
 - New IDs for clutter on tables: `surface_scientific_clutter` with the color `#197693`, and `surface_food_clutter` with `#EF8D86`. If you have your own `Objects.json`, copy all clutter entries from ours.
 
 ## What you send
@@ -200,7 +201,7 @@ A small type that works with today's version:
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
 | `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2, or 3 if stairs should fit. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
 | `Windows` | The kinds of windows this type uses. Empty means none |
-| `HallwayMaxWindows`, `HallwayWindowSizes` | The same as `MaxWindows` and `WindowSizes` below, for each hallway |
+| `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
 | `Count` | How many of this room a map has. No `Max` means no limit |
 | `Weight` | How often this room is picked when there are places left over |
 | `OnFloors` | The floors it can be on |
@@ -217,13 +218,10 @@ A small type that works with today's version:
 | `Objects` | The furniture of the room. Each entry has one `Item`, or `AnyOf`: a list of items, of which one is rolled for each object. Each of those has its own `Weight`, at least 1, and its own `Children`. `Count.Min` is what the room always has, and `Count.Max` the most it can have. The `Weight` of the entry is how often it is picked to fill the room up, and `Size` is how many squares it has, for objects without a fixed size |
 | `Children` | Part of an entry in `Objects`, or of an item in its `AnyOf`: furniture that belongs to it, such as the chairs of a table. It is placed right after its table, and every square of it touches the side of the table. `Count` is for each table, not for the room. Without a `Max`, it is the same as the `Min`. `Weight` is not used, and children cannot have children |
 | `Fullness` | How many of the squares of the room are covered, in percent. Wall squares count too. What a room always has is placed first, together with its children, and the rest is rolled up to `Max` |
-| `HallwayObjects`, `HallwayFullness` | The same for each hallway. If left out, hallways stay empty |
 | `Lights` | The kinds of lights, how often each is picked, and the most a room can have of it (`Count.Max`) |
 | `LightCoverage` | How many lights a room gets, in percent of its squares and rounded up. With 5%, a room with 30 squares gets 2 |
-| `HallwayLights`, `HallwayLightCoverage` | The same for each hallway. If left out, hallways have no lights |
 | `Clutter` | The kinds of clutter and how often each is picked. The `surface_` kinds go on tables, all others on the floor. Do not mix the two in one `AnyOf` |
 | `ClutterFullness` | How much clutter a room gets, in percent of the squares where it can be, rounded up. The same percentage is used for the free squares of tables and for the free floor. How much furniture the room has makes no difference |
-| `HallwayClutter`, `HallwayClutterFullness` | The same for each hallway. If left out, hallways have no clutter |
 
 **Easy to miss**
 
@@ -571,33 +569,35 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
   "UndergroundConnectionTypes": ["Adjacent"],
   "FloorLinks": ["stairs", "ladder"],
   "Doors": ["door"],
-  "HallwayDoors": ["open_doorway"],
   "Windows": ["window"],
-  "HallwayMaxWindows": 12,
-  "HallwayWindowSizes": [
-    { "Size": 1, "Weight": 40 },
-    { "Size": 2, "Weight": 40 },
-    { "Size": 3, "Weight": 20 }
-  ],
-  "HallwayObjects": [
-    { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
-    { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
-    { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
-    { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
-    { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
-    { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
-  ],
-  "HallwayFullness": { "Min": 0, "Max": 30 },
-  "HallwayLights": [
-    { "Item": "standing_light", "Weight": 1 },
-    { "Item": "wall_light", "Weight": 9 }
-  ],
-  "HallwayLightCoverage": { "Min": 4, "Max": 10 },
-  "HallwayClutter": [
-    { "Item": "general_clutter", "Weight": 2 },
-    { "Item": "rubble_clutter", "Weight": 1 }
-  ],
-  "HallwayClutterFullness": { "Min": 5, "Max": 15 },
+  "Hallway": {
+    "Doors": ["open_doorway"],
+    "MaxWindows": 12,
+    "WindowSizes": [
+      { "Size": 1, "Weight": 40 },
+      { "Size": 2, "Weight": 40 },
+      { "Size": 3, "Weight": 20 }
+    ],
+    "Objects": [
+      { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+      { "Item": "single_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
+      { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
+      { "Item": "wall_decoration", "Weight": 3, "Size": { "Min": 1, "Max": 2 } },
+      { "Item": "passable_decoration", "Weight": 2, "Size": { "Min": 1, "Max": 4 } },
+      { "Item": "blocking_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 2 } }
+    ],
+    "Fullness": { "Min": 0, "Max": 30 },
+    "Lights": [
+      { "Item": "standing_light", "Weight": 1 },
+      { "Item": "wall_light", "Weight": 9 }
+    ],
+    "LightCoverage": { "Min": 4, "Max": 10 },
+    "Clutter": [
+      { "Item": "general_clutter", "Weight": 2 },
+      { "Item": "rubble_clutter", "Weight": 1 }
+    ],
+    "ClutterFullness": { "Min": 5, "Max": 15 }
+  },
   "Rooms": [
     {
       "Purpose": "LivingRoom",
