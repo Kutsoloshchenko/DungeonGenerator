@@ -13,9 +13,9 @@ internal sealed class RoomChoiceService(
         MapRooms rooms = PlanningStep.Run("Choose the rooms",
             () => new MapRooms(rules, generators, floors, purposes.MakeRooms(floors)));
         PlanningStep.Run("Put the rooms on floors",
-            () => new RoomDistributor(seed, settings.Type, generators, rooms, warnings).Distribute());
+            () => new RoomDistributor(seed, settings.Type, rules, generators, rooms, warnings).Distribute());
         PlanningStep.Run("Add halls", () => floors.Range.Floors.ToList().ForEach(floor => generators.Get(floor).AddHall(rooms, floor)));
-        PlanningStep.Run("Sort the floors by size", new FloorSorter(rules, rooms).Sort);
+        PlanningStep.Run("Sort the floors by size", new FloorSorter(rooms).Sort);
         PlanningStep.Run("Choose the shape of the rooms", () => rooms.All.ForEach(new ShapeChooser(seed, rules, generators).Choose));
         return rooms;
     }

@@ -21,6 +21,7 @@ Your own `Objects.json` still works with your own type files, but without these 
 - **Rooms with `TopFloorOnly` now have an extra floor,** right above `TopFloor`. With `TopFloor` 2, an attic is on floor 3. Before, it was on floor 2, together with other rooms. So a map can have one more floor than you asked for, also if you set `TopFloor` yourself. Take the floors from the result, and not from your settings.
 - **New field `BottomFloorOnly` for rooms:** the same at the bottom, right below `BottomFloor`. Left out means `false`.
 - **Larger floors are closer to the largest floor,** because real houses get smaller further up. Floors only trade their rooms if all of them are allowed there.
+- **New field `UpperFloorSize` for type files:** how large an upper floor should be, in percent of the floor below it, such as `{ "Min": 60, "Max": 90 }`. Each floor has a roll of its own, and rooms go to the floors so that they come close to it. Before, they went to any floor at random, so upper floors were often tiny. Left out means 60 to 90, so the maps of your own type files change too. `NobleHouse` uses 60 to 100, and `Village` 40 to 80.
 - **Upper floors stand on the floor below them,** and rarely stick out over its edge. Before, they only had to stay inside the largest floor.
 - **A busy floor gets a hallway even if it has a hall.** This is for types with `PreferHallways`, on floors with at least `MinRoomsForHallway` rooms. Before, the hall took the place of the hallway.
 - **More doors:** open rooms can get an extra door to a hallway too, so there is more often a second way around. Before, this was only between two rooms. Dead ends still have one door.
@@ -234,6 +235,7 @@ A small type that works with today's version:
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
 | `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`), even if it has a hall, or a hall (`false`) |
 | `FloorLinks`, `LargestFloorLinks` | The kinds of stairs and ladders between floors (see [Stairs](#stairs)). `LargestFloorLinks` is for the way up from the largest floor, and can be left out |
+| `UpperFloorSize` | How large an upper floor should be, in percent of the floor below it. Each one has a roll of its own. It is measured by the smallest sizes of its rooms, and is not exact. Left out means 60 to 90 |
 | `StairRooms` | `true` puts stairs in small closed rooms of their own, in the corners of the house. This suits large houses, where stairs in the hallway often do not fit. Left out means `false` |
 | `Windows` | The kinds of windows this type uses. Empty means none |
 | `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `NumberOfRugs`, `Rugs`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |

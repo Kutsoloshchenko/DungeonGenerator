@@ -110,7 +110,8 @@ internal enum GenerationStage
     Clutter = 30,
     RoomSecretCounts = 31,
     RoomSecrets = 32,
-    Rugs = 33
+    Rugs = 33,
+    UpperFloorSizes = 34
 }
 
 /// <summary>What is on the other side of a door.</summary>

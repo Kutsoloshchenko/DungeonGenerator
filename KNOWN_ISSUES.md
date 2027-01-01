@@ -26,7 +26,7 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
   - **Effect:** only extra wall. Every room can still be reached.
   - **Cause:** the wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened.
   - **Fix:** it goes away when `Corridor` is replaced.
-- **Floors that stick out:** an upper floor can stick out over the edge of the floor below it. In 1,000 maps each, this happened to 22 of 820 floors above floor 1 in `NobleHouse`, and to 45 of 462 in `Village`. Measured on 2027-01-01. There are two causes:
+- **Floors that stick out:** an upper floor can stick out over the edge of the floor below it. In 1,000 maps each, this happened to 34 of 820 floors above floor 1 in `NobleHouse`, and to 38 of 462 in `Village`. Measured on 2027-01-01. There are two causes:
   - Its rooms need more space at their smallest, in every way to cut the floor that was tried.
   - Another way to cut it would stay over the floor below, but leaves more empty space or does not work with the stairs.
 - **Stairs at the same side of a floor with one closed room:** with a hallway that links its two stair rooms, the stairs are moved to the same side more often. The cause is not known. In 250 maps of `NobleHouse` with 6 rooms, 32 of 128 floors 1 with two stairs have them at the same side. In default houses, it is rare. Measured on 2027-01-01.
