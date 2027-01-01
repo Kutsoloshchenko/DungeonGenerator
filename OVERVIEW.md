@@ -517,7 +517,7 @@ There are two kinds of layout. One map can use both, such as a house with caves 
 
 `Corridor` will be replaced by a new layout for wild places, with a new name. Please do not build on its details yet.
 
-**If the rooms do not fit,** you get an error, so a small map size you set yourself can fail. Rooms are never dropped quietly. Only an optional room with `TopFloorOnly` or `BottomFloorOnly` can be left out, and then you get a warning. In a test with maps of at most 14 x 12 squares, this happened to 185 of 600 villages. Without a set size, it happened to none. Leave the size out if you do not need a certain one.
+**If the rooms do not fit,** you get an error, so a small map size you set yourself can fail. Rooms are never dropped quietly. Only an optional room with `TopFloorOnly` or `BottomFloorOnly` can be left out, and then you get a warning. In a test with maps of at most 14 x 12 squares, 185 of 600 villages failed with an error. Without a set size, none did. Leave the size out if you do not need a certain one.
 
 On `Adjacent` floors:
 

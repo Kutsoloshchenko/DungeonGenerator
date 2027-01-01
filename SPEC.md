@@ -764,7 +764,7 @@ A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms a
 - **Sizes:** each room of Village is at least 1 larger in every direction, apart from the SecretRoom.
 - **Beds:** one for each Bedroom, mostly double or giant. ServantBedrooms have only single beds.
 - **Ways in:** `double_door`, with 1 or 2 extra ones.
-- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. Stairs stand in rooms of their own (`StairRooms`). A ladder is still used where stairs do not fit, which happened in 9 of 1,000 houses. See "Stairs in large houses" in section 10.
+- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. Stairs stand in rooms of their own (`StairRooms`). A ladder is still used where stairs do not fit, which happened to 9 stairs in 1,000 houses. See "Stairs in large houses" in section 10.
 - **Ladders:** Cellar and Attic have `PrefersLadder`. An attic always gets one, because it has a floor of its own. A cellar did not in any of 1,000 houses, because there was always a bedroom on its floor too.
 
 #### Crypt (later)
@@ -897,7 +897,7 @@ A wall square of a room is a square that has a square of something else beside i
 
 **Placing the rooms:** every floor is placed before any floor shrinks. The largest floor has the start size. Every other floor may use all of the space inside the largest one, so not the missing corner of an L-shape. Rooms have their smallest size, and hallways and corridors their narrowest width. These steps are tried in order:
 
-1. Place all rooms of the floor, with their shapes. Several sub-seeds are tried. On an `Adjacent` floor, the stairs already have their place, and the rooms are laid out around them. If that does not work, the stairs get up to 5 other places, and then they become a ladder. If stairs in a stair room move or are dropped, the neighbor that is already placed is laid out again too. Ladders play no part yet.
+1. Place all rooms of the floor, with their shapes. Several sub-seeds are tried. On an `Adjacent` floor, the stairs already have their place, and the rooms are laid out around them. If that does not work, the stairs get up to 5 other places, and then they become a ladder. If stairs in a stair room move or are dropped, the neighbor that is already placed is laid out again too. Of the ways to cut a floor, the one that leaves the least empty space is used. On floors above the largest one, squares that stick out over the floor below count as much as empty ones. Ladders play no part yet.
 2. Make all rooms of the floor rectangles, and try again.
 3. Place the rooms one by one in the order above, and keep those that fit. The others are left over.
 
@@ -922,7 +922,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 - The largest floor never gets smaller than what any other floor needs with its rooms at their smallest. If the rooms of the largest floor do not fill that space, the rest becomes virtual rooms on `Adjacent` floors.
 - Other floors stay inside the largest one. They are a single rectangle, apart from a landing at their edge and parts that were cut off. A floor with stairs lies in the same corner as its neighbor. Where a floor with a ladder lies is decided when it gets the ladder.
 - Stairs hold a floor in a corner of its neighbor. If the neighbor is not the largest floor, the floor can only be larger than it on a side where the neighbor's own stairs are at the same side of the house. Otherwise it would stick out of the largest floor.
-- A floor above the largest one does not grow past the floor below it, so that it does not stick out over its edge. It is only larger if its rooms need that at their smallest.
+- A floor above the largest one does not grow past the floor below it, so that it does not stick out over its edge. It is only larger if the way it was cut needs that with its rooms at their smallest.
 - Rooms grow by moving the cuts between them (see "Layouts"), not one by one. So rooms never run into each other, and growing cannot fail.
 - On a `Corridor` floor that is the largest, a coverage is rolled from `RoomCoverage`. The floor stops shrinking once its rooms cover that much.
 
@@ -941,13 +941,14 @@ The extra decoys and rooms come on top of the numbers that were set or rolled, a
 
 **Hallways and halls:**
 
-- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, and has no purpose. It does get a name, a place in the list of rooms and a file of its own, unlike a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length.
+- A **hallway** is a narrow passage on an `Adjacent` floor. It is not a room: it does not count towards `NumberOfRooms`, and has no purpose. It does get a name, a place in the list of rooms and a file of its own, unlike a corridor. A hallway is placed together with the rooms, at the `Min` of `HallwayWidth`, and can grow up to its `Max`. It has the same width along its length, and is never shorter than it is wide.
 - A **hall** is a large room with no special use. It counts as a room, and the type file defines it like any other, with `IsHall`.
 
-An `Adjacent` floor needs one of them in either of these cases:
+An `Adjacent` floor needs one of them in any of these cases:
 
 - It has at least `MinRoomsForHallway` rooms and no hall yet.
 - It has two or more dead ends and no room with `PassThrough`, even if it has fewer rooms than that. An upper floor with only two bedrooms is an example.
+- Its only normal room is a dead end between two stair rooms. This floor always gets a hallway, if the type has any, so that nobody has to cross a bedroom to get further up. With only one stair room, it gets none.
 
 `PreferHallways` decides which one it gets:
 
@@ -1291,6 +1292,7 @@ These drawings are the ones that are used and tested. A type file can have other
 - **Its size:** it does not count towards `NumberOfRooms`, and its space comes on top of that of the rooms. So the floor gets larger, but keeps its shape.
 - **Its corner:** the first stairs get any corner, and the next ones the opposite one, so that everybody has to cross the floor to get further. The same goes for floor 0 with stairs up and down. If the rooms do not fit, the stairs move to any corner that the stairs next to them do not use.
 - **The other rooms** are divided as if there were no stairs, so closed rooms can be on both sides of the floor.
+- **If its stairs become a ladder** after the floor was placed, the stair room becomes a virtual room, unless a room can only be reached through it. The same goes for a stairwell.
 
 **`PrefersLadder`:** the pair gets a ladder from the start if all rooms of its outer floor have it, secret ones not counted. The outer floor is the one further from the largest floor. This also works without `StairRooms`.
 
@@ -1302,7 +1304,7 @@ These drawings are the ones that are used and tested. A type file can have other
 4. A longer landing, with up to 4 free squares, because the open rooms of the two floors can be too far apart for the smallest one.
 5. If nothing works, it is an error.
 
-A landing is a small hallway. It has the ladder and one free square, so it is 2×3. The only normal room on a floor counts as open, so a ladder there needs no warning. Hidden floors keep their own rule for secret ladders.
+A landing is a small hallway. It has the ladder and one free square, so it is 2×3. The only normal room on a floor without a hallway counts as open, so a ladder there needs no warning. Hidden floors keep their own rule for secret ladders.
 
 **For stairs and ladders:**
 
@@ -1316,25 +1318,24 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2�
 - **A stair tower** for houses with 4 or more floors, counted from floor 0. It is at the side or in the middle, and is the same on every floor.
 - **Stairs in large houses,** such as those of nobles, which should keep their stairs. See below.
 
-**Stairs in large houses (in progress).** Stairs took a whole outside wall of a floor, in its hallway or an open room. Then all closed rooms had to fit in one row at the other side, instead of two, and many stairs became a ladder. It is solved in three steps, and the lost stairs are counted after each one. In 1,000 `NobleHouse` maps:
+**Stairs in large houses (in progress).** Stairs took a whole outside wall of a floor, in its hallway or an open room. Then all closed rooms had to fit in one row at the other side, instead of two, and many stairs became a ladder. It is solved in three steps. With the first one, this is left in 1,000 `NobleHouse` maps, measured on 2027-01-01:
 
-| | Before | With stair rooms | With extra and sorted floors |
-|---|---|---|---|
-| Lost to the floor below floor 0 | 15 of 479 | 0 of 479 | 0 of 479 |
-| Lost from floor 0 to 1 | 323 of 999 | 8 of 999 | 8 of 1,000 |
-| Lost from floor 1 to 2 | 244 of 513 | 11 of 513 | 1 of 513 |
-| Houses with lost stairs | 474 | 19 | 9 |
+| Stairs | Became a ladder |
+|---|---|
+| To the floor below floor 0 | 0 of 479 |
+| From floor 0 to 1 | 7 of 1,000 |
+| From floor 1 to 2 | 2 of 513 |
 
 The ladders to attics are not counted here, because they are wanted: 112 from floor 1 to 2, and 134 from floor 2 to 3.
 
-1. **Stair rooms (built).** See "With `StairRooms`" above. Floors -1, 0, 1 and 2 got 18%, 6%, 12% and 7% larger on average. Of 987 floors with two stairs, 179 have them at the same side: 97 of 476 on floor 0, and 82 of 511 on floor 1. Before the floors were sorted, it was 172 of 501 on floor 1. Since Library, Lounge and Office can be on every floor from 0 up, it is 63 of 511 there, with 7 lost stairs from floor 0 to 1 and 2 from floor 1 to 2.
+1. **Stair rooms (built).** See "With `StairRooms`" above. Of 988 floors with two stairs, 168 have them at the same side: 99 of 477 on floor 0, and 69 of 511 on floor 1.
    - **On floor 0,** most of the others are in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
-   - **On floor 1,** they can be at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side.
-   - **The last 8 ladders from floor 0 to 1** have one main cause: floor 1 mostly has 7 or 8 rooms and only its hall is open.
+   - **On floor 1,** they can be at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side. It is more common if floor 1 has a single closed room with a hallway beside it. See `KNOWN_ISSUES.md`.
+   - **The last 7 ladders from floor 0 to 1** have one main cause: floor 1 mostly has 7 or 8 rooms and only its hall is open.
 2. **Spiral stairs** of 2×2, which fit in a smaller and square room. Both floors use the same four squares, but each floor can turn them freely. Going clockwise, the last step up comes just before the entrance, and the last step down just after it, so that the spiral always winds the same way. So a floor in the middle can have both in the same four squares. Order then: opposite corners, a spiral there, one spiral that all floors share, a ladder. Sometimes, by weight, the shared one is chosen from the start.
 3. **A hall in the middle with grand stairs** from floor 0 to 1, 3 or more wide. Closed rooms are on both sides of it. The floor above is moved so that its hall is over the one below. The stairs further up, and those down from floor 0, are in stair rooms.
 
-Villages have no stair rooms. They lost 30 stairs in 1,000 maps, and 50 before the floors were sorted and the attic got its own floor.
+Villages have no stair rooms. They lost 30 stairs in 1,000 maps.
 
 ### Randomness
 
