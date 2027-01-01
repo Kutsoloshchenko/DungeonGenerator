@@ -89,6 +89,7 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         }
 
         stack.WidenStairs();
+        stack.RemoveEmptyStairRooms();
     }
 
     /// <summary>Fills in what was rolled, so that running the settings again gives the same map.</summary>

@@ -66,6 +66,25 @@ internal sealed class FloorStack(MapDraft map, Size size)
         }
     }
 
+    /// <summary>
+    /// Makes stair rooms and stairwells virtual rooms if their stairs became a ladder somewhere else. One that is the only way to
+    /// a room stays.
+    /// </summary>
+    public void RemoveEmptyStairRooms()
+    {
+        foreach (int floor in map.Floors)
+        {
+            HashSet<Point> links = [.. GetLinks(floor).SelectMany(link => link.Squares)];
+
+            foreach (PlannedCorridor empty in Layouts[floor].Hallways
+                .Where(hallway => hallway.IsLanding && !WallSplitter.SplitFloor(hallway.Squares).Overlaps(links)).ToList())
+            {
+                FloorLayout without = Layouts[floor] with { Hallways = Layouts[floor].Hallways.Where(hallway => hallway != empty).ToList() };
+                Layouts[floor] = CanHold(floor, without) ? without : Layouts[floor];
+            }
+        }
+    }
+
     /// <summary>Puts the floors and the stairs between them in a plan.</summary>
     public void AddTo(MapPlan plan)
     {
