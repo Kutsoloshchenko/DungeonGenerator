@@ -48,7 +48,7 @@ public class ClutterPlacingServiceTests
             List<PlannedObject> placed = [.. objects[ObjectLayer.Furniture], .. objects[ObjectLayer.Lighting]];
             HashSet<Point> tableLights = GetSquares(item => item == "surface_light");
             return new($"{name}, seed {seed}, {room}",
-                [.. GetSquares(item => item is "standing_surface" or "bedside_surface").Except(tableLights)],
+                [.. GetSquares(item => item is "standing_surface" or "dining_surface" or "bedside_surface").Except(tableLights)],
                 [
                     .. squares.Except(GetSquares(item => item is not ("wall_light" or "ceiling_light")))
                         .Except(doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares))

@@ -68,7 +68,7 @@ public class LightPlacingServiceTests
         {
             Point square = Assert.Single(light.Squares);
             bool isOnTable = place.Objects.Exists(placed =>
-                placed.Item is "standing_surface" or "bedside_surface" && placed.Squares.Contains(square));
+                placed.Item is "standing_surface" or "dining_surface" or "bedside_surface" && placed.Squares.Contains(square));
             bool isOnEmptyFloor = !place.GetSquares(rule => rule.Layer == ObjectLayer.Furniture)
                     .Contains(square)
                 && !place.Doors.Where(door => door.Door != "secret_door").SelectMany(door => door.Squares).Contains(square);
@@ -254,6 +254,41 @@ public class LightPlacingServiceTests
 
         Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 5, 5)), objects, 1, ["table"]), result =>
             Assert.Equal(Assert.Single(result.Objects).Squares, Assert.Single(result.Lights).Squares));
+    }
+
+    /// <summary>The coverage gives the room 4 zones, and only one of them has the middle.</summary>
+    [Fact]
+    public void A_ceiling_light_that_likes_the_middle_is_there_and_the_number_of_lights_stays_the_same()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["chandelier"] = MakeLight(new() { HangsFromCeiling = true, Likes = { ["middle"] = 1 } }),
+            ["lamp"] = MakeLight(new() { BlocksMovement = true, Likes = { ["corner"] = 1 } })
+        };
+        TypeRules rules = MakeRules(objects, new IntRange { Min = 4, Max = 4 }, []);
+
+        List<List<PlannedObject>> rooms = PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 11, 9)), objects, rules)
+            .Select(result => result.Lights).ToList();
+
+        Assert.All(rooms, lights => Assert.Equal(4, lights.Count));
+        Assert.All(rooms.SelectMany(lights => lights).Where(light => light.Item == "chandelier"), light =>
+            Assert.Equal([new Point(5, 4)], light.Squares));
+        Assert.Contains(rooms, lights => lights.Exists(light => light.Item == "chandelier"));
+    }
+
+    /// <summary>The hearth lights one of the 3 zones, so the chandelier counts as one of the other two lights, wherever it hangs.</summary>
+    [Fact]
+    public void A_ceiling_light_in_the_middle_does_not_give_a_room_with_a_hearth_more_lights()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["fire"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), GivesLight = true, Likes = { ["corner"] = 1 } },
+            ["chandelier"] = MakeLight(new() { HangsFromCeiling = true, Likes = { ["middle"] = 1 } }),
+            ["lamp"] = MakeLight(new() { BlocksMovement = true })
+        };
+
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), objects, 7, ["fire"]), result =>
+            Assert.InRange(result.Lights.Count, 1, 2));
     }
 
     [Fact]

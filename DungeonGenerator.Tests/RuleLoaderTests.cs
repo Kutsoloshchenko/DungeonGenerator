@@ -64,14 +64,14 @@ public sealed class RuleLoaderTests : IDisposable
     {
         Dictionary<string, ObjectRules> objects = RuleLoader.LoadObjects(RulesFolder.Shipped);
 
-        Assert.Equal(55, objects.Count);
+        Assert.Equal(56, objects.Count);
         Assert.Equal(objects.Count, objects.Values.Select(rule => rule.Color).Distinct().Count());
         Assert.DoesNotContain(objects.Values, rule => rule.Layer == ObjectLayer.None);
         Assert.Equal(new Size(2, 2), objects["double_sleeping_spot"].FixedSize);
         Assert.Null(objects["storage"].FixedSize);
         Assert.True(objects["storage"] is { BlocksMovement: true, HasOpenFront: true, HangsOnWall: false });
         Assert.Equal("hearth", Assert.Single(objects, item => item.Value.GivesLight).Key);
-        Assert.Equal(["standing_surface", "bedside_surface"], objects["surface_light"].StandsOn);
+        Assert.Equal(["standing_surface", "dining_surface", "bedside_surface"], objects["surface_light"].StandsOn);
         Assert.True(objects["ceiling_light"].HangsFromCeiling);
         Assert.Equal(["secret_door", "secret_exit"], objects.Where(item => item.Value.LooksLikeWall).Select(item => item.Key));
         Assert.Equal((100, -1), (objects["storage"].Likes["wall"], objects["storage"].Likes["window"]));

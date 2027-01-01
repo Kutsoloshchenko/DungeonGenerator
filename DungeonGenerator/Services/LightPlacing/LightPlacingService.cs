@@ -4,7 +4,8 @@ namespace DungeonGenerator;
 
 /// <summary>
 /// Puts lights in the rooms and hallways of a plan, after the furniture. Each room is divided into zones, and each zone
-/// gets one light at most. How far a light shines is not calculated.
+/// gets one light at most. Only a ceiling light that likes the middle can go outside the zone that rolled it, also into one
+/// that already has a light. How far a light shines is not calculated.
 /// </summary>
 /// <param name="furnished">The rooms of the plan and then its hallways, as the furniture left them.</param>
 internal sealed class LightPlacingService(long seed, TypeRules rules, List<FurnishedRoom> furnished)
@@ -39,18 +40,20 @@ internal sealed class LightPlacingService(long seed, TypeRules rules, List<Furni
         int wanted = (room.SquareCount * percent + 99) / 100;
         Dictionary<ObjectEntry, int> counts = entries.ToDictionary(entry => entry, _ => 0);
 
-        // Only furniture can give a zone its light before its turn.
+        // Furniture can give a zone its light before its turn.
         HashSet<Point> lit = [.. room.LightSquares];
+        List<HashSet<Point>> zones = ZoneSplitter.Split(room.Space.Squares, wanted).Where(zone => !zone.Overlaps(lit)).ToList();
+        int left = zones.Count;
 
-        foreach (HashSet<Point> zone in ZoneSplitter.Split(room.Space.Squares, wanted)
-            .Where(zone => !zone.Overlaps(lit)).OrderBy(_ => random.NextUInt64()))
+        foreach (HashSet<Point> zone in zones.OrderBy(_ => random.NextUInt64()))
         {
-            List<ObjectEntry> available = entries.Where(entry => entry.Weight > 0 && !(counts[entry] >= entry.Count.Max)).ToList();
-
-            if (FindPlace(room, zone, available, random) is (ObjectEntry entry, FurniturePlace place))
+            // If a zone rolls a ceiling light that goes to another zone, it still gets its own, as long as any are left.
+            while (left > 0 && !zone.Overlaps(room.LightSquares)
+                && FindPlace(room, zone, GetAvailable(), random) is (ObjectEntry entry, FurniturePlace place))
             {
                 room.Add(place);
                 counts[entry]++;
+                left--;
             }
         }
 
@@ -58,6 +61,8 @@ internal sealed class LightPlacingService(long seed, TypeRules rules, List<Furni
         {
             Warnings.Add($"{room.Name} has no light, because there is no place for one.");
         }
+
+        List<ObjectEntry> GetAvailable() => entries.Where(entry => entry.Weight > 0 && !(counts[entry] >= entry.Count.Max)).ToList();
     }
 
     /// <summary>
