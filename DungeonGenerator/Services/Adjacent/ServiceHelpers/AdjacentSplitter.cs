@@ -227,7 +227,10 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             return null;
         }
 
-        List<FloorPiece> open = units.Count > 0 ? SplitOpenZone(random, units, corners) : [];
+        // Beside a stair room, the open rooms stand in a row. Otherwise it would be as long as all of them together.
+        bool isBesideStairs = part.StairRooms.Exists(spot =>
+            IsAtEnd(spot, direction) == isFlipped ? firstStrip.Count == 0 && !hasHallway : secondStrip.Count == 0);
+        List<FloorPiece> open = units.Count == 0 ? [] : isBesideStairs ? MakeRow(units) : SplitOpenZone(random, units, corners);
         List<List<FloorPiece>> zones = part.StairsRoom is null
             ? [MakeStrip(firstStrip), hallway, open, MakeStrip(secondStrip)]
             : [open, hallway, MakeStrip(secondStrip)];
@@ -238,23 +241,33 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             zones.Reverse();
         }
 
+        // A single zone has one stair room at each end.
+        if (zones.Count == 1 && part.StairRooms.DistinctBy(IsAfterZone).Count() < part.StairRooms.Count)
+        {
+            return null;
+        }
+
         part.StairRooms.ForEach(AddStairRoom);
 
         return zones.Aggregate((first, second) => FloorPiece.Combine(first, second, direction.IsTurned, sharedWalls: 1));
 
         // Strips are only cut crosswise, so each dead end has a full side against the zone next to it.
-        List<FloorPiece> MakeStrip(List<PlannedRoom> strip) => strip.Count == 0 ? [] : strip.Select(room => MakeRoom(room, isLargest))
-            .Aggregate((first, second) => FloorPiece.Combine(first, second, !direction.IsTurned, sharedWalls: 1));
+        List<FloorPiece> MakeStrip(List<PlannedRoom> strip) =>
+            strip.Count == 0 ? [] : MakeRow(strip.Select(room => MakeRoom(room, isLargest)));
+
+        List<FloorPiece> MakeRow(IEnumerable<List<FloorPiece>> rooms) =>
+            rooms.Aggregate((first, second) => FloorPiece.Combine(first, second, !direction.IsTurned, sharedWalls: 1));
 
         // A stair room is at the end of the first or last zone, and as deep as that one. So it reaches from the corner of the house
         // to the next zone.
         void AddStairRoom(StairsSpot spot)
         {
             int zone = IsAtEnd(spot, direction) ? zones.Count - 1 : 0;
-            bool isLast = direction.IsTurned ? spot.Corner.IsBottom : spot.Corner.IsRight;
             List<FloorPiece> room = [new PassagePiece(spot.RoomSize, _ => false, isStairwell: true)];
-            zones[zone] = FloorPiece.Combine(isLast ? zones[zone] : room, isLast ? room : zones[zone], !direction.IsTurned, sharedWalls: 1);
+            zones[zone] = MakeRow(IsAfterZone(spot) ? [zones[zone], room] : [room, zones[zone]]);
         }
+
+        bool IsAfterZone(StairsSpot spot) => direction.IsTurned ? spot.Corner.IsBottom : spot.Corner.IsRight;
 
         // What the stairs stand in takes one side, and a strip or hallway can only be at the other one. A passage runs along the
         // wall that the stairs are at.
