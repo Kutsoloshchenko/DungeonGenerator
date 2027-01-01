@@ -375,6 +375,18 @@ public class FurniturePlacingServiceTests
     }
 
     [Fact]
+    public void A_dislike_for_the_middle_is_ignored()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["statue"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["middle"] = -5 } }
+        };
+
+        Assert.Contains(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 3, 3)), objects, MakeEntry(["statue"])),
+            result => result.Objects[0].Squares[0] == new Point(1, 1));
+    }
+
+    [Fact]
     public void A_second_chair_is_not_right_beside_the_first()
     {
         ObjectEntry table = MakeEntry(["standing_surface"]);

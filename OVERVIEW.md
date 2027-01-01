@@ -15,7 +15,7 @@ The short version:
 Your own `Objects.json` still works with your own type files, but without these changes. Our new `Village.json` needs `dining_surface` in `Objects.json`. Without it, no map can be made.
 
 - **New ID `dining_surface` with the color `#9ACD32`,** for the table that people eat at. In `Village` it is the main table of the living room and the one in the dining room. Before, these were a `standing_surface`, which all other tables still are. To use it, copy its entry from our `Objects.json`, and add it wherever `standing_surface` is listed there, such as in the `StandsOn` of table lights and the `Likes` of chairs. Then use it in your type files.
-- **New like `middle`:** 1 in the middle of the room, and less towards its walls. `dining_surface`, `centerpiece` and `ceiling_light` have it. A `ceiling_light` that likes `middle` hangs there, or the room gets another light. In a room with an even size there are two middle squares, so it can be half a square off. To keep the old behavior, leave `middle` out.
+- **New like `middle`:** 1 in the middle of the room, and less towards its walls. `dining_surface`, `centerpiece` and `ceiling_light` have it. A `ceiling_light` that likes `middle` hangs there, or the room gets another light. In a room with an even size there are two middle squares, so it can be half a square off. To keep the old behavior, leave `middle` out. A negative `middle` is ignored: to keep something away from the middle, let it like `wall`.
 - **Other likes changed:** passable decorations and standing lights stay away from beds, standing lights also from single seats, couches from the dining table, and seats stand at a wall more often. In `Village`, a bedroom has at most one passable decoration.
 
 **Changed since version 0.10:**

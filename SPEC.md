@@ -348,7 +348,7 @@ Holds only what pixels cannot show:
 | `wall` | for each wall square it stands on |
 | `touches_wall` | once, if any square is a wall square. Beds use this, so that they can also stand with only the head at the wall |
 | `back_to_wall` | once, if one of the longest sides lies fully against a wall. Work spots use this instead of `wall`, which would make them as long as possible. Together with `wall` -5, a work spot of 4 squares is 2×2 where that fits, and stays out of corners |
-| `middle` | once: 1 in the middle of the room, and less in even steps towards its walls. Width and height count half each. Half a square off still counts as the middle, because an even and an odd size never line up. In a room that is not a rectangle, it is the middle of the largest rectangle inside it |
+| `middle` | once: 1 in the middle of the room, and less in even steps towards its walls. Width and height count half each. Half a square off still counts as the middle, because an even and an odd size never line up. In a room that is not a rectangle, it is the middle of the largest rectangle inside it. A negative number is ignored: to keep something away from the middle, let it like `wall` |
 | `corner` | for each wall square where two walls meet |
 | `window` | for each square with a window. It is also a wall square |
 | an object ID | for each square near such an object: all points directly beside it, half two steps away, so with one square in between or diagonally, none further away |

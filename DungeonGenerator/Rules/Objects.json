@@ -15,6 +15,7 @@
   //                  "back_to_wall" counts once if one of its longest sides lies fully against a wall.
   //                  "wall_middle" counts 1 in the middle of a free stretch of wall, and less towards its ends.
   //                  "middle" counts once: 1 in the middle of the room, and less towards its walls.
+  //                  A negative number for it is ignored. To keep away from the middle, like "wall" instead.
   //                  The ID of another object counts for each square beside it, and half for each square two steps away.
   //                  Directly above it, such as a ceiling light above a table, counts double.
   //                  "clutter" counts in the same way for any clutter on the floor, but not for clutter on a table.

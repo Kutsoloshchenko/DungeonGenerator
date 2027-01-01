@@ -284,9 +284,11 @@ internal sealed class FurnishedRoom
             !back.Exists(_squares.Contains) ? back.Count : back.TrueForAll(_squares.Contains) ? -1 : 0;
     }
 
+    /// <summary>The sum of all likes and dislikes. The middle can only be liked: to keep away from it, an object likes walls.</summary>
     /// <param name="possible">All squares where the object could be.</param>
     private double GetPoints(ObjectRules rule, List<Point> squares, HashSet<Point> possible) =>
-        rule.Likes.Sum(like => like.Value * Count(like.Key, squares, possible));
+        rule.Likes.Where(like => like is not { Key: "middle", Value: < 0 })
+            .Sum(like => like.Value * Count(like.Key, squares, possible));
 
     /// <summary>
     /// How often something is near the squares. An object with one square in between counts half, and one directly below
