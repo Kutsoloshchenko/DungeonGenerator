@@ -338,7 +338,8 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         int narrowest = isStairwell ? across : Math.Max(NarrowestHallway + 2, across);
         int widest = isStairwell ? across : Math.Max((Rules.HallwayWidth.Max ?? NarrowestHallway) + 2, narrowest);
         int width = isLargest ? widest : narrowest;
-        int length = Math.Max(3, along);
+        // Two stair rooms can leave it no other length, and then it would look narrower than it is.
+        int length = Math.Max(Math.Max(3, NarrowestHallway + 2), along);
         return isTurned
             ? new PassagePiece(new Size(width, length), size => size.Width <= widest && size.Height == length, isStairwell)
             : new PassagePiece(new Size(length, width), size => size.Height <= widest && size.Width == length, isStairwell);
