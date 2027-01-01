@@ -4,7 +4,7 @@
   //   BlocksMovement Nobody can walk over it.
   //   HasOpenFront   The squares in front of it, away from its wall, stay open.
   //   HangsOnWall    Always on a wall square, never in a corner or at a window. Furniture can stand below it.
-  //   HangsFromCeiling  Above anything in the room, apart from stairs and ladders.
+  //   HangsFromCeiling  Above anything in the room, apart from stairs and ladders. If it likes "middle", it is there or nowhere.
   //   StandsOn       The IDs of the objects it can stand on. Left out: it stands on the floor.
   //   GivesLight     For furniture. It counts as a light.
   //   LooksLikeWall  For doors. It counts as a wall, and things that do not block movement can be on its squares.
@@ -14,6 +14,7 @@
   //                  "wall", "corner" and "window" count for each square, "touches_wall" once.
   //                  "back_to_wall" counts once if one of its longest sides lies fully against a wall.
   //                  "wall_middle" counts 1 in the middle of a free stretch of wall, and less towards its ends.
+  //                  "middle" counts once: 1 in the middle of the room, and less towards its walls.
   //                  The ID of another object counts for each square beside it, and half for each square two steps away.
   //                  Directly above it, such as a ceiling light above a table, counts double.
   //                  "clutter" counts in the same way for any clutter on the floor, but not for clutter on a table.
@@ -41,11 +42,16 @@
   },
   "single_sitting_spot": {
     "Layer": "Furniture", "Color": "#FF69B4", "FixedSize": "1, 1", "BlocksMovement": true,
-    "Likes": { "standing_surface": 4, "hearth": 2, "single_sitting_spot": -1 }
+    "Likes": { "dining_surface": 4, "standing_surface": 4, "hearth": 2, "wall": 1, "single_sitting_spot": -2 }
   },
   "double_sitting_spot": {
     "Layer": "Furniture", "Color": "#C2337F", "FixedSize": "1, 2", "BlocksMovement": true,
-    "Likes": { "hearth": 3, "standing_surface": 2, "centerpiece": 2 }
+    "Likes": { "hearth": 3, "standing_surface": 2, "centerpiece": 2, "wall": 1, "dining_surface": -3 }
+  },
+  // The table that people eat at. Every other table is a standing_surface.
+  "dining_surface": {
+    "Layer": "Furniture", "Color": "#9ACD32", "BlocksMovement": true,
+    "Likes": { "middle": 10, "wall": -1 }
   },
   "standing_surface": {
     "Layer": "Furniture", "Color": "#B5482A", "BlocksMovement": true,
@@ -71,12 +77,12 @@
       "wall": 100, "window": -3, "single_sleeping_spot": -2, "double_sleeping_spot": -2, "giant_sleeping_spot": -2
     }
   },
-  "centerpiece": { "Layer": "Furniture", "Color": "#E040FB", "BlocksMovement": true },
+  "centerpiece": { "Layer": "Furniture", "Color": "#E040FB", "BlocksMovement": true, "Likes": { "middle": 10 } },
   "burial_spot": { "Layer": "Furniture", "Color": "#6A1B9A", "FixedSize": "1, 2", "BlocksMovement": true },
   "passable_decoration": {
     "Layer": "Furniture", "Color": "#00FFFF",
     "Likes": {
-      "hearth": 2, "single_sleeping_spot": 1, "double_sleeping_spot": 1, "giant_sleeping_spot": 1, "wall": -1
+      "hearth": 2, "single_sleeping_spot": -2, "double_sleeping_spot": -2, "giant_sleeping_spot": -2, "wall": -1
     }
   },
   "blocking_decoration": {
@@ -95,16 +101,17 @@
   },
   "scientific_clutter": {
     "Layer": "Clutter", "Color": "#1976D2", "FixedSize": "1, 1",
-    "Likes": { "standing_surface": 2, "bedside_surface": 2, "wall": 1, "clutter": -3 }
+    "Likes": { "standing_surface": 2, "dining_surface": 2, "bedside_surface": 2, "wall": 1, "clutter": -3 }
   },
   "food_clutter": {
     "Layer": "Clutter", "Color": "#F4A6A0", "FixedSize": "1, 1",
-    "Likes": { "standing_surface": 2, "clutter": -3 }
+    "Likes": { "standing_surface": 2, "dining_surface": 2, "clutter": -3 }
   },
   "evil_clutter": {
     "Layer": "Clutter", "Color": "#8E0038", "FixedSize": "1, 1",
     "Likes": {
-      "standing_surface": 1, "bedside_surface": 1, "single_sitting_spot": 1, "double_sitting_spot": 1, "wall": 1, "clutter": -3
+      "standing_surface": 1, "dining_surface": 1, "bedside_surface": 1, "single_sitting_spot": 1, "double_sitting_spot": 1,
+      "wall": 1, "clutter": -3
     }
   },
   "rubble_clutter": {
@@ -113,19 +120,23 @@
   },
   // These stand on furniture instead of the floor, so that the consumer can tell the two apart.
   "surface_scientific_clutter": {
-    "Layer": "Clutter", "Color": "#197693", "FixedSize": "1, 1", "StandsOn": ["standing_surface", "bedside_surface"]
+    "Layer": "Clutter", "Color": "#197693", "FixedSize": "1, 1",
+    "StandsOn": ["standing_surface", "dining_surface", "bedside_surface"]
   },
-  "surface_food_clutter": { "Layer": "Clutter", "Color": "#EF8D86", "FixedSize": "1, 1", "StandsOn": ["standing_surface"] },
+  "surface_food_clutter": {
+    "Layer": "Clutter", "Color": "#EF8D86", "FixedSize": "1, 1", "StandsOn": ["standing_surface", "dining_surface"]
+  },
 
   "standing_light": {
     "Layer": "Lighting", "Color": "#FFFF00", "FixedSize": "1, 1", "BlocksMovement": true,
     "Likes": {
-      "corner": 2, "single_sleeping_spot": 1, "double_sleeping_spot": 1, "giant_sleeping_spot": 1,
-      "single_sitting_spot": 1, "double_sitting_spot": 1
+      "corner": 2, "double_sitting_spot": 1, "single_sitting_spot": -1,
+      "single_sleeping_spot": -2, "double_sleeping_spot": -2, "giant_sleeping_spot": -2
     }
   },
   "surface_light": {
-    "Layer": "Lighting", "Color": "#FFF59D", "FixedSize": "1, 1", "StandsOn": ["standing_surface", "bedside_surface"],
+    "Layer": "Lighting", "Color": "#FFF59D", "FixedSize": "1, 1",
+    "StandsOn": ["standing_surface", "dining_surface", "bedside_surface"],
     "Likes": { "single_sleeping_spot": 2, "double_sleeping_spot": 2, "giant_sleeping_spot": 2, "work_spot": 2 }
   },
   "wall_light": {
@@ -134,7 +145,7 @@
   },
   "ceiling_light": {
     "Layer": "Lighting", "Color": "#FFFFFF", "FixedSize": "1, 1", "HangsFromCeiling": true,
-    "Likes": { "standing_surface": 2, "wall": -2 }
+    "Likes": { "middle": 100, "dining_surface": 2, "standing_surface": 2, "wall": -2 }
   },
 
   // Always a rectangle. Only a rug under furniture can be on wall squares.

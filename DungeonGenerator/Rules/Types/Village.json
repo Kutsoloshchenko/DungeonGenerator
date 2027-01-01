@@ -116,7 +116,7 @@
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
+        { "Item": "dining_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 4 } } ] },
         { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 3, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
@@ -133,7 +133,8 @@
         { "Weight": 35, "Min": 2, "Max": 2 }
       ],
       "Rugs": [
-        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "dining_surface", "Weight": 5 },
+        { "At": "Under", "Item": "standing_surface", "Weight": 2 },
         { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
         { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 3 },
         { "At": "Entrance", "Weight": 2 }
@@ -216,7 +217,7 @@
           ],
           "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
         { "Item": "storage", "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
+        { "Item": "passable_decoration", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "NumberOfRugs": [
@@ -261,7 +262,7 @@
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
+        { "Item": "dining_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 6 } } ] },
         { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
@@ -274,7 +275,7 @@
         { "Weight": 60, "Min": 1, "Max": 1 }
       ],
       "Rugs": [
-        { "At": "Under", "Item": "standing_surface", "Weight": 1 }
+        { "At": "Under", "Item": "dining_surface", "Weight": 1 }
       ],
       "Lights": [
         { "Item": "surface_light", "Weight": 4 },

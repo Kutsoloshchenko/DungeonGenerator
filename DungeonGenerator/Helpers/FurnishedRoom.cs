@@ -41,6 +41,9 @@ internal sealed class FurnishedRoom
     /// </summary>
     private readonly HashSet<Point> _open;
 
+    /// <summary>The largest rectangle inside the room. Its middle is the middle of the room, also if that has another shape.</summary>
+    private readonly Lazy<Rectangle> _main;
+
     /// <param name="space">The room or hallway in the plan, with its doors and windows.</param>
     /// <param name="stairs">All stairs and ladders of the floor.</param>
     public FurnishedRoom(Dictionary<string, ObjectRules> rules, PlannedSpace space, IEnumerable<PlannedStairs> stairs)
@@ -49,6 +52,7 @@ internal sealed class FurnishedRoom
         _rules = rules;
         _squares = space.Squares;
         _ordered = [.. _squares.OrderBy(square => square.Y).ThenBy(square => square.X)];
+        _main = new(() => SquareGeometry.GetLargestRectangle(_ordered));
 
         // If a door looks like a wall, things can be on it as long as they do not block it.
         ILookup<bool, Point> doorSquares = space.Connections
@@ -128,13 +132,20 @@ internal sealed class FurnishedRoom
             .FirstOrDefault(place => StaysReachable(rule, place));
     }
 
-    /// <summary>Every place for a light in a part of the room, and how much the light likes it.</summary>
+    /// <summary>
+    /// Every place for a light in a part of the room, and how much the light likes it. A ceiling light that likes the middle
+    /// only gets the places it likes best in the whole room, because it would look odd anywhere else.
+    /// </summary>
     public List<(FurniturePlace Place, double Points)> GetLightPlaces(string item, HashSet<Point> zone)
     {
         ObjectRules rule = _rules[item];
-        List<FurniturePlace> places = GetPlaces(item, rule, 1, zone).Where(place => StaysReachable(rule, place)).ToList();
+        bool isCentral = rule.HangsFromCeiling && rule.Likes.ContainsKey("middle");
+        List<FurniturePlace> places = GetPlaces(item, rule, 1, isCentral ? _ordered : zone)
+            .Where(place => StaysReachable(rule, place)).ToList();
         HashSet<Point> possible = [.. places.SelectMany(place => place.Squares)];
-        return places.Select(place => (place, GetPoints(rule, place.Squares, possible))).ToList();
+        List<(FurniturePlace Place, double Points)> rated =
+            places.Select(place => (place, GetPoints(rule, place.Squares, possible))).ToList();
+        return isCentral ? rated.GroupBy(place => place.Points).MaxBy(group => group.Key)?.ToList() ?? [] : rated;
     }
 
     public void Add(FurniturePlace place)
@@ -295,6 +306,8 @@ internal sealed class FurnishedRoom
                 return HasBackAtWall(squares) ? 1 : 0;
             case "wall_middle":
                 return squares.Sum(square => RateWallMiddle(square, possible));
+            case "middle":
+                return RateMiddle(squares);
             case "corner":
                 return squares.Count(IsCorner);
             case "window":
@@ -319,6 +332,22 @@ internal sealed class FurnishedRoom
         SquareGeometry.Directions.Select(step => GetSide(squares, step))
             .GroupBy(side => side.Count).MaxBy(sides => sides.Key)!
             .Any(side => !side.Exists(_squares.Contains));
+
+    /// <summary>
+    /// 1 in the middle of the room, and less in even steps towards its walls. Half a square off still counts as the middle,
+    /// because an even and an odd size never line up.
+    /// </summary>
+    private double RateMiddle(List<Point> squares)
+    {
+        Rectangle used = SquareGeometry.GetBounds([.. squares]);
+        Rectangle main = _main.Value;
+        return (Rate(used.Left + used.Right, main.Left + main.Right, main.Width)
+            + Rate(used.Top + used.Bottom, main.Top + main.Bottom, main.Height)) / 2;
+
+        // The middles are doubled, so that they are whole numbers.
+        static double Rate(int middle, int wanted, int length) =>
+            Math.Max(0, 1 - (Math.Abs(middle - wanted) / 2 / (length / 2.0)));
+    }
 
     /// <summary>1 in the middle of a stretch of possible squares along one wall, and less in even steps towards its ends.</summary>
     private double RateWallMiddle(Point square, HashSet<Point> possible)

@@ -10,6 +10,14 @@ The short version:
 - **You add** your own place types as JSON files, without rebuilding the library.
 - **You get back** the item on every square, layer by layer, which can also be saved as plain, color-coded pictures. It says what each square is for, and your game decides what it looks like.
 
+**Changed since version 0.11:**
+
+If you have your own `Objects.json`, it still works, but without these changes.
+
+- **New ID `dining_surface` with the color `#9ACD32`,** for the table that people eat at. In `Village` it is the main table of the living room and the one in the dining room. Before, these were a `standing_surface`, which all other tables still are. To use it, copy its entry from our `Objects.json`, and add it wherever `standing_surface` is listed there, such as in the `StandsOn` of table lights and the `Likes` of chairs. Then use it in your type files.
+- **New like `middle`:** 1 in the middle of the room, and less towards its walls. `dining_surface`, `centerpiece` and `ceiling_light` have it. A `ceiling_light` that likes `middle` hangs there, or the room gets another light. In a room with an even size there are two middle squares, so it can be half a square off. To keep the old behavior, leave `middle` out.
+- **Other likes changed:** passable decorations and standing lights stay away from beds, standing lights also from single seats, couches from the dining table, and seats stand at a wall more often. In `Village`, a bedroom has at most one passable decoration.
+
 **Changed since version 0.10:**
 
 If you have your own type files or `Objects.json`, go through the whole list. It is easiest to start again from our `Objects.json` and put your own changes back in.
@@ -287,7 +295,7 @@ Stairs and ladders have their own layer, `Stairs`. The wall or floor they stand 
 ```json
 "single_sitting_spot": {
   "Layer": "Furniture", "Color": "#FF69B4", "FixedSize": "1, 1", "BlocksMovement": true,
-  "Likes": { "standing_surface": 4, "hearth": 2, "single_sitting_spot": -1 }
+  "Likes": { "dining_surface": 4, "standing_surface": 4, "hearth": 2, "wall": 1, "single_sitting_spot": -2 }
 }
 ```
 
@@ -743,7 +751,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
+        { "Item": "dining_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 2, "Max": 4 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 1, "Max": 4 } } ] },
         { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 3, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "double_sitting_spot", "Count": { "Max": 2 }, "Weight": 2 },
@@ -760,7 +768,8 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Weight": 35, "Min": 2, "Max": 2 }
       ],
       "Rugs": [
-        { "At": "Under", "Item": "standing_surface", "Weight": 5 },
+        { "At": "Under", "Item": "dining_surface", "Weight": 5 },
+        { "At": "Under", "Item": "standing_surface", "Weight": 2 },
         { "At": "Under", "Item": "double_sitting_spot", "Weight": 3 },
         { "At": "InFrontOf", "Item": "hearth", "Size": { "Min": 4, "Max": 6 }, "Weight": 3 },
         { "At": "Entrance", "Weight": 2 }
@@ -843,7 +852,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
           ],
           "Count": { "Min": 1, "Max": 2 }, "Weight": 1 },
         { "Item": "storage", "Count": { "Max": 2 }, "Weight": 4, "Size": { "Min": 1, "Max": 2 } },
-        { "Item": "passable_decoration", "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
+        { "Item": "passable_decoration", "Count": { "Max": 1 }, "Weight": 1, "Size": { "Min": 1, "Max": 4 } }
       ],
       "Fullness": { "Min": 25, "Max": 45 },
       "NumberOfRugs": [
@@ -888,7 +897,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Size": 4, "Weight": 20 }
       ],
       "Objects": [
-        { "Item": "standing_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
+        { "Item": "dining_surface", "Count": { "Min": 1, "Max": 1 }, "Size": { "Min": 3, "Max": 6 },
           "Children": [ { "Item": "single_sitting_spot", "Count": { "Min": 2, "Max": 6 } } ] },
         { "Item": "hearth", "Count": { "Max": 1 }, "Weight": 2, "Size": { "Min": 2, "Max": 3 } },
         { "Item": "storage", "Count": { "Max": 2 }, "Weight": 2, "Size": { "Min": 1, "Max": 2 } },
@@ -901,7 +910,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
         { "Weight": 60, "Min": 1, "Max": 1 }
       ],
       "Rugs": [
-        { "At": "Under", "Item": "standing_surface", "Weight": 1 }
+        { "At": "Under", "Item": "dining_surface", "Weight": 1 }
       ],
       "Lights": [
         { "Item": "surface_light", "Weight": 4 },

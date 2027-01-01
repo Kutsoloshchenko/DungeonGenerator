@@ -47,7 +47,7 @@ public sealed class ObjectRules
     public int RugGap { get; set; }
 
     /// <summary>
-    /// Points for each place it could have, by what is near: "wall", "touches_wall", "back_to_wall", "wall_middle", "corner",
+    /// Points for each place it could have, by what is near: "wall", "touches_wall", "back_to_wall", "wall_middle", "middle", "corner",
     /// "window", "clutter" for any clutter on the floor, or the ID of another object. A negative number is a dislike.
     /// </summary>
     public Dictionary<string, int> Likes { get; set; } = [];

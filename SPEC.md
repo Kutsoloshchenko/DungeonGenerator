@@ -190,7 +190,8 @@ Colors are unique across all layers. Readers must match exact RGB values. The ex
 | furniture | giant_sleeping_spot | `#0F6B1E` | king's bed |
 | furniture | single_sitting_spot | `#FF69B4` | chair, stool, log |
 | furniture | double_sitting_spot | `#C2337F` | bench, couch, pew |
-| furniture | standing_surface | `#B5482A` | table, shop counter |
+| furniture | standing_surface | `#B5482A` | table, desk, shop counter |
+| furniture | dining_surface | `#9ACD32` | the table that people eat at |
 | furniture | bedside_surface | `#9C5FFF` | nightstand |
 | furniture | storage | `#FFC107` | chest, wardrobe, barrels |
 | furniture | work_spot | `#78303C` | stove, anvil, loom |
@@ -326,16 +327,17 @@ Holds only what pixels cannot show:
 | single_sleeping_spot | 1×2 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
 | double_sleeping_spot | 2×2 | touches_wall 100, corner -2, hearth -2, all sleeping spots -3 | no | yes |
 | giant_sleeping_spot | 3×3 | touches_wall 100, corner 2, hearth -2, all sleeping spots -3 | no | yes |
-| single_sitting_spot | 1×1 | standing_surface 4, hearth 2, single_sitting_spot -1 | no | yes |
-| double_sitting_spot | 1×2 | hearth 3, standing_surface 2, centerpiece 2 | no | yes |
+| single_sitting_spot | 1×1 | dining_surface 4, standing_surface 4, hearth 2, wall 1, single_sitting_spot -2 | no | yes |
+| double_sitting_spot | 1×2 | hearth 3, standing_surface 2, centerpiece 2, wall 1, dining_surface -3 | no | yes |
 | standing_surface | continuous | all sleeping spots 3, work_spot 2, wall -1 | no | yes |
+| dining_surface | continuous | middle 10, wall -1 | no | yes |
 | bedside_surface | 1×1 | wall 1, bedside_surface -2. Placed as a child of a bed (section 9) | no | yes |
 | storage | continuous | wall 100, storage 2, corner 1, window -1 | yes | yes |
 | work_spot | continuous | back_to_wall 100, wall -5, standing_surface 2, hearth 2, window 1 | yes | yes |
 | hearth | continuous | wall 100, window -3, all sleeping spots -2 | yes | yes |
-| centerpiece | continuous | none yet | no | yes |
+| centerpiece | continuous | middle 10 | no | yes |
 | burial_spot | 1×2 | none yet | no | yes |
-| passable_decoration | continuous | hearth 2, all sleeping spots 1, wall -1 | no | no |
+| passable_decoration | continuous | hearth 2, all sleeping spots -2, wall -1 | no | no |
 | blocking_decoration | continuous | corner 2, wall 1, window -1 | no | yes |
 | wall_decoration | continuous | none; hangs on a wall, never in a corner or at a window | no | no |
 
@@ -346,6 +348,7 @@ Holds only what pixels cannot show:
 | `wall` | for each wall square it stands on |
 | `touches_wall` | once, if any square is a wall square. Beds use this, so that they can also stand with only the head at the wall |
 | `back_to_wall` | once, if one of the longest sides lies fully against a wall. Work spots use this instead of `wall`, which would make them as long as possible. Together with `wall` -5, a work spot of 4 squares is 2×2 where that fits, and stays out of corners |
+| `middle` | once: 1 in the middle of the room, and less in even steps towards its walls. Width and height count half each. Half a square off still counts as the middle, because an even and an odd size never line up. In a room that is not a rectangle, it is the middle of the largest rectangle inside it |
 | `corner` | for each wall square where two walls meet |
 | `window` | for each square with a window. It is also a wall square |
 | an object ID | for each square near such an object: all points directly beside it, half two steps away, so with one square in between or diagonally, none further away |
@@ -365,11 +368,11 @@ Every piece of clutter is one pixel and never blocks movement. Two pieces can be
 | ID | Placed on | Likes and dislikes |
 |---|---|---|
 | general_clutter, weapon_clutter, rubble_clutter | floor | wall 1, clutter -3 |
-| scientific_clutter | floor | standing_surface 2, bedside_surface 2, wall 1, clutter -3 |
-| food_clutter | floor | standing_surface 2, clutter -3 |
-| evil_clutter | floor | standing_surface 1, bedside_surface 1, both sitting spots 1, wall 1, clutter -3 |
-| surface_scientific_clutter | standing_surface or bedside_surface | none |
-| surface_food_clutter | standing_surface | none |
+| scientific_clutter | floor | standing_surface 2, dining_surface 2, bedside_surface 2, wall 1, clutter -3 |
+| food_clutter | floor | standing_surface 2, dining_surface 2, clutter -3 |
+| evil_clutter | floor | standing_surface 1, dining_surface 1, bedside_surface 1, both sitting spots 1, wall 1, clutter -3 |
+| surface_scientific_clutter | standing_surface, dining_surface or bedside_surface | none |
+| surface_food_clutter | standing_surface or dining_surface | none |
 
 `clutter` stands for any clutter on the floor, of the same or another kind. It spreads the pieces out. Clutter on tables does not count for it. The distances count as for furniture.
 
@@ -377,14 +380,14 @@ Every piece of clutter is one pixel and never blocks movement. Two pieces can be
 
 | ID | Shape | Placed on | Likes and dislikes | Blocks movement |
 |---|---|---|---|---|
-| standing_light | 1×1 | empty floor | corner 2, all sleeping spots 1, both sitting spots 1 | yes |
-| surface_light | 1×1 | standing_surface or bedside_surface | all sleeping spots 2, work_spot 2 | no |
+| standing_light | 1×1 | empty floor | corner 2, double_sitting_spot 1, single_sitting_spot -1, all sleeping spots -2 | yes |
+| surface_light | 1×1 | standing_surface, dining_surface or bedside_surface | all sleeping spots 2, work_spot 2 | no |
 | wall_light | 1×1 | wall square, also above furniture, never in a corner or at a window | wall_middle 2 | no |
-| ceiling_light | 1×1 | above anything inside the room, except stairs and ladders | standing_surface 2, wall -2 | no |
+| ceiling_light | 1×1 | above anything inside the room, except stairs and ladders | middle 100, dining_surface 2, standing_surface 2, wall -2 | no |
 
 The likes work like those of furniture, with one more name. `wall_middle` counts 1 in the middle of a free stretch of wall, and less in even steps towards its ends. A stretch is a row of squares along one wall, inside one zone (section 10, "Placing lights"), where a wall light can go. So corners, doors, windows and everything a wall light cannot share a square with end it. If a stretch has two middle squares, both count 1.
 
-For a ceiling light, being directly above an object counts double, so 2 instead of 1.
+For a ceiling light, being directly above an object counts double, so 2 instead of 1. A ceiling light that likes `middle` only gets the place it likes best in the whole room (section 10, "Placing lights").
 
 The library does not know how bright a light is: a candle and a lamp are both a `surface_light`. The consumer decides that, and which lights are on.
 
@@ -676,10 +679,10 @@ Windows by room, with the weights of each size:
 
 | Purpose | Per map | On floors | Size | Required | Optional | Fullness | Light coverage |
 |---|---|---|---|---|---|---|---|
-| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | standing_surface with 1–4 single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
+| LivingRoom | 1, has entrance | 0 | 6–8 × 6–10 | dining_surface with 1–4 single_sitting_spot | hearth, double_sitting_spot, storage, standing_surface, wall_decoration, passable_decoration, blocking_decoration | 25–40 | 4–8 |
 | Kitchen | 1 | 0 | 5–7 × 5–8 | work_spot, standing_surface with 0–2 single_sitting_spot | storage, passable_decoration | 25–45 | 4–8 |
-| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot with 0–1 bedside_surface, or double_sleeping_spot with 1–2 | storage, passable_decoration | 25–45 | 3–6 |
-| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | standing_surface with 2–6 single_sitting_spot | hearth, storage, wall_decoration, passable_decoration | 30–45 | 4–8 |
+| Bedroom | 1–4, one per 4 rooms | 0 and up | 5–7 × 5–8 | single_sleeping_spot with 0–1 bedside_surface, or double_sleeping_spot with 1–2 | storage, 0–1 passable_decoration | 25–45 | 3–6 |
+| DiningRoom | 0–1 | 0 | 5–7 × 6–9 | dining_surface with 2–6 single_sitting_spot | hearth, storage, wall_decoration, passable_decoration | 30–45 | 4–8 |
 | Storage | any | 0 and up | 4–6 × 4–7 | storage | storage, passable_decoration, blocking_decoration | 30–50 | 0–4 |
 | Cellar | 0–4 | underground | 4–7 × 4–8 | storage | storage, standing_surface, passable_decoration, blocking_decoration | 25–45 | 0–4 |
 | Attic | 0–1 | top floor, never 0 | 5–8 × 5–10 | none | storage, single_sleeping_spot, passable_decoration, blocking_decoration | 15–35 | 0–4 |
@@ -743,9 +746,10 @@ Rugs by room, with the weights of each number and each kind. Kitchen, Cellar, At
 
 | Rooms | 0 | 1 | 2 | Kinds |
 |---|---|---|---|---|
-| LivingRoom, Hall | 20 | 45 | 35 | Under standing_surface 5, Under double_sitting_spot 3, InFrontOf hearth 3 with a size of 4–6, Entrance 2 |
+| LivingRoom | 20 | 45 | 35 | Under dining_surface 5, Under standing_surface 2, Under double_sitting_spot 3, InFrontOf hearth 3 with a size of 4–6, Entrance 2 |
+| Hall | 20 | 45 | 35 | Under standing_surface 5, Under double_sitting_spot 3, InFrontOf hearth 3 with a size of 4–6, Entrance 2 |
 | Bedroom | 40 | 45 | 15 | Under double_sleeping_spot 5, Under single_sleeping_spot 4, Entrance 1 |
-| DiningRoom | 40 | 60 | 0 | Under standing_surface 1 |
+| DiningRoom | 40 | 60 | 0 | Under dining_surface 1 |
 | Hallways | 40 | 45 | 15 | Middle 4, Entrance 1 |
 
 #### Crypt (later)
@@ -1174,6 +1178,8 @@ The goal is lights in logical places, of kinds that suit the room, and roughly a
 2. Drop each place that is less than 3 squares from another light, also from one in another zone or an object with `GivesLight`. The distance is counted in steps to the side, up or down, never diagonally.
 3. Pick one of the entries that still have a place, by weight, and roll one of its kinds that have a place, also by weight. If there is none, the zone stays dark.
 4. The place with the highest sum of likes and dislikes wins. Between equal places, chance decides.
+
+**Ceiling lights that like `middle`** look at the whole room instead of the zone, and only at the place they like best there. If that is too close to another light, the kind has no place. Such a light can end up in another zone. That zone then gets no second light, and the one that rolled it gets its own, as long as the room does not get more lights than it has zones without a hearth.
 
 All lights are one pixel now. A larger one would count for as many zones as it has pixels. That is added together with the first such light. The minimum distance of 3 is a first guess.
 

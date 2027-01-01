@@ -346,6 +346,32 @@ public class FurniturePlacingServiceTests
             Assert.Equal([new(0, 0), new(expectedDistance, 0)], result.Objects.Select(placed => placed.Squares[0])));
     }
 
+    /// <summary>The middle of an L-shape is the one of its largest rectangle, here the left part.</summary>
+    [Theory]
+    [InlineData(7, 7, false, new[] { 3 }, new[] { 3 })]
+    [InlineData(6, 7, false, new[] { 2, 3 }, new[] { 3 })] // Two columns are as close.
+    [InlineData(5, 9, true, new[] { 2 }, new[] { 4 })]
+    public void Furniture_that_likes_the_middle_stands_in_the_middle(int width, int height, bool isLShape, int[] x, int[] y)
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["statue"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["middle"] = 1 } }
+        };
+        PlannedRoom room = TestRooms.MakeRoom(new(0, 0, width, height));
+
+        if (isLShape)
+        {
+            room.Squares = SquareGeometry.GetSquares([new(0, 0, width, height), new(width, 0, 4, 3)]);
+            room.WallSquares = SquareGeometry.GetWallSquares(room.Squares);
+        }
+
+        List<Point> places = PlaceInRoom(room, objects, MakeEntry(["statue"]))
+            .Select(result => Assert.Single(result.Objects).Squares[0]).ToList();
+
+        Assert.Equal(x, places.Select(square => square.X).Distinct().Order());
+        Assert.Equal(y, places.Select(square => square.Y).Distinct().Order());
+    }
+
     [Fact]
     public void A_second_chair_is_not_right_beside_the_first()
     {
