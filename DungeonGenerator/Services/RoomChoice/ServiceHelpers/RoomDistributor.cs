@@ -12,9 +12,7 @@ internal sealed class RoomDistributor(
     /// <summary>The rooms that already have a floor.</summary>
     private readonly List<PlannedRoom> _placed = [];
 
-    /// <summary>
-    /// How large the lowest of the floors shared by space and the upper ones above it should be, compared to each other.
-    /// </summary>
+    /// <summary>The size each floor should have, compared to the others. Only for the floors that share rooms by space.</summary>
     private readonly Dictionary<int, double> _shares = [];
 
     public void Distribute()
@@ -53,8 +51,9 @@ internal sealed class RoomDistributor(
     private void RollShares()
     {
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.UpperFloorSizes);
-        int smallest = rules.UpperFloorSize.Min ?? 1;
-        int largest = Math.Max(smallest, rules.UpperFloorSize.Max ?? 100);
+        IntRange size = rules.UpperFloorSize;
+        int smallest = size.Min ?? size.Max ?? 60;
+        int largest = Math.Max(smallest, size.Max ?? size.Min ?? 90);
         double share = 100;
 
         for (int floor = Math.Max(0, _floors.Largest); floor <= _floors.Range.Top; floor++)
@@ -157,7 +156,7 @@ internal sealed class RoomDistributor(
     {
         List<int> possible = rooms.GetAllowedFloors(room).Where(floor => CanTakeOneMore(floor, room)).ToList();
 
-        // Other floors only get more rooms than the largest floor if there is no other way.
+        // Other floors only get more rooms than the largest floor if there is no other way. Upper floors go by space instead.
         int onLargest = _placed.Count(other => other.Floor == _floors.Largest);
         List<int> preferred = possible
             .Where(floor => floor == _floors.Largest || _placed.Count(other => other.Floor == floor) < onLargest)

@@ -8,7 +8,7 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
 
 - **Types without hallways:** more dead ends can be rolled than the open rooms on a floor can connect, if no hall is allowed there either. `Village` without its hallway failed in 167 of 1,000 maps, for example with seeds 3 and 35. Until this is fixed, give types with `Adjacent` floors a `HallwayWidth`. A possible fix is to never roll more dead ends than a floor can connect.
 - **Small map sizes:** with at most 14x12 squares, 185 of 600 maps of `Village` failed. Every room has its own walls, so rooms need more space than before, and smaller sizes fail even more often. Without a set size, none of 600 failed. Measured with the stairs of 2026-12-31.
-- **Large maps:** `Village` with 15 rooms failed in 39 of 2,000 maps, for example with seeds 16, 28 and 92. With 6, 9 or 12 rooms, it did not fail.
+- **Large maps:** `Village` with 15 rooms failed in 39 of 2,000 maps, for example with seeds 16, 28 and 92. With 6, 9 or 12 rooms, it did not fail. On 2027-01-01, none of 800 with 15 rooms failed.
 - **Default settings, rarely:** 1 of 2,000 maps of `Village` failed, because the storage did not fit on any floor (seed 1685). Measured on 2026-12-31.
 - **`LargestFloorLevel` 1 with 8 rooms:** 15 of 3,000 maps of `Village` failed, for example with seeds 547, 764 and 816. The error only says "Sequence contains no elements". It comes from `AdjacentSplitter`, which gets an empty list. Measured on 2026-12-31.
 - **Other settings, rarely:** 1 of 2,000 maps of `Village` failed in each of these cases:
@@ -29,7 +29,7 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
 - **Floors that stick out:** an upper floor can stick out over the edge of the floor below it. In 1,000 maps each, this happened to 34 of 820 floors above floor 1 in `NobleHouse`, and to 38 of 462 in `Village`. Measured on 2027-01-01. There are two causes:
   - Its rooms need more space at their smallest, in every way to cut the floor that was tried.
   - Another way to cut it would stay over the floor below, but leaves more empty space or does not work with the stairs.
-- **Stairs at the same side of a floor with one closed room:** with a hallway that links its two stair rooms, the stairs are moved to the same side more often. The cause is not known. In 250 maps of `NobleHouse` with 6 rooms, 32 of 128 floors 1 with two stairs have them at the same side. In default houses, it is rare. Measured on 2027-01-01.
+- **Stairs at the same side of a floor with one closed room:** with a hallway that links its two stair rooms, the stairs are moved to the same side more often. The cause is not known. In 250 maps of `NobleHouse` with 6 rooms, 25 of 128 floors 1 with two stairs have them at the same side. In default houses, it is rare. Measured on 2027-01-01.
 - **Landings that stick out:** a landing for a ladder can look like a small tower beside the house. There were 10 in 300 default `Village` maps. Stairs no longer need one.
 - **Few stairs from floor 1 to floor 2:** 31% of the rolled stairs become a ladder in default `Village` maps, because floor 2 does not fit with them. Stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. What counts is how large floor 2 is compared to floor 1, not how large the floors are. Left as it is for villages, but large houses must keep their stairs, see "Planned for later" in "Stairs between floors" of the [spec](SPEC.md). On 2027-01-01, floors were sorted by size and the attic got its own floor, which helps: in 1,000 maps, 8 of 102 stairs from floor 1 to 2 are lost instead of 27. The table is older. Measured on 2026-12-31 in 4,000 maps for each case, and 2,000 for the last one:
 
@@ -46,10 +46,19 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
 
   In `Village` as it is, by the number of rooms without secret ones: 90 of 111 (81%) were lost with more rooms on floor 2 than on floor 1, 32 of 266 (12%) with as many, and 5 of 31 (16%) with fewer. With one room on each floor, it was 6 of 224 (2.7%).
 - **More ladders on small maps:** with at most 14x12 squares, 54 of 313 rolled stairs from floor 0 to 1 became a ladder. A map with rooms that do not fit gets ladders before it fails.
-- **Solid wall instead of stairs:** if stairs become a ladder after the floor beside them was placed, the stair room or stairwell there is removed. If another floor lies over or under it, it becomes solid wall. Stair rooms were removed in 19 of 250 maps of `NobleHouse` with a UShape, and some of them became solid wall, for example with seed 10. In 1,000 default maps each of `NobleHouse` and `Village`, no stair room or stairwell was left without stairs. Measured on 2027-01-01.
+- **Solid wall instead of stairs:** if stairs become a ladder after the floor beside them was placed, the stair room or stairwell there is removed. If another floor lies over or under it, it becomes solid wall. Stair rooms were removed in 19 of 250 maps of `NobleHouse` with a UShape, and some of them became solid wall, for example with seed 10. That was before rooms were shared by space, and it is probably more now, because more stairs are lost there. In 1,000 default maps each of `NobleHouse` and `Village`, no stair room or stairwell was left without stairs. Measured on 2027-01-01.
+- **Few stairs in noble houses with a UShape:** since rooms are shared by space, upper floors are larger and fit less often with the stairs. In 500 maps of `NobleHouse`, these stairs became a ladder. Other shapes lose few. Measured on 2027-01-01.
+
+  | Stairs | Before sharing by space | Now |
+  |---|---|---|
+  | To the floor below floor 0 | 44 of 247 | 96 of 247 |
+  | From floor 0 to 1 | 111 of 500 | 175 of 500 |
+  | From floor 1 to 2 | 79 of 256 | 99 of 256 |
+
+- **More solid wall in large houses:** larger upper floors also leave more space that no room can use. 725 of 1,000 default `NobleHouse` maps have some solid wall, and it was 636 before rooms were shared by space. Measured on 2027-01-01.
 - **Long stairwells:** about 7 in 10 stairs ends on the other floors of `Village` are in a stairwell, because those floors often have no open room for them. It runs along a whole side of the floor, so it can look like a narrow hallway.
 - **Narrow gaps of solid wall:** two parts of a floor can leave a gap one square wide between them, which is filled with solid wall. In 3 of 1,000 maps of the tests, it reached the outer edge.
-- **Irregular floors:** leftover space that is cut off can leave a floor with an odd outline, with a warning. This happens in about 30% of default `Village` maps. It was 18% before secret rooms and decoys became smaller. Measured on 2026-12-31. It was more frequent with a UShape in an earlier measurement.
+- **Irregular floors:** leftover space that is cut off can leave a floor with an odd outline, with a warning. This happens in about 30% of default `Village` maps. It was 18% before secret rooms and decoys became smaller. Measured on 2026-12-31. It was more frequent with a UShape in an earlier measurement. Since rooms are shared by space, it is also more frequent in houses with many rooms: 146 of 300 maps of `NobleHouse` with 16 rooms and `TopFloor` 2, instead of 84, and 149 of 300 of `Village` with 15, instead of 101.
 - **Doors beside doors:** if a wall has no other place, a door can be beside another one, or even share a square with it. This happened on 4 of 2,879 floors, all of a type made for the tests. Measured with own walls.
 
 ## Type files are not checked

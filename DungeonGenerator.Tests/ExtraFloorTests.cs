@@ -143,21 +143,26 @@ public class ExtraFloorTests
     });
 
     [Theory]
-    [InlineData(50)]
-    [InlineData(100)]
-    public void Upper_floors_need_as_much_space_as_their_type_says(int percent) => Assert.All(Enumerable.Range(1, 20), seed =>
+    [InlineData(50, null, 0)]
+    [InlineData(null, 50, 0)]
+    [InlineData(80, 80, 1)]
+    [InlineData(100, 100, 0)]
+    public void Upper_floors_need_as_much_space_as_their_type_says(int? min, int? max, int largest) => Assert.All(Enumerable.Range(1, 20), seed =>
     {
         TypeRules rules = TestFloors.MadeUpRules();
-        rules.UpperFloorSize = new IntRange { Min = percent, Max = percent };
+        (Get(rules, "Cell").ShortSide, Get(rules, "Cell").LongSide) = (new IntRange { Min = 7, Max = 9 }, new IntRange { Min = 7, Max = 9 });
+        rules.UpperFloorSize = new IntRange { Min = min, Max = max };
+        int percent = (min ?? max)!.Value;
         GenerationSettings settings = new()
         {
-            NumberOfRooms = 30, BottomFloor = 0, TopFloor = 2, LargestFloorLevel = 0, NumberOfSecretRooms = 0, HiddenFloors = []
+            NumberOfRooms = 40, BottomFloor = 0, TopFloor = largest + 2, LargestFloorLevel = largest, NumberOfSecretRooms = 0,
+            HiddenFloors = []
         };
         MapRooms rooms = new RoomChoiceService(seed, settings, rules, FloorGenerators.Choose(seed, settings, rules), []).ChooseRooms();
 
-        // Rooms are never split, so it is not exact.
-        Assert.InRange(GetPercent(1), percent - 15, Math.Min(100, percent + 15));
-        Assert.InRange(GetPercent(2), percent - 15, Math.Min(100, percent + 15));
+        // Rooms are never split, so it is not exact. But no upper floor needs more than the one below it.
+        Assert.InRange(GetPercent(largest + 1), percent - 15, Math.Min(100, percent + 15));
+        Assert.InRange(GetPercent(largest + 2), percent - 15, Math.Min(100, percent + 15));
 
         int GetPercent(int floor) => 100 * rooms.GetSpace(rooms.GetRooms(floor)) / rooms.GetSpace(rooms.GetRooms(floor - 1));
     });

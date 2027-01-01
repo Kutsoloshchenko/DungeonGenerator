@@ -462,7 +462,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
 | `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall, and with `PreferHallways` always a hallway; left out means room count alone never adds one. Dead ends can still require one (section 10) |
 | `BottomFloor`, `TopFloor` | Ranges for the lowest and the highest normal floor. Extra floors are not counted |
-| `UpperFloorSize` | How much space the rooms of an upper floor should need, in percent of those on the floor below it (section 10, "Sharing rooms by space"). 60 to 90 if left out |
+| `UpperFloorSize` | How much space the rooms of an upper floor should need, in percent of those on the floor below it (section 10, "Sharing rooms by space"). A missing end means the same as the other one. 60 to 90 if left out |
 | `LargestFloorLevel` | The number of the largest floor (section 10). 0 if left out |
 | `LengthToWidth` | How many times longer than wide a rolled map is, whichever side is longer. A missing end means no limit |
 | `RoomCoverage` | How much of the largest floor its rooms cover, in percent, if it uses `Corridor`. The floor stops shrinking once it is reached. Low means far apart; empty means as close together as the rooms and corridors allow. A `Min` of 0 is the same as leaving it out. To get sparse maps, set a `Min` above 0: with only a `Max`, that coverage is used |
@@ -872,7 +872,7 @@ Then each floor that is still empty gets a room from group 2, or from group 3 if
 
 **Sharing rooms by space:** upper floors are those above ground and above the largest floor. Each one rolls a percentage from `UpperFloorSize`, and should need that much of the space of the floor below it. With rolls of 80% and 70%, floors 0 to 2 share their rooms 100 to 80 to 56. The space is the smallest size of all rooms of a floor together, without hallways.
 
-- A room first rolls a floor like any other. If that is one of the floors that share, it goes to the one that is the least full for its part instead, with this room on it. So floors below ground get as many rooms as before.
+- A room first rolls a floor like any other. If that is one of the floors that share, it goes to the one that is the least full for its part instead, with this room on it. So floors below ground get about as many rooms as before.
 - Required rooms go before optional ones, and larger ones before smaller ones.
 - An upper floor only gets more space than the floor below it if there is no other way.
 - Rooms are never split, so the percentage is not exact. If too few rooms can go upstairs, the upper floors stay smaller. This is common in `Village`, where the living room and the kitchen must be on floor 0.
@@ -962,7 +962,7 @@ An `Adjacent` floor needs one of them in any of these cases:
 `PreferHallways` decides which one it gets:
 
 - **`true`:** a hallway. If `HallwayWidth` is empty, a hall.
-- **`false`:** a hall, which takes the place of an optional room on this floor or another one, so the room count stays the same. If there is no room to replace or no hall allowed on this floor, a hallway.
+- **`false`:** a hall, which takes the place of the largest optional room on this floor or another one, so the room count stays the same and the floor does not need much more space. If there is no room to replace or no hall allowed on this floor, a hallway.
 
 If neither is possible, the dead ends that cannot be reached are treated as rooms that do not fit. Floors that use `Corridor` need neither, because corridors already link their rooms.
 
@@ -1055,7 +1055,7 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - A room without `PassThrough` is a dead end: no route to another room may lead through it.
 - Stairs and ladders are placed as described in "Stairs between floors". If a ladder is in a dead end, routes may lead through that room.
 - **The way in:** when the map is done, floor 0 is checked for a door that leads outside. If there is none, one is added in an outside wall. This is one function that works for every connection type. It tries these rooms in order: rooms with `HasEntrance`, other open rooms, the hallway, dead ends. It never uses a secret room, and the door never opens onto stairs or a ladder. If the way in is in a dead end, routes begin there.
-- **Extra ways in:** after that, floor 0 gets as many more doors that lead outside as `ExtraEntrances` rolls, for example a back door. Each is in a random room or hallway that has `CanHaveExtraEntrance` and no door outside yet. It faces another direction than all other doors outside, so there are never more than four. It uses the `Doors` of the type, like the first one, and never stands beside another door. If no place is left, there are fewer, with a warning if that is less than `Min`. Only the type file decides which rooms can have one.
+- **Extra ways in:** after that, floor 0 gets as many more doors that lead outside as `ExtraEntrances` rolls, for example a back door. Each is in a random room or hallway that has `CanHaveExtraEntrance` and no door outside yet, but never in a stair room, stairwell or landing. Places where one of the type's `Doors` fits go first, so that a small door is only used if there is no such place. It faces another direction than all other doors outside, so there are never more than four. It uses the `Doors` of the type, like the first one, and never stands beside another door. If no place is left, there are fewer, with a warning if that is less than `Min`. Only the type file decides which rooms can have one.
 - Outside means empty space connected to the edge of the map. A closed gap between rooms is not outside, so walls facing it are not outside walls.
 - A dead end has exactly one door. The way into the map and secret doors do not count towards this. A dead end that is alone on its floor needs no door, because it is reached by its ladder. If the floor has a landing, the room has a door to it.
 - On an `Adjacent` floor, two open rooms or hallways that share a wall and have no door between them yet get an extra one half of the time, so there can be loops. Stair rooms count as hallways here.
@@ -1337,7 +1337,7 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2Ã
 
 The ladders to attics are not counted here, because they are wanted: 112 from floor 1 to 2, and 134 from floor 2 to 3.
 
-1. **Stair rooms (built).** See "With `StairRooms`" above. Of 507 floors 1 with two stairs, 83 have them at the same side.
+1. **Stair rooms (built).** See "With `StairRooms`" above. Of 507 floors 1 with two stairs, 83 have them at the same side. On floor 0, it was 117 of 476.
    - **On floor 0,** this is mostly in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
    - **On floor 1,** they can be at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side. It is more common if floor 1 has a single closed room with a hallway beside it. See `KNOWN_ISSUES.md`.
 2. **Spiral stairs** of 2Ã—2, which fit in a smaller and square room. Both floors use the same four squares, but each floor can turn them freely. Going clockwise, the last step up comes just before the entrance, and the last step down just after it, so that the spiral always winds the same way. So a floor in the middle can have both in the same four squares. Order then: opposite corners, a spiral there, one spiral that all floors share, a ladder. Sometimes, by weight, the shared one is chosen from the start.

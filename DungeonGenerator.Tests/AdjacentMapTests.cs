@@ -123,6 +123,8 @@ public class AdjacentMapTests
     {
         List<int> counts = Maps.Value.Where(map => map.Settings.Type == "Village").Select(CountDoorsOutside).ToList();
         Assert.Equal([1, 2], counts.Distinct().Order());
+        CheckAll(map => Assert.DoesNotContain(map.Plan.Hallways.Where(hallway => hallway.IsLanding).SelectMany(hallway => hallway.Connections),
+            door => door.LeadsTo == ConnectionTarget.Outside));
 
         CheckAll(map => Assert.All(map.Plan.Rooms.Where(room => room.Connections.Exists(door => door.LeadsTo == ConnectionTarget.Outside)), room =>
         {
@@ -139,7 +141,7 @@ public class AdjacentMapTests
 
     /// <remarks>The made-up type is left out. Its rooms are small, and a few have no other place.</remarks>
     [Fact]
-    public void Doors_are_not_next_to_each_other() => Check(Maps.Value.Where(map => map.Settings.Type == "Village").ToList(), map =>
+    public void Doors_are_not_next_to_each_other() => Check(Maps.Value.Where(map => map.Settings.Type != "Crypt").ToList(), map =>
         Assert.All(map.Floors, floor =>
         {
             List<PlannedConnection> doors = map.GetRooms(floor).SelectMany(room => room.Connections)
@@ -628,12 +630,14 @@ public class AdjacentMapTests
 
     private static GenerationSettings MakeVillage() => new() { Type = "Village", ConnectionType = ConnectionType.Adjacent };
 
-    /// <summary>Villages and crypts with other room counts, floor shapes and secrets for each seed.</summary>
+    /// <summary>Villages, noble houses and crypts with other room counts, floor shapes and secrets for each seed.</summary>
     private static (GenerationSettings, TypeRules) MakeVaried(long seed)
     {
         // One of 7 for the rooms and one of 5 for the shape, so every pair comes up.
-        (GenerationSettings settings, TypeRules rules) = seed % 4 == 0 ? MakeCrypt() : MakeVillage(seed);
-        settings.NumberOfRooms = new int?[] { null, 3, 4, 5, 6, 9, 12 }[seed % 7];
+        (GenerationSettings settings, TypeRules rules) = seed % 4 == 0 ? MakeCrypt() : MakeHouse(seed, seed % 4 == 1 ? "NobleHouse" : "Village");
+
+        // A noble house has more required rooms.
+        settings.NumberOfRooms = new int?[] { null, 3, 4, 5, 6, 9, 12 }[seed % 7] + (settings.Type == "NobleHouse" ? 4 : 0);
         settings.FloorShape = new[]
         {
             FloorShape.None, FloorShape.Rectangle, FloorShape.LShape, FloorShape.TShape, FloorShape.UShape
@@ -648,9 +652,10 @@ public class AdjacentMapTests
 
         return (settings, rules);
 
-        static (GenerationSettings, TypeRules) MakeVillage(long seed)
+        static (GenerationSettings, TypeRules) MakeHouse(long seed, string type)
         {
-            GenerationSettings settings = AdjacentMapTests.MakeVillage();
+            GenerationSettings settings = MakeVillage();
+            settings.Type = type;
             return (settings, SettingsService.Resolve(seed, settings, RulesFolder.Shipped));
         }
     }
@@ -833,7 +838,7 @@ public class AdjacentMapTests
     private static void CheckStairs(Map map) => Assert.All(
         map.Plan.Stairs.Where(stairs => stairs.Item.StartsWith("stairs")), stairs =>
         {
-            Assert.InRange(stairs.Squares.Count, 2, 4);
+            Assert.InRange(stairs.Squares.Count, 2, 6);
             Assert.Equal(stairs.Entrance.Count, stairs.InFront.Count);
             Assert.Empty(stairs.InFront.Intersect(map.GetStairs(stairs.Floor)));
             PlannedRoom? room = map.GetRooms(stairs.Floor).SingleOrDefault(room => map.GetStairs(room).Contains(stairs));

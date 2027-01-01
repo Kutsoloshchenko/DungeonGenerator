@@ -63,9 +63,10 @@ public sealed class TypeRules
 
     /// <summary>
     /// How much space the rooms of an upper floor should need, in percent of those on the floor below it. It is rolled for each
-    /// one. Upper floors are above ground and above the largest floor.
+    /// one. Upper floors are above ground and above the largest floor. A missing end is the same as the other one.
+    /// Empty means 60 to 90.
     /// </summary>
-    public IntRange UpperFloorSize { get; set; } = new() { Min = 60, Max = 90 };
+    public IntRange UpperFloorSize { get; set; } = new();
 
     /// <summary>
     /// The number of the largest floor. It sets the size of the map, and the other floors stay inside it.

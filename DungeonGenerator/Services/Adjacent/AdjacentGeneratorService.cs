@@ -60,7 +60,9 @@ internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : Flo
         }
 
         SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.Hallways, floor);
-        PlannedRoom hall = random.Pick(optional);
+
+        // A hall is large, so it replaces a large room. Otherwise, the floor could need more space than the one below it.
+        PlannedRoom hall = optional.MaxBy(room => rooms.GetSpace([room]))!;
         hall.Purpose = random.Pick(halls).Purpose;
         hall.Floor = floor;
 
