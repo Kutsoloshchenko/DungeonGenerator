@@ -26,6 +26,7 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
   - **Effect:** only extra wall. Every room can still be reached.
   - **Cause:** the wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened.
   - **Fix:** it goes away when `Corridor` is replaced.
+- **Floors that stick out:** an upper floor can stick out over the edge of the floor below it, if its rooms need more space at their smallest. In 1,000 maps each, this happened to 39 of 820 floors above floor 1 in `NobleHouse`, and to 64 of 462 in `Village`.
 - **Landings that stick out:** a landing for a ladder can look like a small tower beside the house. There were 10 in 300 default `Village` maps. Stairs no longer need one.
 - **Few stairs from floor 1 to floor 2:** 31% of the rolled stairs become a ladder in default `Village` maps, because floor 2 does not fit with them. Stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. What counts is how large floor 2 is compared to floor 1, not how large the floors are. Left as it is for villages, but large houses must keep their stairs, see "Planned for later" in "Stairs between floors" of the [spec](SPEC.md). On 2027-01-01, floors were sorted by size and the attic got its own floor, which helps: in 1,000 maps, 8 of 102 stairs from floor 1 to 2 are lost instead of 27. The table is older. Measured on 2026-12-31 in 4,000 maps for each case, and 2,000 for the last one:
 

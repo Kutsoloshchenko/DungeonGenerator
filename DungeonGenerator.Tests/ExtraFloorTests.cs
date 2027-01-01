@@ -1,3 +1,4 @@
+using System.Drawing;
 using Newtonsoft.Json;
 
 namespace DungeonGenerator.Tests;
@@ -118,6 +119,20 @@ public class ExtraFloorTests
         Assert.True(GetSpace(1) >= GetSpace(2) && GetSpace(2) >= GetSpace(3) && GetSpace(-1) >= GetSpace(-2));
 
         int GetSpace(int floor) => rooms.GetRooms(floor).Sum(room => RoomPiece.GetArea(RoomPiece.GetSmallest(rooms.GetRule(room))));
+    });
+
+    [Fact]
+    public void An_upper_floor_that_fits_over_the_one_below_does_not_stick_out() => Assert.All(Enumerable.Range(1, 40), seed =>
+    {
+        (MapPlan plan, _, _) = Plan(seed, rules => Get(rules, "Attic").Count.Min = 1, topFloor: 2);
+
+        for (int floor = 2; floor <= plan.TopFloor; floor++)
+        {
+            (Rectangle below, Rectangle upper) = (GetBounds(floor - 1), GetBounds(floor));
+            Assert.True(below.Contains(upper) || upper.Width > below.Width || upper.Height > below.Height);
+        }
+
+        Rectangle GetBounds(int floor) => SquareGeometry.GetBounds(plan.GetUsedSquares(floor));
     });
 
     private static RoomRules Get(TypeRules rules, string purpose) => rules.Rooms.Single(room => room.Purpose == purpose);

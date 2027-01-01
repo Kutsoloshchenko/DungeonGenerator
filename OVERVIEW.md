@@ -21,6 +21,7 @@ Your own `Objects.json` still works with your own type files, but without these 
 - **Rooms with `TopFloorOnly` now have an extra floor,** right above `TopFloor`. With `TopFloor` 2, an attic is on floor 3. Before, it was on floor 2, together with other rooms. So a map can have one more floor than you asked for, also if you set `TopFloor` yourself. Take the floors from the result, and not from your settings.
 - **New field `BottomFloorOnly` for rooms:** the same at the bottom, right below `BottomFloor`. Left out means `false`.
 - **Larger floors are closer to the largest floor,** because real houses get smaller further up. Floors only trade their rooms if all of them are allowed there.
+- **Upper floors stand on the floor below them,** and rarely stick out over its edge. Before, they only had to stay inside the largest floor.
 - **Other likes changed:** passable decorations and standing lights stay away from beds, standing lights also from single seats, couches from the dining table, and seats stand at a wall more often. In `Village`, a bedroom has at most one passable decoration.
 
 **Changed since version 0.10:**

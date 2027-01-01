@@ -922,6 +922,7 @@ It ends when there is no spare space left. If no room can grow any more, the flo
 - The largest floor never gets smaller than what any other floor needs with its rooms at their smallest. If the rooms of the largest floor do not fill that space, the rest becomes virtual rooms on `Adjacent` floors.
 - Other floors stay inside the largest one. They are a single rectangle, apart from a landing at their edge and parts that were cut off. A floor with stairs lies in the same corner as its neighbor. Where a floor with a ladder lies is decided when it gets the ladder.
 - Stairs hold a floor in a corner of its neighbor. If the neighbor is not the largest floor, the floor can only be larger than it on a side where the neighbor's own stairs are at the same side of the house. Otherwise it would stick out of the largest floor.
+- A floor above the largest one does not grow past the floor below it, so that it does not stick out over its edge. It is only larger if its rooms need that at their smallest.
 - Rooms grow by moving the cuts between them (see "Layouts"), not one by one. So rooms never run into each other, and growing cannot fail.
 - On a `Corridor` floor that is the largest, a coverage is rolled from `RoomCoverage`. The floor stops shrinking once its rooms cover that much.
 
@@ -1281,7 +1282,7 @@ These drawings are the ones that are used and tested. A type file can have other
 1. **Choose the place,** before any room is placed: a corner of the house, one of its two walls, and a distance along that wall. Turning stairs have no distance. If a floor has stairs up and down, the second ones are usually at the other end of the same wall, and otherwise at the other wall of the same corner.
 2. **Place the rooms around it:** the stairs stand in an open room with `AllowStairs` if the floor has one, and that room gets the corner. Otherwise they stand in the hallway, which then runs along that wall. A floor with neither gets a stairwell: a hallway only as wide as the stairs need, along that side of the floor. It is not a room and does not count towards `NumberOfRooms`. There is always a way past the stairs.
 3. **If the rooms do not fit,** see "Placing the rooms". The stairs move, and then become a ladder.
-4. **Link the floors:** the largest floor is done first, then the floors above it going up, then the floors below it going down. Each new floor is moved so that its corner is over the one of the floor before it.
+4. **Link the floors:** the largest floor is done first, then the floors above it going up, then the floors below it going down. Each new floor is moved so that its corner is over the one of the floor before it. With a ladder, an upper floor goes where it sticks out the least over the edge of the floor below it, which is nearly always not at all.
 5. **Make them wider:** stairs with `Width` 2 get their second row if both floors still work with it. Otherwise they stay 1 wide.
 
 **With `StairRooms`,** steps 1 and 2 are different. All drawings work in a stair room.

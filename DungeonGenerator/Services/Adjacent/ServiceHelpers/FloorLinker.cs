@@ -88,28 +88,37 @@ internal sealed class FloorLinker(long seed, TypeRules rules, MapDraft map, Floo
             from place in getPlaces(moving.Mirror(isMirrored, isUpsideDown), floor)
             select new MirroredPlace(isMirrored, isUpsideDown, place));
 
-        foreach (LinkPlace neighborPlace in neighborPlaces)
-        {
-            foreach ((bool isMirrored, bool isUpsideDown, LinkPlace movingPlace) in movingPlaces)
-            {
-                Size move = new Size(neighborPlace.Square) - new Size(movingPlace.Square);
+        List<(LinkPlace Neighbor, MirroredPlace Moving, Size Move)> ways = (
+            from neighborPlace in neighborPlaces
+            from movingPlace in movingPlaces
+            let move = new Size(neighborPlace.Square) - new Size(movingPlace.Place.Square)
+            where stack.Space.Contains(Move(moving.Bounds, move))
+            select (neighborPlace, movingPlace, move)).ToList();
 
-                if (stack.Space.Contains(Move(moving.Bounds, move))
-                    && HasSpaceForLanding(neighborPlace, movingPlace, move)
-                    && neighborPlace.Layout.Value is { } neighborLayout && movingPlace.Layout.Value is { } movingLayout)
-                {
-                    PlacedLink ladder = PlacedLink.MakeLadder(neighborPlace.Square);
-                    stack.Layouts[_neighbor] = neighborLayout.AddLink(_lower, ladder);
-                    stack.Layouts[floor] = movingLayout.Move(move).AddLink(_lower, ladder);
-                    MirrorOuterFloors(isMirrored, isUpsideDown);
-                    return true;
-                }
+        foreach ((LinkPlace neighborPlace, MirroredPlace movingPlace, Size move) in
+            ways.OrderBy(way => GetSpaceOutside(Move(moving.Bounds, way.Move), neighbor.Bounds)))
+        {
+            if (HasSpaceForLanding(neighborPlace, movingPlace.Place, move)
+                && neighborPlace.Layout.Value is { } neighborLayout && movingPlace.Place.Layout.Value is { } movingLayout)
+            {
+                PlacedLink ladder = PlacedLink.MakeLadder(neighborPlace.Square);
+                stack.Layouts[_neighbor] = neighborLayout.AddLink(_lower, ladder);
+                stack.Layouts[floor] = movingLayout.Move(move).AddLink(_lower, ladder);
+                MirrorOuterFloors(movingPlace.IsMirrored, movingPlace.IsUpsideDown);
+                return true;
             }
         }
 
         return false;
 
         List<T> Shuffle<T>(IEnumerable<T> places) => places.OrderBy(_ => _random.NextUInt64()).ToList();
+    }
+
+    /// <summary>How much of an upper floor would stick out over the edge of the one below it. Underground it does not matter.</summary>
+    private int GetSpaceOutside(Rectangle upper, Rectangle below)
+    {
+        Rectangle over = Rectangle.Intersect(upper, below);
+        return floor < map.LargestFloor ? 0 : (upper.Width * upper.Height) - (over.Width * over.Height);
     }
 
     /// <summary>Mirrors the floors behind this one too, so that they still have their stairs in the same corner.</summary>
