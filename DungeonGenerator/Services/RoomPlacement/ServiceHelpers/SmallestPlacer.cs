@@ -243,7 +243,8 @@ internal sealed class SmallestPlacer(
     }
 
     /// <summary>
-    /// The cut that leaves the least space over the ranges of the rooms. Rooms that share walls can need that.
+    /// The cut that leaves the least space over the ranges of the rooms, which can need that if they share walls. What sticks
+    /// out over the edge of the floor below counts as much.
     /// </summary>
     /// <param name="spaceIndex">
     /// Which space inside the largest floor this one goes in, which can make that one larger. Not used by the largest floor.
@@ -286,13 +287,17 @@ internal sealed class SmallestPlacer(
         return canReachBest || !map.GetGenerator(floor).SharesWalls ? best : null;
     }
 
-    /// <summary>The space over the ranges of the rooms, also on the largest floor once this one is inside it.</summary>
+    /// <summary>
+    /// The space over the ranges of the rooms, also on the largest floor once this one is inside it, and what sticks out over the
+    /// edge of the floor below.
+    /// </summary>
     private int GetTotalExcess(FloorDraft draft, int floor, int spaceIndex)
     {
         int excess = map.GetExcess(draft, floor);
         return floor == map.LargestFloor
             ? excess
-            : excess + map.GetExcess(map.Largest, map.LargestFloor, SpaceNeed.ForFloor(spaceIndex, draft.GetNeededSize()));
+            : excess + map.GetSpaceOutside(draft, floor)
+                + map.GetExcess(map.Largest, map.LargestFloor, SpaceNeed.ForFloor(spaceIndex, draft.GetNeededSize()));
     }
 
     /// <summary>Whether all rooms can be reached at the smallest size, also on the largest floor with this one inside it.</summary>

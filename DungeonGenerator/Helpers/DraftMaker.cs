@@ -115,20 +115,21 @@ internal sealed class DraftMaker(long seed, TypeRules rules, MapDraft map)
                 continue;
             }
 
-            // The one that leaves the least space over, and then the one that keeps the largest floor as small as possible.
+            // The one that leaves the least space over and sticks out the least, and then the one that keeps the largest floor as small as possible.
             SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.SmallestLayout, floor * CutTries + index);
             FloorPiece chosen = PickSmallest(random, fitting, option =>
             {
                 SpaceNeed need = SpaceNeed.ForFloor(spaceIndex, option.Size);
                 Size needed = map.Largest.GetNeededSize(need);
-                return (map.GetExcess(MakeDraft(option), floor) + map.GetExcess(map.Largest, map.LargestFloor, need),
-                    needed.Width * needed.Height);
+                FloorDraft draft = MakeDraft(option);
+                return (map.GetExcess(draft, floor) + map.GetSpaceOutside(draft, floor)
+                    + map.GetExcess(map.Largest, map.LargestFloor, need), needed.Width * needed.Height);
             });
-            FloorDraft draft = MakeDraft(chosen);
+            FloorDraft made = MakeDraft(chosen);
 
-            if (WorksAt(draft, floor, space))
+            if (WorksAt(made, floor, space))
             {
-                yield return draft;
+                yield return made;
             }
 
             FloorDraft MakeDraft(FloorPiece piece) => new(GetOutlineSeed(index), FloorShape.Rectangle, rooms, [piece]);

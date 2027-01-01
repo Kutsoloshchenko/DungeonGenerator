@@ -171,6 +171,21 @@ internal sealed class MapDraft
         ? draft.GetExcess(Rules, GetSmallestSize(draft, floor, more))
         : 0;
 
+    /// <summary>
+    /// How many squares of an upper floor stick out over the edge of the floor below it, with both at their smallest and in the
+    /// same corner. Always 0 for other floors, and where floors have corridors.
+    /// </summary>
+    public int GetSpaceOutside(FloorDraft draft, int floor)
+    {
+        if (floor <= LargestFloor || !GetGenerator(floor).SharesWalls)
+        {
+            return 0;
+        }
+
+        (Size upper, Size below) = (draft.GetNeededSize(), Drafts[GetNeighbor(floor)].GetNeededSize());
+        return (upper.Width * upper.Height) - (Math.Min(upper.Width, below.Width) * Math.Min(upper.Height, below.Height));
+    }
+
     public Size GetSmallestSize(FloorDraft draft, int floor, params SpaceNeed[] more) =>
         KeepProportions(floor, draft.GetNeededSize(more), StartSize);
 }
