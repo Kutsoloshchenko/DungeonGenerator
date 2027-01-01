@@ -39,7 +39,7 @@ internal sealed class AdjacentGeneratorService(long seed, TypeRules rules) : Flo
     public override void AddHall(MapRooms rooms, int floor)
     {
         // The splitter adds the hallway when it cuts the floor.
-        if (rules.PreferHallways && _splitter.HasHallways)
+        if (_splitter.PrefersHallways)
         {
             return;
         }

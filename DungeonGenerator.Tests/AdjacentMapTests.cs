@@ -297,12 +297,14 @@ public class AdjacentMapTests
 
     /// <remarks>One floor with an open room, so only the number of rooms can make it need a way through.</remarks>
     [Theory]
-    [InlineData(true, 4, 0, 0)]
-    [InlineData(true, 5, 1, 0)]
-    [InlineData(false, 4, 0, 0)]
-    [InlineData(false, 5, 0, 1)]
+    [InlineData(true, 4, false, 0, 0)]
+    [InlineData(true, 5, false, 1, 0)]
+    [InlineData(true, 5, true, 1, 1)]
+    [InlineData(false, 4, false, 0, 0)]
+    [InlineData(false, 5, false, 0, 1)]
+    [InlineData(false, 5, true, 0, 1)]
     public void A_floor_with_enough_rooms_gets_the_hallway_or_hall_its_type_prefers(
-        bool prefersHallways, int rooms, int hallways, int halls)
+        bool prefersHallways, int rooms, bool needsHall, int hallways, int halls)
     {
         Check(PlanAll(20, Make), map =>
         {
@@ -319,6 +321,7 @@ public class AdjacentMapTests
 
             // A hall is never picked like any other room, so one was added on purpose. An attic would need a second floor.
             rules.Rooms.Where(rule => rule.IsHall || rule.TopFloorOnly).ToList().ForEach(rule => rule.Weight = 0);
+            rules.Rooms.Single(rule => rule.IsHall).Count.Min = needsHall ? 1 : null;
             return (settings, rules);
         }
     }

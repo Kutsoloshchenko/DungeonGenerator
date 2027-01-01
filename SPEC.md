@@ -460,7 +460,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `CorridorWidth` | Range for how wide corridors are, without walls. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
 | `HallwayWidth` | Range for how wide hallways are, without walls. At least 2. A hallway with stairs in it is made wide enough for them. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
-| `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall; left out means room count alone never adds one. Dead ends can still require one (section 10) |
+| `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall, and with `PreferHallways` always a hallway; left out means room count alone never adds one. Dead ends can still require one (section 10) |
 | `BottomFloor`, `TopFloor` | Ranges for the lowest and the highest normal floor. Extra floors are not counted |
 | `LargestFloorLevel` | The number of the largest floor (section 10). 0 if left out |
 | `LengthToWidth` | How many times longer than wide a rolled map is, whichever side is longer. A missing end means no limit |
@@ -764,7 +764,7 @@ A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms a
 - **Sizes:** each room of Village is at least 1 larger in every direction, apart from the SecretRoom.
 - **Beds:** one for each Bedroom, mostly double or giant. ServantBedrooms have only single beds.
 - **Ways in:** `double_door`, with 1 or 2 extra ones.
-- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. Stairs stand in rooms of their own (`StairRooms`). A ladder is still used where stairs do not fit, which happened to 9 stairs in 1,000 houses. See "Stairs in large houses" in section 10.
+- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. Stairs stand in rooms of their own (`StairRooms`). A ladder is still used where stairs do not fit, which happened to 3 stairs in 1,000 houses. See "Stairs in large houses" in section 10.
 - **Ladders:** Cellar and Attic have `PrefersLadder`. An attic always gets one, because it has a floor of its own. A cellar did not in any of 1,000 houses, because there was always a bedroom on its floor too.
 
 #### Crypt (later)
@@ -946,7 +946,7 @@ The extra decoys and rooms come on top of the numbers that were set or rolled, a
 
 An `Adjacent` floor needs one of them in any of these cases:
 
-- It has at least `MinRoomsForHallway` rooms and no hall yet.
+- It has at least `MinRoomsForHallway` rooms. If the type prefers halls, a hall that is already there is enough. Otherwise the floor gets a hallway as well, because many dead ends do not fit around the open rooms alone.
 - It has two or more dead ends and no room with `PassThrough`, even if it has fewer rooms than that. An upper floor with only two bedrooms is an example.
 - Its only normal room is a dead end between two stair rooms. This floor always gets a hallway, if the type has any, so that nobody has to cross a bedroom to get further up. With only one stair room, it gets none.
 
@@ -1049,7 +1049,7 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - **Extra ways in:** after that, floor 0 gets as many more doors that lead outside as `ExtraEntrances` rolls, for example a back door. Each is in a random room or hallway that has `CanHaveExtraEntrance` and no door outside yet. It faces another direction than all other doors outside, so there are never more than four. It uses the `Doors` of the type, like the first one, and never stands beside another door. If no place is left, there are fewer, with a warning if that is less than `Min`. Only the type file decides which rooms can have one.
 - Outside means empty space connected to the edge of the map. A closed gap between rooms is not outside, so walls facing it are not outside walls.
 - A dead end has exactly one door. The way into the map and secret doors do not count towards this. A dead end that is alone on its floor needs no door, because it is reached by its ladder. If the floor has a landing, the room has a door to it.
-- On an `Adjacent` floor, two open rooms that share a wall and have no door between them yet get an extra one half of the time, so there can be loops.
+- On an `Adjacent` floor, two open rooms or hallways that share a wall and have no door between them yet get an extra one half of the time, so there can be loops. Stair rooms count as hallways here.
 
 **Kind of door:** each door is rolled from the door lists in the type file. A room or hallway without its own list uses the `Doors` of the type.
 
@@ -1323,19 +1323,18 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2Ã
 | Stairs | Became a ladder |
 |---|---|
 | To the floor below floor 0 | 0 of 479 |
-| From floor 0 to 1 | 7 of 1,000 |
-| From floor 1 to 2 | 2 of 513 |
+| From floor 0 to 1 | 2 of 1,000 |
+| From floor 1 to 2 | 1 of 513 |
 
 The ladders to attics are not counted here, because they are wanted: 112 from floor 1 to 2, and 134 from floor 2 to 3.
 
-1. **Stair rooms (built).** See "With `StairRooms`" above. Of 988 floors with two stairs, 168 have them at the same side: 99 of 477 on floor 0, and 69 of 511 on floor 1.
-   - **On floor 0,** most of the others are in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
+1. **Stair rooms (built).** See "With `StairRooms`" above. Of 512 floors 1 with two stairs, 62 have them at the same side.
+   - **On floor 0,** this is mostly in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
    - **On floor 1,** they can be at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side. It is more common if floor 1 has a single closed room with a hallway beside it. See `KNOWN_ISSUES.md`.
-   - **The last 7 ladders from floor 0 to 1** have one main cause: floor 1 mostly has 7 or 8 rooms and only its hall is open.
 2. **Spiral stairs** of 2Ã—2, which fit in a smaller and square room. Both floors use the same four squares, but each floor can turn them freely. Going clockwise, the last step up comes just before the entrance, and the last step down just after it, so that the spiral always winds the same way. So a floor in the middle can have both in the same four squares. Order then: opposite corners, a spiral there, one spiral that all floors share, a ladder. Sometimes, by weight, the shared one is chosen from the start.
 3. **A hall in the middle with grand stairs** from floor 0 to 1, 3 or more wide. Closed rooms are on both sides of it. The floor above is moved so that its hall is over the one below. The stairs further up, and those down from floor 0, are in stair rooms.
 
-Villages have no stair rooms. They lost 30 stairs in 1,000 maps.
+Villages have no stair rooms. They lost 26 stairs in 1,000 maps.
 
 ### Randomness
 

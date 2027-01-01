@@ -51,7 +51,7 @@ public sealed class TypeRules
 
     /// <summary>
     /// An adjacent floor with at least this many rooms gets a hallway or hall. Null means room count alone never adds one.
-    /// A floor that dead ends would block gets one either way.
+    /// A floor that dead ends would block gets one either way. With PreferHallways, it is a hallway even if there is a hall.
     /// </summary>
     public int? MinRoomsForHallway { get; set; }
 

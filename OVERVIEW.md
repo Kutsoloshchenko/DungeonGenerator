@@ -22,6 +22,8 @@ Your own `Objects.json` still works with your own type files, but without these 
 - **New field `BottomFloorOnly` for rooms:** the same at the bottom, right below `BottomFloor`. Left out means `false`.
 - **Larger floors are closer to the largest floor,** because real houses get smaller further up. Floors only trade their rooms if all of them are allowed there.
 - **Upper floors stand on the floor below them,** and rarely stick out over its edge. Before, they only had to stay inside the largest floor.
+- **A busy floor gets a hallway even if it has a hall.** This is for types with `PreferHallways`, on floors with at least `MinRoomsForHallway` rooms. Before, the hall took the place of the hallway.
+- **More doors:** open rooms can get an extra door to a hallway too, so there is more often a second way around. Before, this was only between two rooms. Dead ends still have one door.
 - **Other likes changed:** passable decorations and standing lights stay away from beds, standing lights also from single seats, couches from the dining table, and seats stand at a wall more often. In `Village`, a bedroom has at most one passable decoration.
 
 **Changed since version 0.10:**
@@ -230,7 +232,7 @@ A small type that works with today's version:
 |---|---|
 | `NumberOfRooms` | Groups of room counts. A group is picked by weight, then a number inside it |
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
-| `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
+| `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`), even if it has a hall, or a hall (`false`) |
 | `FloorLinks`, `LargestFloorLinks` | The kinds of stairs and ladders between floors (see [Stairs](#stairs)). `LargestFloorLinks` is for the way up from the largest floor, and can be left out |
 | `StairRooms` | `true` puts stairs in small closed rooms of their own, in the corners of the house. This suits large houses, where stairs in the hallway often do not fit. Left out means `false` |
 | `Windows` | The kinds of windows this type uses. Empty means none |
