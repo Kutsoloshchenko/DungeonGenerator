@@ -27,7 +27,7 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
   - **Cause:** the wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened.
   - **Fix:** it goes away when `Corridor` is replaced.
 - **Landings that stick out:** a landing for a ladder can look like a small tower beside the house. There were 10 in 300 default `Village` maps. Stairs no longer need one.
-- **Few stairs from floor 1 to floor 2:** 31% of the rolled stairs become a ladder in default `Village` maps, because floor 2 does not fit with them. Stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. What counts is how large floor 2 is compared to floor 1, not how large the floors are. Left as it is for villages, but large houses must keep their stairs, see "Planned for later" in "Stairs between floors" of the [spec](SPEC.md). Measured on 2026-12-31 in 4,000 maps for each case, and 2,000 for the last one:
+- **Few stairs from floor 1 to floor 2:** 31% of the rolled stairs become a ladder in default `Village` maps, because floor 2 does not fit with them. Stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. What counts is how large floor 2 is compared to floor 1, not how large the floors are. Left as it is for villages, but large houses must keep their stairs, see "Planned for later" in "Stairs between floors" of the [spec](SPEC.md). On 2027-01-01, floors were sorted by size and the attic got its own floor, which helps: in 1,000 maps, 8 of 102 stairs from floor 1 to 2 are lost instead of 27. The table is older. Measured on 2026-12-31 in 4,000 maps for each case, and 2,000 for the last one:
 
   | Case | Lost from floor 1 to 2 | Lost from floor 0 to 1 |
   |---|---|---|
@@ -69,7 +69,7 @@ None of these change what the library does.
 - `FloorStack`: `Space` means something else than in `FloorLayout`, and the `Area` property has the same name as the `Area` type.
 - `FloorGenerators` and `SettingsCheck` contain the same check of a room's floors. It could be one method on `RoomRules`.
 - `SettingsService` and `SettingsCheck` both check for too few rooms.
-- `FloorGenerators.FindForHiddenFloors` is only used by `RoomChoice`, and could move there.
+- `FloorGenerators.FindForExtraFloors` is only used by `RoomChoice`, and could move there.
 - `AdjacentGrower` takes `GrowTries` from a helper of another service. The number belongs in shared code.
 - `AdjacentSplitter`: the arguments of `MakeLShape(room, corner, true, true, false)` should be named.
 - The sort by `Y` and then `X` is written out six times.

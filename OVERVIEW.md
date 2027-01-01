@@ -18,6 +18,9 @@ Your own `Objects.json` still works with your own type files, but without these 
 - **New like `middle`:** 1 in the middle of the room, and less towards its walls. `dining_surface`, `centerpiece` and `ceiling_light` have it. A `ceiling_light` that likes `middle` hangs there, or the room gets another light. In a room with an even size there are two middle squares, so it can be half a square off. To keep the old behavior, leave `middle` out. A negative `middle` is ignored: to keep something away from the middle, let it like `wall`.
 - **New field `StairRooms` for type files:** with `true`, stairs on `Adjacent` floors stand in a small closed room of their own, in a corner of the house. The next stairs are in the opposite corner if possible, so players have to cross the floor. In the result, such a room is a hallway. `NobleHouse` uses it, `Village` does not. Left out means `false`, and nothing changes.
 - **New field `PrefersLadder` for rooms:** if all rooms of a floor have it, secret rooms not counted, that floor gets a ladder instead of stairs. Left out means `false`.
+- **Rooms with `TopFloorOnly` now have an extra floor,** right above `TopFloor`. With `TopFloor` 2, an attic is on floor 3. Before, it was on floor 2, together with other rooms. So a map can have one more floor than you asked for, also if you set `TopFloor` yourself. Take the floors from the result, and not from your settings.
+- **New field `BottomFloorOnly` for rooms:** the same at the bottom, right below `BottomFloor`. Left out means `false`.
+- **Larger floors are closer to the largest floor,** because real houses get smaller further up. Floors only trade their rooms if all of them are allowed there.
 - **Other likes changed:** passable decorations and standing lights stay away from beds, standing lights also from single seats, couches from the dining table, and seats stand at a wall more often. In `Village`, a bedroom has at most one passable decoration.
 
 **Changed since version 0.10:**
@@ -129,6 +132,7 @@ All settings, with their "not set" values:
 
 - One square is 5×5 ft, and all sizes are in squares, **without walls**. A wall is a line with no width of its own, so a 7×9 room has 7×9 usable squares. This is true for rooms, hallways, corridors and the whole map (see [Walls](#walls)).
 - `NumberOfRooms` is for all floors together. Floor 0 is the ground floor, and negative floors are underground.
+- `BottomFloor` and `TopFloor` only count normal floors. A map can have one extra floor above `TopFloor`, such as an attic, and one below `BottomFloor`, also if you set them yourself. To get no attic, leave it out of your type file.
 - `HiddenFloors` lists floors that only hold a secret room, such as a secret cellar. They are the floor just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none.
 - `SecretExit` adds a hidden floor below all others, with one secret room. In its wall is a `secret_exit`, which leads to no room. It marks where the next location starts, such as a cave below a witch's house. There is always exactly one, on the lowest floor.
 - `NumberOfFloorSecrets` and `NumberOfWallSecrets` are the secret niches of the whole map (see [Secret niches](#secret-niches)).
@@ -240,7 +244,8 @@ A small type that works with today's version:
 | `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it, and with `StairRooms` it is not used |
 | `PrefersLadder` | A ladder suits this room better than stairs, such as a cellar. Only a floor where all rooms have it gets a ladder for this reason. Left out means `false` |
 | `IsHall` | A large room with no special use. A floor that needs a way through can get one |
-| `MaxPerFloor`, `TopFloorOnly` | Limits for where a room can be |
+| `MaxPerFloor` | How many of this room one floor can have |
+| `TopFloorOnly`, `BottomFloorOnly` | The room is always at the very top or bottom, such as an attic. All such rooms share one extra floor, right above `TopFloor` or right below `BottomFloor`. Left out means `false` |
 | `IsSecret` | The secret room of this type. Its size is also used for decoys |
 | `ShortSide`, `LongSide` | The size range, without walls |
 | `MinArmWidth` | How wide each arm of an L-shaped room is at least, without walls |
@@ -511,7 +516,7 @@ There are two kinds of layout. One map can use both, such as a house with caves 
 
 `Corridor` will be replaced by a new layout for wild places, with a new name. Please do not build on its details yet.
 
-**If the rooms do not fit,** you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. In a test with maps of at most 14 x 12 squares, this happened to 185 of 600 villages. Without a set size, it happened to none. Leave the size out if you do not need a certain one.
+**If the rooms do not fit,** you get an error, so a small map size you set yourself can fail. Rooms are never dropped quietly. Only an optional room with `TopFloorOnly` or `BottomFloorOnly` can be left out, and then you get a warning. In a test with maps of at most 14 x 12 squares, this happened to 185 of 600 villages. Without a set size, it happened to none. Leave the size out if you do not need a certain one.
 
 On `Adjacent` floors:
 
@@ -967,6 +972,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Count": { "Min": 0, "Max": 1 },
       "OnFloors": { "Min": 1 },
       "TopFloorOnly": true,
+      "PrefersLadder": true,
       "Weight": 2,
       "PassThrough": false,
       "ShortSide": { "Min": 5, "Max": 8 },

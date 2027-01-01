@@ -43,11 +43,14 @@ public class StairRoomTests
     {
         Assert.Empty(ChooseStairs(seed, rules => rules.Rooms.ForEach(room => room.PrefersLadder = true)));
 
-        // One other room is enough for stairs. Every house has bedrooms on its upper floors, so only the floor below floor 0 is left.
+        // One other room is enough for stairs. Every house has bedrooms on its normal upper floors, so an attic above them and the
+        // floor below floor 0 are left.
         Dictionary<int, StairsSpot> stairs = ChooseStairs(seed, rules =>
-            rules.Rooms.ForEach(room => room.PrefersLadder = room.Purpose == "ServantBedroom" || room.OnFloors.Max < 0));
+            rules.Rooms.ForEach(room =>
+                room.PrefersLadder = room.TopFloorOnly || room.Purpose == "ServantBedroom" || room.OnFloors.Max < 0));
         Assert.Contains(0, stairs.Keys);
         Assert.DoesNotContain(-1, stairs.Keys);
+        Assert.DoesNotContain(2, stairs.Keys);
     });
 
     private static (GenerationSettings, TypeRules) Resolve(long seed)

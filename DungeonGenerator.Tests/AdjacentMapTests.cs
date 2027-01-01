@@ -181,8 +181,7 @@ public class AdjacentMapTests
             RoomRules rule = map.Rules.GetRoom(room.Purpose);
             Assert.False(room.Floor < rule.OnFloors.Min || room.Floor > rule.OnFloors.Max);
 
-            // A hidden floor does not count as the top floor.
-            Assert.True(!rule.TopFloorOnly || room.Floor == map.Settings.TopFloor);
+            Assert.Equal(rule.TopFloorOnly, !room.IsSecret && room.Floor == map.Settings.TopFloor + 1);
             Assert.False(CountOnFloor(map, room) > rule.MaxPerFloor);
         }));
 
@@ -318,8 +317,8 @@ public class AdjacentMapTests
             TypeRules rules = SettingsService.Resolve(seed, settings, RulesFolder.Shipped);
             (rules.PreferHallways, rules.MinRoomsForHallway) = (prefersHallways, 5);
 
-            // Never picked like any other room, so a hall was added on purpose.
-            rules.Rooms.Where(rule => rule.IsHall).ToList().ForEach(rule => rule.Weight = 0);
+            // A hall is never picked like any other room, so one was added on purpose. An attic would need a second floor.
+            rules.Rooms.Where(rule => rule.IsHall || rule.TopFloorOnly).ToList().ForEach(rule => rule.Weight = 0);
             return (settings, rules);
         }
     }
