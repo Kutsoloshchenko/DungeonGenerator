@@ -760,7 +760,7 @@ Rugs by room, with the weights of each number and each kind. Kitchen, Cellar, At
 
 A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms and `TopFloor` 1 to 2. Only the type file differs, there is no code for it.
 
-- **More rooms:** Lounge, Library, Study and Office are optional. There are 1 to 3 ServantBedrooms, which can also be underground. A DiningRoom is required.
+- **More rooms:** Lounge, Library, Study and Office are optional, on any floor from 0 up. There are 1 to 3 ServantBedrooms, which can also be underground. A DiningRoom is required.
 - **Sizes:** each room of Village is at least 1 larger in every direction, apart from the SecretRoom.
 - **Beds:** one for each Bedroom, mostly double or giant. ServantBedrooms have only single beds.
 - **Ways in:** `double_door`, with 1 or 2 extra ones.
@@ -1326,9 +1326,9 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2Ã
 
 The ladders to attics are not counted here, because they are wanted: 112 from floor 1 to 2, and 134 from floor 2 to 3.
 
-1. **Stair rooms (built).** See "With `StairRooms`" above. Floors -1, 0, 1 and 2 got 18%, 6%, 12% and 7% larger on average. Of 987 floors with two stairs, 179 have them at the same side: 97 of 476 on floor 0, and 82 of 511 on floor 1. Before the floors were sorted, it was 172 of 501 on floor 1.
+1. **Stair rooms (built).** See "With `StairRooms`" above. Floors -1, 0, 1 and 2 got 18%, 6%, 12% and 7% larger on average. Of 987 floors with two stairs, 179 have them at the same side: 97 of 476 on floor 0, and 82 of 511 on floor 1. Before the floors were sorted, it was 172 of 501 on floor 1. Since Library, Lounge and Office can be on every floor from 0 up, it is 63 of 511 there, with 7 lost stairs from floor 0 to 1 and 2 from floor 1 to 2.
    - **On floor 0,** most of the others are in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
-   - **On floor 1,** about half of them are at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side. The two floors could not trade, because floor 1 has a Library, Lounge or Office, which are not allowed on floor 2.
+   - **On floor 1,** they can be at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side.
    - **The last 8 ladders from floor 0 to 1** have one main cause: floor 1 mostly has 7 or 8 rooms and only its hall is open.
 2. **Spiral stairs** of 2Ã—2, which fit in a smaller and square room. Both floors use the same four squares, but each floor can turn them freely. Going clockwise, the last step up comes just before the entrance, and the last step down just after it, so that the spiral always winds the same way. So a floor in the middle can have both in the same four squares. Order then: opposite corners, a spiral there, one spiral that all floors share, a ladder. Sometimes, by weight, the shared one is chosen from the start.
 3. **A hall in the middle with grand stairs** from floor 0 to 1, 3 or more wide. Closed rooms are on both sides of it. The floor above is moved so that its hall is over the one below. The stairs further up, and those down from floor 0, are in stair rooms.

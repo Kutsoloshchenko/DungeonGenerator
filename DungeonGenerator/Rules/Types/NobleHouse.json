@@ -303,7 +303,7 @@
     {
       "Purpose": "Lounge",
       "Count": { "Min": 0, "Max": 1 },
-      "OnFloors": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0 },
       "Weight": 3,
       "PassThrough": true,
       "CanHaveExtraEntrance": true,
@@ -357,7 +357,7 @@
       // The storage is for the bookshelves.
       "Purpose": "Library",
       "Count": { "Min": 0, "Max": 1 },
-      "OnFloors": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0 },
       "Weight": 3,
       "PassThrough": false,
       "ShortSide": { "Min": 6, "Max": 9 },
@@ -455,7 +455,7 @@
       // Where the owner does business and receives people. The first table is the desk, with chairs for visitors.
       "Purpose": "Office",
       "Count": { "Min": 0, "Max": 1 },
-      "OnFloors": { "Min": 0, "Max": 1 },
+      "OnFloors": { "Min": 0 },
       "Weight": 3,
       "PassThrough": false,
       "ShortSide": { "Min": 5, "Max": 8 },
