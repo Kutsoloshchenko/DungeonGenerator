@@ -105,6 +105,27 @@ public class ExtraFloorTests
     });
 
     [Fact]
+    public void A_required_room_on_a_floor_that_has_to_be_hidden_is_an_error()
+    {
+        GenerationSettings settings = new() { Type = "Village", TopFloor = 1, HiddenFloors = [2] };
+        ArgumentException error = Assert.Throws<ArgumentException>(
+            () => Plan(1, rules => Get(rules, "Attic").Count.Min = 1, settings));
+        Assert.Contains("Attic is required", error.Message);
+    }
+
+    [Fact]
+    public void A_house_can_have_an_attic_and_a_secret_exit() => Assert.All(Enumerable.Range(1, 15), seed =>
+    {
+        GenerationSettings settings = new() { Type = "Village", SecretExit = true };
+        (MapPlan plan, _, _) = Plan(seed, rules => Get(rules, "Attic").Count.Min = 1, settings);
+
+        Assert.Equal(plan.TopFloor, Assert.Single(plan.Rooms, room => room.Purpose == "Attic").Floor);
+        PlannedRoom exit = Assert.Single(plan.Rooms, room => room.Connections.Exists(door => door.Door == "secret_exit"));
+        Assert.True(exit.IsSecret);
+        Assert.Equal(plan.BottomFloor, exit.Floor);
+    });
+
+    [Fact]
     public void Floors_need_less_space_further_from_the_largest_one() => Assert.All(Enumerable.Range(1, 20), seed =>
     {
         TypeRules rules = TestFloors.MadeUpRules();
@@ -122,17 +143,22 @@ public class ExtraFloorTests
     });
 
     [Fact]
-    public void An_upper_floor_that_fits_over_the_one_below_does_not_stick_out() => Assert.All(Enumerable.Range(1, 40), seed =>
+    public void An_upper_floor_only_sticks_out_if_it_is_too_large() => Assert.All(Enumerable.Range(1, 40), seed =>
     {
         (MapPlan plan, _, _) = Plan(seed, rules => Get(rules, "Attic").Count.Min = 1, topFloor: 2);
 
         for (int floor = 2; floor <= plan.TopFloor; floor++)
         {
             (Rectangle below, Rectangle upper) = (GetBounds(floor - 1), GetBounds(floor));
-            Assert.True(below.Contains(upper) || upper.Width > below.Width || upper.Height > below.Height);
+            Size turned = new(upper.Height, upper.Width);
+
+            // Stairs can keep a floor from being turned. An attic has a ladder, so it always can.
+            Assert.True(below.Contains(upper) || !(Fits(upper.Size, below.Size) || (floor == plan.TopFloor && Fits(turned, below.Size))));
         }
 
         Rectangle GetBounds(int floor) => SquareGeometry.GetBounds(plan.GetUsedSquares(floor));
+
+        static bool Fits(Size upper, Size below) => upper.Width <= below.Width && upper.Height <= below.Height;
     });
 
     private static RoomRules Get(TypeRules rules, string purpose) => rules.Rooms.Single(room => room.Purpose == purpose);

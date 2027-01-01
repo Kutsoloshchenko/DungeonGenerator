@@ -28,6 +28,7 @@ public class StairRoomTests
         }
     });
 
+    /// <summary>Before the rooms are placed. Later, the stairs can move.</summary>
     [Fact]
     public void The_next_stairs_start_in_the_opposite_corner() => Assert.All(Enumerable.Range(1, 40), seed =>
     {
@@ -36,6 +37,66 @@ public class StairRoomTests
         Assert.Contains(0, stairs.Keys);
         Assert.All(stairs.Where(pair => stairs.ContainsKey(pair.Key + 1)),
             pair => Assert.Equal(pair.Value.Corner.Opposite, stairs[pair.Key + 1].Corner));
+    });
+
+    [Fact]
+    public void Most_stairs_of_a_finished_floor_are_in_opposite_corners()
+    {
+        List<HouseCorner[]> pairs = Enumerable.Range(1, 40)
+            .Select(seed => Plan(seed, new() { TopFloor = 2, NumberOfRooms = 12, HiddenFloors = [] }))
+            .Select(plan => plan.GetStairs(1).Where(stairs => stairs.Item.StartsWith("stairs"))
+                .Select(stairs => GetCorner(plan, stairs)).ToArray())
+            .Where(corners => corners.Length == 2).ToList();
+
+        // They can move to another corner if the rooms do not fit, but never to the same one.
+        Assert.All(pairs, corners => Assert.NotEqual(corners[0], corners[1]));
+        Assert.InRange(pairs.Count(corners => corners[0].Opposite == corners[1]), pairs.Count * 2 / 3, pairs.Count);
+        Assert.NotEmpty(pairs);
+
+        static HouseCorner GetCorner(MapPlan plan, PlannedStairs stairs)
+        {
+            Rectangle floor = SquareGeometry.GetBounds(plan.GetUsedSquares(stairs.Floor));
+            Rectangle place = SquareGeometry.GetBounds(stairs.Squares.ToHashSet());
+            return new HouseCorner(
+                place.Left + place.Right > floor.Left + floor.Right, place.Top + place.Bottom > floor.Top + floor.Bottom);
+        }
+    }
+
+    [Fact]
+    public void Nobody_has_to_cross_a_closed_room_to_get_from_stairs_to_stairs()
+    {
+        int found = 0;
+
+        for (long seed = 1; seed <= 30; seed++)
+        {
+            MapPlan plan = Plan(seed, new() { NumberOfRooms = 6 });
+            List<PlannedRoom> closed = plan.Rooms.Where(room => !room.IsSecret && room.Purpose.EndsWith("Bedroom")).ToList();
+
+            // With one door, no route can lead through it.
+            Assert.All(closed, room => Assert.InRange(
+                room.Connections.Count(door => door.LeadsTo != ConnectionTarget.Outside && door.Door != "secret_door"), 0, 1));
+
+            // The hallway between the stairs is never shorter than it is wide.
+            Assert.All(plan.Hallways.Where(hallway => !hallway.IsLanding), hallway =>
+            {
+                Rectangle bounds = SquareGeometry.GetBounds(hallway.Squares);
+                Assert.True(Math.Min(bounds.Width, bounds.Height) >= hallway.Width);
+            });
+            found += closed.Count(room => plan.Rooms.Count(other => other.Floor == room.Floor && !other.IsSecret) == 1
+                && plan.GetStairs(room.Floor).Count(stairs => stairs.Item.StartsWith("stairs")) == 2);
+        }
+
+        Assert.NotEqual(0, found);
+    }
+
+    // With this shape, some stairs become a ladder after the floor beside them has its stair room.
+    [Fact]
+    public void Every_stair_room_has_stairs() => Assert.All(Enumerable.Range(10, 11), seed =>
+    {
+        MapPlan plan = Plan(seed, new() { FloorShape = FloorShape.UShape });
+
+        Assert.All(plan.Hallways.Where(hallway => hallway.IsLanding),
+            hallway => Assert.Contains(plan.GetStairsSquares(hallway.Floor), hallway.Squares.Contains));
     });
 
     [Fact]
@@ -52,6 +113,12 @@ public class StairRoomTests
         Assert.DoesNotContain(-1, stairs.Keys);
         Assert.DoesNotContain(2, stairs.Keys);
     });
+
+    private static MapPlan Plan(long seed, GenerationSettings settings)
+    {
+        settings.Type = "NobleHouse";
+        return new MapPlannerService(seed, settings, SettingsService.Resolve(seed, settings, RulesFolder.Shipped)).Plan();
+    }
 
     private static (GenerationSettings, TypeRules) Resolve(long seed)
     {
