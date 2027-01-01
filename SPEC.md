@@ -761,7 +761,7 @@ A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms a
 - **Sizes:** each room of Village is at least 1 larger in every direction, apart from the SecretRoom.
 - **Beds:** one for each Bedroom, mostly double or giant. ServantBedrooms have only single beds.
 - **Ways in:** `double_door`, with 1 or 2 extra ones.
-- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. A ladder is still used where stairs do not fit. In 999 houses that was 32% from floor 0 to 1 and 48% from floor 1 to 2. This has to be solved, see "Planned for later" in section 10.
+- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. A ladder is still used where stairs do not fit. In 999 houses that was 32% from floor 0 to 1 and 48% from floor 1 to 2. This is being solved, see "Stairs in large houses" in section 10.
 
 #### Crypt (later)
 
@@ -1287,9 +1287,19 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2�
 **Planned for later:**
 
 - **A stair tower** for houses with 4 or more floors, counted from floor 0. It is at the side or in the middle, and is the same on every floor.
-- **Large houses, such as those of nobles, must always keep their stairs.** Today, houses with many rooms lose the most: with 12 rooms, 69% of the stairs from floor 1 to 2 and 25% from floor 0 to 1 become a ladder ([known issues](KNOWN_ISSUES.md)). A stairwell like the tower might solve this, also with fewer than 4 floors. This is not tested yet.
-- **Grand stairs,** 3 or more wide, for a manor. They stand in the middle of the house, once, and the house has other stairs too.
-- **Spiral stairs** of 2×2.
+- **Stairs in large houses,** such as those of nobles, which should keep their stairs. See below.
+
+**Stairs in large houses (in progress).** Of 1,000 `NobleHouse` maps, 323 of 999 stairs from floor 0 to 1, 244 of 513 from floor 1 to 2 and 15 of 479 to the floor below floor 0 became a ladder. Stairs take a whole outside wall of a floor, in its hallway or an open room. Then all closed rooms have to fit in one row at the other side, instead of two. It is built in three steps, and the lost stairs are counted after each one:
+
+1. **Stair rooms.** With `StairRooms` in the type file, stairs stand in a small closed room of their own in a corner of the house. It is in a row of closed rooms like any other, so both sides of the floor can have a row.
+   - It is a small hallway with walls and a way in from a hallway or open room. It is not in `NumberOfRooms`, and only as large as its stairs need. Its space does not count towards the normal size of the floor, so the floor can get that much larger. It stays a rectangle, or its own floor shape.
+   - The next stairs are in the **opposite corner**, so everybody has to cross a floor to get further. A floor in the middle has two stair rooms. The same goes for floor 0 with stairs up and down.
+   - If that does not fit, they go to another corner, and then become a ladder as today.
+   - Rooms can have `PrefersLadder`, such as Cellar and Attic. If all rooms of the outer floor have it, secret ones not counted, a ladder is chosen from the start.
+2. **Spiral stairs** of 2×2, which fit in a smaller and square room. Both floors use the same four squares, but each floor can turn them freely. Going clockwise, the last step up comes just before the entrance, and the last step down just after it, so that the spiral always winds the same way. So a floor in the middle can have both in the same four squares. Order then: opposite corners, a spiral there, one spiral that all floors share, a ladder. Sometimes, by weight, the shared one is chosen from the start.
+3. **A hall in the middle with grand stairs** from floor 0 to 1, 3 or more wide. Closed rooms are on both sides of it. The floor above is moved so that its hall is over the one below. The stairs further up, and those down from floor 0, are in stair rooms.
+
+Villages stay as they are.
 
 ### Randomness
 
