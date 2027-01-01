@@ -69,16 +69,19 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         List<StairsSpot> stairRooms = Rules.StairRooms ? stairs : [];
         stairs = Rules.StairRooms ? [] : stairs;
 
+        // Nobody should have to cross the only room to get from one stair room to the other.
         List<PlannedRoom> normal = rooms.Where(room => !room.IsSecret).ToList();
+        bool isBetweenStairs = stairRooms.Count > 1 && normal.TrueForAll(room => !Rules.GetRoom(room.Purpose).PassThrough);
+        bool needsHallway = HasHallways && (NeedsWayThrough(normal) || isBetweenStairs);
+
         List<PlannedRoom> shuffled = Shuffle(random, rooms);
-        List<PlannedRoom> open = shuffled.Where(room => Rules.IsOpen(room, rooms)).ToList();
+        List<PlannedRoom> open = shuffled.Where(room => Rules.IsOpen(room, rooms, needsHallway)).ToList();
 
         // Secret ones last, so that a wing of a floor shape does not end up with only one of those.
         List<PlannedRoom> deadEnds = shuffled.Except(open).OrderBy(room => room.IsSecret).ToList();
 
         // Stairs stand in an open room, or else in the hallway. A floor with neither gets a stairwell, which is a small hallway.
         PlannedRoom? stairsRoom = stairs.Count == 0 ? null : open.Find(room => Rules.GetRoom(room.Purpose).CanHoldStairs);
-        bool needsHallway = HasHallways && NeedsWayThrough(normal);
         bool isInPassage = stairs.Count > 0 && stairsRoom is null;
         bool hasHallway = needsHallway || isInPassage;
 

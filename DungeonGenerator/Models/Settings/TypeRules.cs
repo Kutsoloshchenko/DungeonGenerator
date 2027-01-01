@@ -152,12 +152,13 @@ public sealed class TypeRules
     }
 
     /// <summary>
-    /// Whether a route can lead through a room. The only normal room on a floor is open too, because everything else
-    /// there is reached from it.
+    /// Whether a route can lead through a room. The only normal room on a floor without a hallway is open too, because
+    /// everything else there is reached from it.
     /// </summary>
     /// <param name="onFloor">All rooms on its floor.</param>
-    internal bool IsOpen(PlannedRoom room, IEnumerable<PlannedRoom> onFloor) => !room.IsSecret
-        && (GetRoom(room.Purpose).PassThrough || onFloor.All(other => other == room || other.IsSecret));
+    /// <param name="hasHallway">Whether its floor has a hallway. Stairwells, stair rooms and landings do not count.</param>
+    internal bool IsOpen(PlannedRoom room, IEnumerable<PlannedRoom> onFloor, bool hasHallway) => !room.IsSecret
+        && (GetRoom(room.Purpose).PassThrough || (!hasHallway && onFloor.All(other => other == room || other.IsSecret)));
 
     internal TypeRules Copy() => (TypeRules)MemberwiseClone();
 
