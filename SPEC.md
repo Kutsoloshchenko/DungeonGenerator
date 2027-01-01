@@ -469,6 +469,7 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `UndergroundConnectionTypes` | The same for floors below 0; empty means they match the other floors |
 | `FloorLinks` | The kinds of stairs and ladders between floors, each with a `Weight`. `Drawing` is what the stairs look like, and `Width` makes them wider (section 10, "Stairs between floors"). Any kind can be left out or added. A ladder is also used where stairs do not fit, even if it is not listed |
 | `LargestFloorLinks` | The same for the way up from the largest floor, which can have more impressive stairs. If left out, `FloorLinks` counts for it too |
+| `StairRooms` | Whether stairs on `Adjacent` floors stand in a small closed room of their own, in a corner of the house. `false` if left out: then they stand in an open room or a hallway (section 10, "Stairs between floors") |
 | `Doors` | Door IDs that can be used: `door`, `double_door`, `gate`, `open_doorway`. Used for rooms without their own list, and for the way into the map (section 10) |
 | `ExtraEntrances` | Range for how many more ways into the map there are, such as a back door, on top of the one that every map has. They are only in rooms with `CanHaveExtraEntrance`. A missing `Min` means 0, and a missing `Max` means the same as `Min`. If left out, there are none (section 10, "The way in") |
 | `Windows` | Window IDs that can be used in outside walls: `window`, `broken_window`, `battlement`. Empty means no windows |
@@ -491,7 +492,8 @@ Each entry in `Rooms`:
 | `PassThrough` | Whether a route to another room can lead through it; `false` makes it a dead end |
 | `HasEntrance` | Whether the map entrance is placed here |
 | `CanHaveExtraEntrance` | Whether one of the `ExtraEntrances` can be here. `false` if left out. A secret room should not have it, because the door would give it away |
-| `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. It only counts together with `PassThrough`: a dead end never gets stairs, even if this is `true`. Ladders do not need it (section 10, "Stairs between floors") |
+| `AllowStairs` | Whether stairs can stand in this room on an `Adjacent` floor. `false` if left out. It only counts together with `PassThrough`: a dead end never gets stairs, even if this is `true`. Ladders do not need it, and with `StairRooms` it is not used (section 10, "Stairs between floors") |
+| `PrefersLadder` | Whether a ladder suits this room better than stairs, such as in a cellar. `false` if left out. Only a floor where all rooms have it gets a ladder for this reason (section 10, "Stairs between floors") |
 | `ShortSide`, `LongSide` | Size ranges, without walls |
 | `Shapes` | Allowed room shapes. Round and Cave are only used on `Corridor` floors and for single rooms (section 10) |
 | `MinArmWidth` | How wide each arm of an LShape room is at least, without walls. 2 if left out |
@@ -761,7 +763,8 @@ A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms a
 - **Sizes:** each room of Village is at least 1 larger in every direction, apart from the SecretRoom.
 - **Beds:** one for each Bedroom, mostly double or giant. ServantBedrooms have only single beds.
 - **Ways in:** `double_door`, with 1 or 2 extra ones.
-- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. A ladder is still used where stairs do not fit. In 999 houses that was 32% from floor 0 to 1 and 48% from floor 1 to 2. This is being solved, see "Stairs in large houses" in section 10.
+- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. Stairs stand in rooms of their own (`StairRooms`). A ladder is still used where stairs do not fit, which happened in 19 of 999 houses. See "Stairs in large houses" in section 10.
+- **Ladders:** Cellar and Attic have `PrefersLadder`. It has no effect for now, because their floors also had a bedroom in all of 1,000 houses.
 
 #### Crypt (later)
 
@@ -880,7 +883,7 @@ A wall square of a room is a square that has a square of something else beside i
 
 **Placing the rooms:** every floor is placed before any floor shrinks. The largest floor has the start size. Every other floor may use all of the space inside the largest one, so not the missing corner of an L-shape. Rooms have their smallest size, and hallways and corridors their narrowest width. These steps are tried in order:
 
-1. Place all rooms of the floor, with their shapes. Several sub-seeds are tried. On an `Adjacent` floor, the stairs already have their place, and the rooms are laid out around them. If that does not work, the stairs get up to 5 other places, and then they become a ladder. Ladders play no part yet.
+1. Place all rooms of the floor, with their shapes. Several sub-seeds are tried. On an `Adjacent` floor, the stairs already have their place, and the rooms are laid out around them. If that does not work, the stairs get up to 5 other places, and then they become a ladder. If stairs in a stair room move or are dropped, the neighbor that is already placed is laid out again too. Ladders play no part yet.
 2. Make all rooms of the floor rectangles, and try again.
 3. Place the rooms one by one in the order above, and keep those that fit. The others are left over.
 
@@ -1267,6 +1270,15 @@ These drawings are the ones that are used and tested. A type file can have other
 4. **Link the floors:** the largest floor is done first, then the floors above it going up, then the floors below it going down. Each new floor is moved so that its corner is over the one of the floor before it.
 5. **Make them wider:** stairs with `Width` 2 get their second row if both floors still work with it. Otherwise they stay 1 wide.
 
+**With `StairRooms`,** steps 1 and 2 are different. All drawings work in a stair room.
+
+- **The room:** a small hallway with its own walls, and with the rules from `Hallway`. It is as long as the stairs and the open squares in front of them need. It stands in a corner of the house, at the end of a row of closed rooms, and is as deep as that row, so that it has a door to the hallway or open room behind it. Without closed rooms on that side, it stands beside the open rooms, which then form a row too. Other closed rooms can have their door in it.
+- **Its size:** it does not count towards `NumberOfRooms`, and its space comes on top of that of the rooms. So the floor gets larger, but keeps its shape.
+- **Its corner:** the first stairs get any corner, and the next ones the opposite one, so that everybody has to cross the floor to get further. The same goes for floor 0 with stairs up and down. If the rooms do not fit, the stairs move to any corner that the stairs next to them do not use.
+- **The other rooms** are divided as if there were no stairs, so closed rooms can be on both sides of the floor.
+
+**`PrefersLadder`:** the pair gets a ladder from the start if all rooms of its outer floor have it, secret ones not counted. The outer floor is the one further from the largest floor. This also works without `StairRooms`.
+
 **Ladders** go into the finished floor, which can be moved and mirrored for it. The floors behind it are mirrored too, so that their stairs still fit. The first of these that works on both floors is used:
 
 1. An open room, hallway or virtual room, whatever its `AllowStairs`. In a virtual room, it gets a landing of the size it needs, and the rest stays a virtual room.
@@ -1289,13 +1301,19 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2Ã
 - **A stair tower** for houses with 4 or more floors, counted from floor 0. It is at the side or in the middle, and is the same on every floor.
 - **Stairs in large houses,** such as those of nobles, which should keep their stairs. See below.
 
-**Stairs in large houses (in progress).** Of 1,000 `NobleHouse` maps, 323 of 999 stairs from floor 0 to 1, 244 of 513 from floor 1 to 2 and 15 of 479 to the floor below floor 0 became a ladder. Stairs take a whole outside wall of a floor, in its hallway or an open room. Then all closed rooms have to fit in one row at the other side, instead of two. It is built in three steps, and the lost stairs are counted after each one:
+**Stairs in large houses (in progress).** Stairs took a whole outside wall of a floor, in its hallway or an open room. Then all closed rooms had to fit in one row at the other side, instead of two, and many stairs became a ladder. It is solved in three steps, and the lost stairs are counted after each one. In 1,000 `NobleHouse` maps:
 
-1. **Stair rooms.** With `StairRooms` in the type file, stairs stand in a small closed room of their own in a corner of the house. It is in a row of closed rooms like any other, so both sides of the floor can have a row.
-   - It is a small hallway with walls and a way in from a hallway or open room. It is not in `NumberOfRooms`, and only as large as its stairs need. Its space does not count towards the normal size of the floor, so the floor can get that much larger. It stays a rectangle, or its own floor shape.
-   - The next stairs are in the **opposite corner**, so everybody has to cross a floor to get further. A floor in the middle has two stair rooms. The same goes for floor 0 with stairs up and down.
-   - If that does not fit, they go to another corner, and then become a ladder as today.
-   - Rooms can have `PrefersLadder`, such as Cellar and Attic. If all rooms of the outer floor have it, secret ones not counted, a ladder is chosen from the start.
+| | Before | With stair rooms |
+|---|---|---|
+| Ladders to the floor below floor 0 | 15 of 479 | 0 of 479 |
+| Ladders from floor 0 to 1 | 323 of 999 | 8 of 999 |
+| Ladders from floor 1 to 2 | 244 of 513 | 11 of 513 |
+| Houses with a ladder | 474 | 19 |
+
+1. **Stair rooms (built).** See "With `StairRooms`" above. Floors -1, 0, 1 and 2 got 18%, 6%, 12% and 7% larger on average. Of 978 floors with two stairs, 720 have them in opposite corners of the floor, 253 at the same side and 5 in the same corner.
+   - **On floor 0,** most of the others are in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
+   - **On floor 1,** they are mostly at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side. With only opposite corners, 166 stairs from floor 1 to 2 became a ladder instead of about 14.
+   - **The last 19 ladders** have two causes. From floor 0 to 1, floor 1 mostly has 7 or 8 rooms and only its hall is open. From floor 1 to 2, floor 2 mostly needs more space than floor 1.
 2. **Spiral stairs** of 2Ã—2, which fit in a smaller and square room. Both floors use the same four squares, but each floor can turn them freely. Going clockwise, the last step up comes just before the entrance, and the last step down just after it, so that the spiral always winds the same way. So a floor in the middle can have both in the same four squares. Order then: opposite corners, a spiral there, one spiral that all floors share, a ladder. Sometimes, by weight, the shared one is chosen from the start.
 3. **A hall in the middle with grand stairs** from floor 0 to 1, 3 or more wide. Closed rooms are on both sides of it. The floor above is moved so that its hall is over the one below. The stairs further up, and those down from floor 0, are in stair rooms.
 

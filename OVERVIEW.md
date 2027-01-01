@@ -16,6 +16,8 @@ Your own `Objects.json` still works with your own type files, but without these 
 
 - **New ID `dining_surface` with the color `#9ACD32`,** for the table that people eat at. In `Village` it is the main table of the living room and the one in the dining room. Before, these were a `standing_surface`, which all other tables still are. To use it, copy its entry from our `Objects.json`, and add it wherever `standing_surface` is listed there, such as in the `StandsOn` of table lights and the `Likes` of chairs. Then use it in your type files.
 - **New like `middle`:** 1 in the middle of the room, and less towards its walls. `dining_surface`, `centerpiece` and `ceiling_light` have it. A `ceiling_light` that likes `middle` hangs there, or the room gets another light. In a room with an even size there are two middle squares, so it can be half a square off. To keep the old behavior, leave `middle` out. A negative `middle` is ignored: to keep something away from the middle, let it like `wall`.
+- **New field `StairRooms` for type files:** with `true`, stairs on `Adjacent` floors stand in a small closed room of their own, in a corner of the house. The next stairs are in the opposite corner if possible, so players have to cross the floor. In the result, such a room is a hallway. `NobleHouse` uses it, `Village` does not. Left out means `false`, and nothing changes.
+- **New field `PrefersLadder` for rooms:** if all rooms of a floor have it, secret rooms not counted, that floor gets a ladder instead of stairs. Left out means `false`.
 - **Other likes changed:** passable decorations and standing lights stay away from beds, standing lights also from single seats, couches from the dining table, and seats stand at a wall more often. In `Village`, a bedroom has at most one passable decoration.
 
 **Changed since version 0.10:**
@@ -225,6 +227,7 @@ A small type that works with today's version:
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
 | `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
 | `FloorLinks`, `LargestFloorLinks` | The kinds of stairs and ladders between floors (see [Stairs](#stairs)). `LargestFloorLinks` is for the way up from the largest floor, and can be left out |
+| `StairRooms` | `true` puts stairs in small closed rooms of their own, in the corners of the house. This suits large houses, where stairs in the hallway often do not fit. Left out means `false` |
 | `Windows` | The kinds of windows this type uses. Empty means none |
 | `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `NumberOfRugs`, `Rugs`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
 | `Count` | How many of this room a map has. No `Max` means no limit |
@@ -234,7 +237,8 @@ A small type that works with today's version:
 | `HasEntrance` | The way into the map can be here |
 | `CanHaveExtraEntrance` | One of the `ExtraEntrances` can be here. Left out means `false`. It also works in `Hallway` |
 | `PassThrough` | `false` makes the room a dead end, such as a bedroom. No route leads through it |
-| `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it |
+| `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it, and with `StairRooms` it is not used |
+| `PrefersLadder` | A ladder suits this room better than stairs, such as a cellar. Only a floor where all rooms have it gets a ladder for this reason. Left out means `false` |
 | `IsHall` | A large room with no special use. A floor that needs a way through can get one |
 | `MaxPerFloor`, `TopFloorOnly` | Limits for where a room can be |
 | `IsSecret` | The secret room of this type. Its size is also used for decoys |
@@ -512,7 +516,7 @@ There are two kinds of layout. One map can use both, such as a house with caves 
 On `Adjacent` floors:
 
 - **Room sizes:** a normal room can come out up to 2 squares larger on a side than its type allows, so that no gaps are left between neighbors.
-- **Stairs** always stand against an outside wall. They are in a room with `AllowStairs` if the floor has one, such as a living room, and otherwise in a hallway. A floor with neither gets a narrow hallway along one side for them.
+- **Stairs** always stand against an outside wall. They are in a room with `AllowStairs` if the floor has one, such as a living room, and otherwise in a hallway. A floor with neither gets a narrow hallway along one side for them. With `StairRooms` in the type file, they are in a small closed room in a corner instead, which makes the floor a bit larger.
 - **Ladders** are used if stairs do not fit, and some are rolled. If there is no place for one, the floor gets a landing, a small extra hallway at its edge, which can stick out of the house. If the only place left is a dead end, you get a warning.
 - **Irregular shapes:** if a part of a floor is cut off, you get a warning, because the outline of that floor can be irregular.
 
