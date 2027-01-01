@@ -14,6 +14,9 @@ internal sealed record StairsSpot(FloorLinkEntry Kind, HouseCorner Corner, bool 
     /// <summary>How much of the wall is needed, from the corner on.</summary>
     public int Length => Distance + Kind.Length;
 
+    /// <summary>The size of a room with nothing but these stairs and a way past them, with shared walls.</summary>
+    public Size RoomSize => (IsTurned ? new Size(Kind.Depth, Length) : new Size(Length, Kind.Depth)) + new Size(1, 1);
+
     /// <param name="space">The space that has the corner, with shared walls.</param>
     public PlacedLink Place(Rectangle space)
     {

@@ -22,6 +22,9 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         /// <summary>The open room that the stairs stand in. Without one, they are in the hallway or a stairwell.</summary>
         public PlannedRoom? StairsRoom { get; init; }
 
+        /// <summary>The stairs in it that get a room of their own.</summary>
+        public List<StairsSpot> StairRooms { get; init; } = [];
+
         /// <summary>What the room or passage with the stairs needs.</summary>
         public Size NeededForStairs => Stairs.Count == 0 ? Size.Empty : new(GetNeeded(false), GetNeeded(true));
 
@@ -62,6 +65,10 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             return [MakeRoom(rooms[0], isLargest)];
         }
 
+        // Stairs with a room of their own do not change how the other rooms are divided.
+        List<StairsSpot> stairRooms = Rules.StairRooms ? stairs : [];
+        stairs = Rules.StairRooms ? [] : stairs;
+
         List<PlannedRoom> normal = rooms.Where(room => !room.IsSecret).ToList();
         List<PlannedRoom> shuffled = Shuffle(random, rooms);
         List<PlannedRoom> open = shuffled.Where(room => Rules.IsOpen(room, rooms)).ToList();
@@ -85,14 +92,17 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         // All stairs of a floor are in the same part, and in a real corner of the shape.
         List<int> stairsParts = stairs.Select(spot => outline.FindPart(space, spot.Corner)).Distinct().ToList();
 
-        if (stairsParts.Count > 1 || stairsParts.Contains(-1))
+        if (stairsParts.Count > 1 || stairsParts.Contains(-1) || stairRooms.Exists(spot => outline.FindPart(space, spot.Corner) < 0))
         {
             return null;
         }
 
-        List<Part> parts = outline.Parts.Select((space, index) => stairsParts.Contains(index)
-            ? new Part(space, [], []) { Stairs = stairs, StairsRoom = stairsRoom }
-            : new Part(space, [], [])).ToList();
+        List<Part> parts = outline.Parts.Select((part, index) => new Part(part, [], [])
+        {
+            Stairs = stairsParts.Contains(index) ? stairs : [],
+            StairsRoom = stairsParts.Contains(index) ? stairsRoom : null,
+            StairRooms = stairRooms.Where(spot => outline.FindPart(space, spot.Corner) == index).ToList()
+        }).ToList();
         Part? hallwayPart = isInPassage ? parts[stairsParts[0]] : hasHallway ? random.Pick(parts) : null;
         DivideRooms(random, parts, open, deadEnds, hallwayPart);
 
@@ -101,7 +111,7 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
         foreach (Part part in parts)
         {
             // A wing can be a single dead end, which is reached from the middle part.
-            List<FloorPiece>? options = part.Open.Count == 0 && part != hallwayPart
+            List<FloorPiece>? options = part.Open.Count == 0 && part != hallwayPart && part.StairRooms.Count == 0
                 ? MakeRoom(part.DeadEnds[0], isLargest)
                 : SplitPart(random, part, parts, part == hallwayPart, isStairwell: !needsHallway, isLargest);
 
@@ -228,11 +238,23 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
             zones.Reverse();
         }
 
+        part.StairRooms.ForEach(AddStairRoom);
+
         return zones.Aggregate((first, second) => FloorPiece.Combine(first, second, direction.IsTurned, sharedWalls: 1));
 
         // Strips are only cut crosswise, so each dead end has a full side against the zone next to it.
         List<FloorPiece> MakeStrip(List<PlannedRoom> strip) => strip.Count == 0 ? [] : strip.Select(room => MakeRoom(room, isLargest))
             .Aggregate((first, second) => FloorPiece.Combine(first, second, !direction.IsTurned, sharedWalls: 1));
+
+        // A stair room is at the end of the first or last zone, and as deep as that one. So it reaches from the corner of the house
+        // to the next zone.
+        void AddStairRoom(StairsSpot spot)
+        {
+            int zone = IsAtEnd(spot, direction) ? zones.Count - 1 : 0;
+            bool isLast = direction.IsTurned ? spot.Corner.IsBottom : spot.Corner.IsRight;
+            List<FloorPiece> room = [new PassagePiece(spot.RoomSize, _ => false, isStairwell: true)];
+            zones[zone] = FloorPiece.Combine(isLast ? zones[zone] : room, isLast ? room : zones[zone], !direction.IsTurned, sharedWalls: 1);
+        }
 
         // What the stairs stand in takes one side, and a strip or hallway can only be at the other one. A passage runs along the
         // wall that the stairs are at.

@@ -111,17 +111,19 @@ internal sealed class SmallestPlacer(
     {
         bool isPlaced = TryPlaceInAnyShape(floor, rooms);
 
-        for (int i = 0; i < StairsTries && !isPlaced && stairs.Move(floor); i++)
+        for (int i = 0; i < StairsTries && !isPlaced && stairs.Move(floor, PlaceAgain); i++)
         {
             isPlaced = TryPlaceInAnyShape(floor, rooms);
         }
 
-        while (!isPlaced && stairs.DropOne(floor))
+        while (!isPlaced && stairs.DropOne(floor, PlaceAgain))
         {
             isPlaced = TryPlaceInAnyShape(floor, rooms);
         }
 
         return isPlaced;
+
+        bool PlaceAgain(int other) => TryPlaceInAnyShape(other, map.Drafts[other].Rooms);
     }
 
     /// <summary>Adds a room to a floor that is already placed.</summary>

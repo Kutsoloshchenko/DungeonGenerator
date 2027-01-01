@@ -54,6 +54,8 @@
     { "Item": "stairs", "Drawing": ["mE.", "U", "."], "Weight": 30 },
     { "Item": "stairs", "Drawing": [".UE."], "Width": 2, "Weight": 10 }
   ],
+  // Stairs stand in a small room of their own, in a corner of the house.
+  "StairRooms": true,
   "Doors": ["double_door"],
   "ExtraEntrances": { "Min": 1, "Max": 2 },
   "Windows": ["window"],
@@ -536,6 +538,7 @@
       "Purpose": "Cellar",
       "Count": { "Min": 0, "Max": 4 },
       "OnFloors": { "Max": -1 },
+      "PrefersLadder": true,
       "Weight": 2,
       "PassThrough": false,
       "ShortSide": { "Min": 5, "Max": 8 },
@@ -568,6 +571,7 @@
       "Count": { "Min": 0, "Max": 1 },
       "OnFloors": { "Min": 1 },
       "TopFloorOnly": true,
+      "PrefersLadder": true,
       "Weight": 1,
       "PassThrough": false,
       "ShortSide": { "Min": 6, "Max": 9 },

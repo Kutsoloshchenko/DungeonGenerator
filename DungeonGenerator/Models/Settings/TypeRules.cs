@@ -93,6 +93,12 @@ public sealed class TypeRules
     public List<FloorLinkEntry> LargestFloorLinks { get; set; } = [];
 
     /// <summary>
+    /// Whether stairs on adjacent floors stand in a small closed room of their own, in a corner of the house. Without it, they
+    /// stand in an open room or a hallway.
+    /// </summary>
+    public bool StairRooms { get; set; }
+
+    /// <summary>
     /// Door IDs that can be used, such as "door" or "gate". For rooms without their own list, and the way into the map.
     /// </summary>
     public List<string> Doors { get; set; } = [];

@@ -54,6 +54,12 @@ public sealed class RoomRules
     /// </summary>
     public bool AllowStairs { get; set; }
 
+    /// <summary>
+    /// Whether a ladder suits this room better than stairs. A floor with only such rooms gets a ladder to the floor next to it, on
+    /// the side of the largest one.
+    /// </summary>
+    public bool PrefersLadder { get; set; }
+
     /// <summary>Whether stairs can be in it, and not just a ladder.</summary>
     internal bool CanHoldStairs => PassThrough && AllowStairs;
 
