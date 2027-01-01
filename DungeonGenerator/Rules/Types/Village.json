@@ -35,6 +35,8 @@
   "MinRoomsForHallway": 5,
   "BottomFloor": { "Min": -1, "Max": 0 },
   "TopFloor": { "Min": 0, "Max": 2 },
+  // In percent of the floor below, each floor with a roll of its own.
+  "UpperFloorSize": { "Min": 40, "Max": 80 },
   "LargestFloorLevel": 0,
   "LengthToWidth": { "Max": 2 },
   "RoomCoverage": { "Min": 40, "Max": 70 },

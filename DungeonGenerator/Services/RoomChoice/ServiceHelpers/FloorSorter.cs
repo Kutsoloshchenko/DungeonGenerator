@@ -4,7 +4,7 @@ namespace DungeonGenerator;
 /// Sorts the normal floors by the space that their rooms need, because real houses get smaller further up. The floor that needs
 /// the most is the closest to the largest one. Planning step 7.
 /// </summary>
-internal sealed class FloorSorter(TypeRules rules, MapRooms rooms)
+internal sealed class FloorSorter(MapRooms rooms)
 {
     public void Sort()
     {
@@ -31,8 +31,7 @@ internal sealed class FloorSorter(TypeRules rules, MapRooms rooms)
     }
 
     /// <summary>The smallest sizes of all rooms on a floor together.</summary>
-    private int GetSpace(int floor) =>
-        rooms.GetRooms(floor).Sum(room => RoomPiece.GetArea(RoomPiece.GetSmallest(rules.GetRoom(room.Purpose))));
+    private int GetSpace(int floor) => rooms.GetSpace(rooms.GetRooms(floor));
 
     private bool CanMove(int from, int to) =>
         rooms.GetRooms(from).TrueForAll(room => rooms.GetAllowedFloors(room).Contains(to));

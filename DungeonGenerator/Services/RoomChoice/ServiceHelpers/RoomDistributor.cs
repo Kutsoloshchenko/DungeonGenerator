@@ -1,7 +1,8 @@
 namespace DungeonGenerator;
 
 /// <summary>Puts every room on a floor its rules allow. No normal floor stays empty. Planning step 7.</summary>
-internal sealed class RoomDistributor(long seed, string? type, FloorGenerators generators, MapRooms rooms, List<string> warnings)
+internal sealed class RoomDistributor(
+    long seed, string? type, TypeRules rules, FloorGenerators generators, MapRooms rooms, List<string> warnings)
 {
     private readonly SeededRandom _random = SeededRandom.ForStage(seed, GenerationStage.RoomFloors);
     private readonly ChosenFloors _floors = rooms.Floors;
@@ -11,16 +12,23 @@ internal sealed class RoomDistributor(long seed, string? type, FloorGenerators g
     /// <summary>The rooms that already have a floor.</summary>
     private readonly List<PlannedRoom> _placed = [];
 
+    /// <summary>The size each floor should have, compared to the others. Only for the floors that share rooms by space.</summary>
+    private readonly Dictionary<int, double> _shares = [];
+
     public void Distribute()
     {
+        RollShares();
         PutRoomsWithoutChoice();
         PutEntrance();
         FillNeeds();
 
         foreach (PlannedRoom room in _normal.Except(_placed)
-            .OrderBy(room => rooms.GetRule(room).IsOnExtraFloor).ThenBy(_optional.Contains).ToList())
+            .OrderBy(room => rooms.GetRule(room).IsOnExtraFloor).ThenBy(_optional.Contains)
+            .ThenByDescending(room => rooms.GetSpace([room])).ToList())
         {
-            Put(room, PickFloor(room));
+            // Floors below ground get their rooms by chance, and the others by how much space they still need.
+            int floor = PickFloor(room);
+            Put(room, _shares.ContainsKey(floor) ? PickBySpace(room) : floor);
         }
 
         PutSecretRooms();
@@ -37,6 +45,22 @@ internal sealed class RoomDistributor(long seed, string? type, FloorGenerators g
     {
         room.Floor = floor;
         _placed.Add(room);
+    }
+
+    /// <summary>Each upper floor is some percent of the one below it, with a roll of its own.</summary>
+    private void RollShares()
+    {
+        SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.UpperFloorSizes);
+        IntRange size = rules.UpperFloorSize;
+        int smallest = size.Min ?? size.Max ?? 60;
+        int largest = Math.Max(smallest, size.Max ?? size.Min ?? 90);
+        double share = 100;
+
+        for (int floor = Math.Max(0, _floors.Largest); floor <= _floors.Range.Top; floor++)
+        {
+            _shares[floor] = share;
+            share *= random.NextInt(smallest, largest) / 100.0;
+        }
     }
 
     /// <summary>Puts the required rooms that can only be on one floor.</summary>
@@ -132,11 +156,28 @@ internal sealed class RoomDistributor(long seed, string? type, FloorGenerators g
     {
         List<int> possible = rooms.GetAllowedFloors(room).Where(floor => CanTakeOneMore(floor, room)).ToList();
 
-        // Other floors only get more rooms than the largest floor if there is no other way.
+        // Other floors only get more rooms than the largest floor if there is no other way. Upper floors go by space instead.
         int onLargest = _placed.Count(other => other.Floor == _floors.Largest);
         List<int> preferred = possible
             .Where(floor => floor == _floors.Largest || _placed.Count(other => other.Floor == floor) < onLargest)
             .ToList();
         return _random.Pick(preferred.Count > 0 ? preferred : possible);
+    }
+
+    /// <summary>Picks the floor that is the least full for its share, with this room on it.</summary>
+    private int PickBySpace(PlannedRoom room)
+    {
+        List<int> possible = _shares.Keys
+            .Where(floor => rooms.GetAllowedFloors(room).Contains(floor) && CanTakeOneMore(floor, room)).ToList();
+
+        // An upper floor only gets more space than the one below it if there is no other way.
+        List<int> preferred = possible
+            .Where(floor => !_shares.ContainsKey(floor - 1) || GetSpaceWith(floor) <= rooms.GetSpace(GetPlaced(floor - 1)))
+            .ToList();
+        return (preferred.Count > 0 ? preferred : possible).MinBy(floor => GetSpaceWith(floor) / _shares[floor]);
+
+        int GetSpaceWith(int floor) => rooms.GetSpace([.. GetPlaced(floor), room]);
+
+        IEnumerable<PlannedRoom> GetPlaced(int floor) => _placed.Where(other => other.Floor == floor);
     }
 }

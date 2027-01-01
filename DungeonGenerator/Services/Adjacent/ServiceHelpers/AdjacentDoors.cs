@@ -44,13 +44,12 @@ internal sealed class AdjacentDoors(TypeRules rules, DoorPlanner doors)
         }
     }
 
-    /// <summary>Gives open rooms next to each other another door half of the time, so there can be loops.</summary>
+    /// <summary>Gives open rooms and hallways next to each other another door half of the time, so there can be loops.</summary>
     private void AddExtraDoors()
     {
         foreach ((DoorArea first, DoorArea second) in _neighbors)
         {
-            if (first is { IsOpen: true, Room: not null } && second is { IsOpen: true, Room: not null }
-                && doors.HasFreePlace(first, second) && doors.Random.NextInt(0, 1) == 0)
+            if (first.IsOpen && second.IsOpen && doors.HasFreePlace(first, second) && doors.Random.NextInt(0, 1) == 0)
             {
                 doors.Add(first, second, GetKinds(first, second));
             }

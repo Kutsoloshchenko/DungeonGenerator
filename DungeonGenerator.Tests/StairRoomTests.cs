@@ -89,6 +89,18 @@ public class StairRoomTests
         Assert.NotEqual(0, found);
     }
 
+    /// <remarks>A few houses have no place for another double door.</remarks>
+    [Fact]
+    public void Most_back_doors_are_double_doors()
+    {
+        List<MapPlan> plans = Enumerable.Range(1, 60).Select(seed => Plan(seed, new())).ToList();
+        int small = plans.Count(plan => plan.Rooms.SelectMany(room => room.Connections)
+            .Concat(plan.Hallways.SelectMany(hallway => hallway.Connections))
+            .Any(door => door is { LeadsTo: ConnectionTarget.Outside, Door: "door" }));
+
+        Assert.InRange(small, 0, plans.Count / 15);
+    }
+
     // With this shape, some stairs become a ladder after the floor beside them has its stair room.
     [Fact]
     public void Every_stair_room_has_stairs() => Assert.All(Enumerable.Range(10, 11), seed =>

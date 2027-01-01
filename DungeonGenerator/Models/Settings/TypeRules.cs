@@ -51,7 +51,7 @@ public sealed class TypeRules
 
     /// <summary>
     /// An adjacent floor with at least this many rooms gets a hallway or hall. Null means room count alone never adds one.
-    /// A floor that dead ends would block gets one either way.
+    /// A floor that dead ends would block gets one either way. With PreferHallways, it is a hallway even if there is a hall.
     /// </summary>
     public int? MinRoomsForHallway { get; set; }
 
@@ -60,6 +60,13 @@ public sealed class TypeRules
 
     /// <summary>The highest normal floor. Rooms with TopFloorOnly and hidden floors are above it.</summary>
     public IntRange TopFloor { get; set; } = new();
+
+    /// <summary>
+    /// How much space the rooms of an upper floor should need, in percent of those on the floor below it. It is rolled for each
+    /// one. Upper floors are above ground and above the largest floor. A missing end is the same as the other one.
+    /// Empty means 60 to 90.
+    /// </summary>
+    public IntRange UpperFloorSize { get; set; } = new();
 
     /// <summary>
     /// The number of the largest floor. It sets the size of the map, and the other floors stay inside it.

@@ -90,17 +90,27 @@ public class ConnectionServiceTests
         Assert.Equal(["Floor 0 has 0 instead of 1 extra ways in, because there is no place for more."], Connect(rules, plan, largest: 0));
     }
 
-    [Fact]
-    public void Open_rooms_sometimes_get_an_extra_door_for_a_loop()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Open_rooms_and_hallways_sometimes_get_an_extra_door_for_a_loop(bool hasHallway)
     {
-        // Each room shares a wall with both others. Two doors are enough to connect them.
+        // Each one shares a wall with both others. Two doors are enough to connect them.
         IEnumerable<int> doors = Enumerable.Range(0, 50).Select(seed =>
         {
             MapPlan plan = MakePlan((0, new Rectangle(0, 0, 9, 5)), (0, new Rectangle(0, 4, 5, 5)), (0, new Rectangle(4, 4, 5, 5)));
+
+            if (hasHallway)
+            {
+                plan.Rooms.RemoveAt(2);
+                plan.Hallways.Add(new PlannedCorridor { Width = 3, Squares = SquareGeometry.GetSquares([new Rectangle(5, 5, 3, 3)]) });
+            }
+
             Connect(TestFloors.MadeUpRules(), plan, largest: 0, seed);
 
-            // Both rooms list the door between them.
-            return plan.Rooms.SelectMany(room => room.Connections).Count(door => door.LeadsTo == ConnectionTarget.Room) / 2;
+            // Both sides list the door between them.
+            return plan.GetRoomsAndHallways().SelectMany(space => space.Connections)
+                .Count(door => door.LeadsTo != ConnectionTarget.Outside) / 2;
         });
 
         Assert.Equal([2, 3], doors.Distinct().Order());

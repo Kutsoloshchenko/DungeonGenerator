@@ -41,12 +41,19 @@ internal sealed class AdjacentSplitter(TypeRules rules) : FloorSplitter(rules)
     private sealed record Direction(bool IsTurned, bool CanStart, bool CanEnd);
 
     /// <summary>Whether the type has hallways.</summary>
-    public bool HasHallways => Rules.HallwayWidth is not { Min: null, Max: null };
+    private bool HasHallways => Rules.HallwayWidth is not { Min: null, Max: null };
 
-    /// <summary>Whether a floor needs a hallway or hall, so its dead ends do not block the way.</summary>
+    /// <summary>Whether a floor that needs a way through gets a hallway, and not a hall.</summary>
+    public bool PrefersHallways => Rules.PreferHallways && HasHallways;
+
+    /// <summary>
+    /// Whether a floor needs a hallway or hall, so its dead ends do not block the way. A hall is only enough for many rooms if
+    /// the type does not prefer hallways.
+    /// </summary>
     /// <param name="normal">The rooms on the floor that are not secret.</param>
     public bool NeedsWayThrough(List<PlannedRoom> normal) =>
-        (normal.Count >= Rules.MinRoomsForHallway && !normal.Exists(room => Rules.GetRoom(room.Purpose).IsHall))
+        (normal.Count >= Rules.MinRoomsForHallway
+            && (PrefersHallways || !normal.Exists(room => Rules.GetRoom(room.Purpose).IsHall)))
         || (normal.Count > 1 && !normal.Exists(room => Rules.GetRoom(room.Purpose).PassThrough));
 
     /// <summary>

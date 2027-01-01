@@ -36,6 +36,10 @@ internal sealed class MapRooms(TypeRules rules, FloorGenerators generators, Chos
 
     public RoomRules GetRule(PlannedRoom room) => rules.GetRoom(room.Purpose);
 
+    /// <summary>The space that these rooms need at their smallest.</summary>
+    public int GetSpace(IEnumerable<PlannedRoom> needed) =>
+        needed.Sum(room => RoomPiece.GetArea(RoomPiece.GetSmallest(GetRule(room))));
+
     /// <summary>The floors a room can be on. An extra floor is only one of them for the rooms that are always there.</summary>
     // Corridor floors already have gaps between their rooms, so paddings are only on floors where rooms share walls.
     public List<int> GetAllowedFloors(PlannedRoom room) => generators.GetAllowedFloors(GetRule(room), floors.Range)

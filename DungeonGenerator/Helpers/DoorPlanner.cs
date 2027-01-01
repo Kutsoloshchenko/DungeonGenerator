@@ -10,7 +10,11 @@ namespace DungeonGenerator;
 internal sealed record DoorArea(
     ConnectionTarget Kind, PlannedRoom? Room, bool IsOpen, List<string> Doors, HashSet<Point> Squares,
     List<PlannedConnection> Connections)
-    : Area(Room, IsOpen, Squares);
+    : Area(Room, IsOpen, Squares)
+{
+    /// <summary>Whether this is a small hallway for stairs or a ladder.</summary>
+    public bool IsLanding { get; init; }
+}
 
 /// <summary>
 /// Rolls the doors of one floor. A door has a square in each of the two rooms it links, side by side. Stairs have to be in
@@ -45,7 +49,10 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         .. plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway =>
         {
             List<string> doors = rules.Hallway.Doors.Count > 0 ? rules.Hallway.Doors : rules.Doors;
-            return new DoorArea(ConnectionTarget.Hallway, null, true, doors, hallway.Squares, hallway.Connections);
+            return new DoorArea(ConnectionTarget.Hallway, null, true, doors, hallway.Squares, hallway.Connections)
+            {
+                IsLanding = hallway.IsLanding
+            };
         }),
         .. plan.Corridors.Where(corridor => corridor.Floor == floor)
             .Select(corridor => new DoorArea(ConnectionTarget.Corridor, null, true, [], corridor.Squares, corridor.Connections))
@@ -54,8 +61,10 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
     public bool AreNeighbors(DoorArea first, DoorArea second) => GetSpots(first, second, 1).Count > 0;
 
     /// <summary>Whether there is a place for a door that is not beside another one.</summary>
-    public bool HasFreePlace(DoorArea first, DoorArea second) =>
-        GetSpots(first, second, 1).Exists(IsFree);
+    public bool HasFreePlace(DoorArea first, DoorArea second) => HasFreePlace(first, second, 1);
+
+    private bool HasFreePlace(DoorArea first, DoorArea second, int length) =>
+        GetSpots(first, second, length).Exists(IsFree);
 
     private static bool IsFree(DoorSpot spot) =>
         spot.Quality is DoorSpotQuality.Good or DoorSpotQuality.BesideStairs or DoorSpotQuality.InCorner;
@@ -113,7 +122,8 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
 
     /// <summary>
     /// Adds more ways in, such as a back door. Each is in a room or hallway that allows it and has none yet, and on another
-    /// side than the others.
+    /// side than the others. Places where one of the type's doors fits go first. A small hallway for stairs never gets one, because
+    /// then nobody would have to cross the house to get to the stairs.
     /// </summary>
     public void AddExtraWaysIn(List<string> warnings)
     {
@@ -137,10 +147,12 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
                 return;
             }
 
-            Add(random.Pick(places), outside, rules.Doors);
+            List<DoorArea> wide = places
+                .Where(area => rules.Doors.Exists(door => HasFreePlace(area, outside, GetLength(door)))).ToList();
+            Add(random.Pick(wide.Count > 0 ? wide : places), outside, rules.Doors);
         }
 
-        bool CanHaveExtra(DoorArea area) => area.Kind != ConnectionTarget.Corridor
+        bool CanHaveExtra(DoorArea area) => area.Kind != ConnectionTarget.Corridor && !area.IsLanding
             && (area.Room is { } room ? rules.GetRoom(room.Purpose) : rules.Hallway).CanHaveExtraEntrance;
     }
 

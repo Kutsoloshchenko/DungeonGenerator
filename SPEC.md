@@ -460,8 +460,9 @@ Type files change content, sizes and counts. A new way of building the map does 
 | `CorridorWidth` | Range for how wide corridors are, without walls. A missing `Min` means 1, and a missing `Max` means the same as `Min` |
 | `HallwayWidth` | Range for how wide hallways are, without walls. At least 2. A hallway with stairs in it is made wide enough for them. Empty means no hallways. `Adjacent` floors work better with them ([known issues](KNOWN_ISSUES.md)) |
 | `PreferHallways` | How a floor that needs a way through gets one: `true` adds a hallway, `false` turns an optional room into a hall. `false` if left out (section 10) |
-| `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall; left out means room count alone never adds one. Dead ends can still require one (section 10) |
+| `MinRoomsForHallway` | An `Adjacent` floor with at least this many rooms gets a hallway or hall, and with `PreferHallways` always a hallway; left out means room count alone never adds one. Dead ends can still require one (section 10) |
 | `BottomFloor`, `TopFloor` | Ranges for the lowest and the highest normal floor. Extra floors are not counted |
+| `UpperFloorSize` | How much space the rooms of an upper floor should need, in percent of those on the floor below it (section 10, "Sharing rooms by space"). A missing end means the same as the other one. 60 to 90 if left out |
 | `LargestFloorLevel` | The number of the largest floor (section 10). 0 if left out |
 | `LengthToWidth` | How many times longer than wide a rolled map is, whichever side is longer. A missing end means no limit |
 | `RoomCoverage` | How much of the largest floor its rooms cover, in percent, if it uses `Corridor`. The floor stops shrinking once it is reached. Low means far apart; empty means as close together as the rooms and corridors allow. A `Min` of 0 is the same as leaving it out. To get sparse maps, set a `Min` above 0: with only a `Max`, that coverage is used |
@@ -648,7 +649,7 @@ Sizes are short side × long side. "Required" objects have a `Count.Min` of 1 or
 
 #### Village
 
-Always `Adjacent` unless the settings ask for `Corridor`; cellars are always `Adjacent`, because they are built too. `BottomFloor` -1 to 0, `TopFloor` 0 to 2. Uses `door` and `window`. Prefers hallways, always 3 wide, from 5 rooms on a floor, or fewer if dead ends would block it. Floor 0 is the largest. Maps are up to 2 times longer than wide, and rooms cover 40–70% of a corridor map. Corridors are 1–3 wide. The arms of an LShape LivingRoom are at least 3 wide.
+Always `Adjacent` unless the settings ask for `Corridor`; cellars are always `Adjacent`, because they are built too. `BottomFloor` -1 to 0, `TopFloor` 0 to 2, `UpperFloorSize` 40 to 80. Uses `door` and `window`. Prefers hallways, always 3 wide, from 5 rooms on a floor, or fewer if dead ends would block it. Floor 0 is the largest. Maps are up to 2 times longer than wide, and rooms cover 40–70% of a corridor map. Corridors are 1–3 wide. The arms of an LShape LivingRoom are at least 3 wide.
 
 Doors by room:
 
@@ -758,13 +759,13 @@ Rugs by room, with the weights of each number and each kind. Kitchen, Cellar, At
 
 #### NobleHouse
 
-A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms and `TopFloor` 1 to 2. Only the type file differs, there is no code for it.
+A first version, to be tuned. It is `Village` with larger rooms, 8 to 16 rooms, `TopFloor` 1 to 2 and `UpperFloorSize` 60 to 100. At 100, the house looks like a cube. Only the type file differs, there is no code for it.
 
 - **More rooms:** Lounge, Library, Study and Office are optional, on any floor from 0 up. There are 1 to 3 ServantBedrooms, which can also be underground. A DiningRoom is required.
 - **Sizes:** each room of Village is at least 1 larger in every direction, apart from the SecretRoom.
 - **Beds:** one for each Bedroom, mostly double or giant. ServantBedrooms have only single beds.
 - **Ways in:** `double_door`, with 1 or 2 extra ones.
-- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. Stairs stand in rooms of their own (`StairRooms`). A ladder is still used where stairs do not fit, which happened to 9 stairs in 1,000 houses. See "Stairs in large houses" in section 10.
+- **Stairs:** no ladders are rolled, and most stairs on the largest floor are 2 wide. Stairs stand in rooms of their own (`StairRooms`). A ladder is still used where stairs do not fit, which happened to 12 stairs in 1,000 houses. See "Stairs in large houses" in section 10.
 - **Ladders:** Cellar and Attic have `PrefersLadder`. An attic always gets one, because it has a floor of its own. A cellar did not in any of 1,000 houses, because there was always a bedroom on its floor too.
 
 #### Crypt (later)
@@ -814,7 +815,7 @@ This section describes the "smallest first" workflow.
 4. **List of rooms:** add the minimum count of every purpose, then the scaling rooms, then the secret rooms and paddings. From here on, one check handles the whole list, and secret rooms are not treated differently until their own rules apply (see "Secret rooms and padding"). If the largest floor is `Adjacent`, its floor shape is chosen here too (see "Floor shapes").
 5. **Floors:** the floors the list needs come first, then additional ones (see "Choosing the floors").
 6. **Optional rooms:** fill the rest of the room count by weight, without passing any maximum. Only purposes that can go on the chosen floors are picked, so an optional room never adds a floor.
-7. **Rooms on floors:** put every room on a floor its rules allow (see "Order of the rooms"), and then sort the floors by size (see "Sorting the floors").
+7. **Rooms on floors:** put every room on a floor its rules allow (see "Order of the rooms" and "Sharing rooms by space"), and then sort the floors by size (see "Sorting the floors").
 8. **Shapes and stairs:** choose the shape of each room, the kind of stairs or ladder between each pair of floors, and where the stairs stand (see "Stairs between floors").
 9. **Start size:** the size the floors start with, before they shrink (see "Start size").
 10. **Place every floor** with all rooms at their smallest size, starting with the largest floor (see "Placing the rooms").
@@ -867,9 +868,17 @@ An additional floor is only added if a room can go there, and if there are enoug
 
 The largest floor gets the rooms its floor shape needs right after group 1, before any other floor gets a room from group 2 or 3. They are taken in the order above, and one of them must have `PassThrough`. If there are not enough rooms for this and for every floor, additional floors are left out, and then a rolled `NumberOfRooms` is raised.
 
-Then each floor that is still empty gets a room from group 2, or from group 3 if none can go there. Secret rooms and paddings do not fill a floor. The largest floor gets the most rooms; other floors only get more if there is no other place.
+Then each floor that is still empty gets a room from group 2, or from group 3 if none can go there. Secret rooms and paddings do not fill a floor. For the floors below the upper ones, the floor is picked at random. The largest floor gets the most rooms there; other floors only get more if there is no other place.
 
-**Sorting the floors:** real houses get smaller further up, so the floors above the largest one are sorted by the space their rooms need. The one that needs the most is the closest to the largest floor. The same is done with the floors below it. The space is the smallest size of all rooms of a floor together, without hallways.
+**Sharing rooms by space:** upper floors are those above ground and above the largest floor. Each one rolls a percentage from `UpperFloorSize`, and should need that much of the space of the floor below it. With rolls of 80% and 70%, floors 0 to 2 share their rooms 100 to 80 to 56. The space is the smallest size of all rooms of a floor together, without hallways.
+
+- A room first rolls a floor like any other. If that is one of the floors that share, it goes to the one that is the least full for its part instead, with this room on it. So floors below ground get about as many rooms as before.
+- Required rooms go before optional ones, and larger ones before smaller ones.
+- An upper floor only gets more space than the floor below it if there is no other way.
+- Rooms are never split, so the percentage is not exact. If too few rooms can go upstairs, the upper floors stay smaller. This is common in `Village`, where the living room and the kitchen must be on floor 0.
+- The finished floors differ a little from it, because rooms grow, and hallways and stairs are added.
+
+**Sorting the floors:** this is still needed for floors below ground, and for houses with few rooms, where each floor gets one at random first. Real houses get smaller further up, so the floors above the largest one are sorted by the space their rooms need. The one that needs the most is the closest to the largest floor. The same is done with the floors below it. The space is the smallest size of all rooms of a floor together, without hallways.
 
 - Two floors only trade their rooms if every room is allowed on its new floor. If both need the same space, nothing changes.
 - The largest floor, the extra floors and floor 0 stay as they are. The rooms of floor 0 were chosen for the way into the map.
@@ -946,14 +955,14 @@ The extra decoys and rooms come on top of the numbers that were set or rolled, a
 
 An `Adjacent` floor needs one of them in any of these cases:
 
-- It has at least `MinRoomsForHallway` rooms and no hall yet.
+- It has at least `MinRoomsForHallway` rooms. If the type prefers halls, a hall that is already there is enough. Otherwise the floor gets a hallway as well, because many dead ends do not fit around the open rooms alone.
 - It has two or more dead ends and no room with `PassThrough`, even if it has fewer rooms than that. An upper floor with only two bedrooms is an example.
 - Its only normal room is a dead end between two stair rooms. This floor always gets a hallway, if the type has any, so that nobody has to cross a bedroom to get further up. With only one stair room, it gets none.
 
 `PreferHallways` decides which one it gets:
 
 - **`true`:** a hallway. If `HallwayWidth` is empty, a hall.
-- **`false`:** a hall, which takes the place of an optional room on this floor or another one, so the room count stays the same. If there is no room to replace or no hall allowed on this floor, a hallway.
+- **`false`:** a hall, which takes the place of the largest optional room on this floor or another one, so the room count stays the same and the floor does not need much more space. If there is no room to replace or no hall allowed on this floor, a hallway.
 
 If neither is possible, the dead ends that cannot be reached are treated as rooms that do not fit. Floors that use `Corridor` need neither, because corridors already link their rooms.
 
@@ -1046,10 +1055,10 @@ A gap in the middle of a map would give a secret room away. Secret padding is a 
 - A room without `PassThrough` is a dead end: no route to another room may lead through it.
 - Stairs and ladders are placed as described in "Stairs between floors". If a ladder is in a dead end, routes may lead through that room.
 - **The way in:** when the map is done, floor 0 is checked for a door that leads outside. If there is none, one is added in an outside wall. This is one function that works for every connection type. It tries these rooms in order: rooms with `HasEntrance`, other open rooms, the hallway, dead ends. It never uses a secret room, and the door never opens onto stairs or a ladder. If the way in is in a dead end, routes begin there.
-- **Extra ways in:** after that, floor 0 gets as many more doors that lead outside as `ExtraEntrances` rolls, for example a back door. Each is in a random room or hallway that has `CanHaveExtraEntrance` and no door outside yet. It faces another direction than all other doors outside, so there are never more than four. It uses the `Doors` of the type, like the first one, and never stands beside another door. If no place is left, there are fewer, with a warning if that is less than `Min`. Only the type file decides which rooms can have one.
+- **Extra ways in:** after that, floor 0 gets as many more doors that lead outside as `ExtraEntrances` rolls, for example a back door. Each is in a random room or hallway that has `CanHaveExtraEntrance` and no door outside yet, but never in a stair room, stairwell or landing. Places where one of the type's `Doors` fits go first, so that a small door is only used if there is no such place. It faces another direction than all other doors outside, so there are never more than four. It uses the `Doors` of the type, like the first one, and never stands beside another door. If no place is left, there are fewer, with a warning if that is less than `Min`. Only the type file decides which rooms can have one.
 - Outside means empty space connected to the edge of the map. A closed gap between rooms is not outside, so walls facing it are not outside walls.
 - A dead end has exactly one door. The way into the map and secret doors do not count towards this. A dead end that is alone on its floor needs no door, because it is reached by its ladder. If the floor has a landing, the room has a door to it.
-- On an `Adjacent` floor, two open rooms that share a wall and have no door between them yet get an extra one half of the time, so there can be loops.
+- On an `Adjacent` floor, two open rooms or hallways that share a wall and have no door between them yet get an extra one half of the time, so there can be loops. Stair rooms count as hallways here.
 
 **Kind of door:** each door is rolled from the door lists in the type file. A room or hallway without its own list uses the `Doors` of the type.
 
@@ -1323,19 +1332,18 @@ A landing is a small hallway. It has the ladder and one free square, so it is 2�
 | Stairs | Became a ladder |
 |---|---|
 | To the floor below floor 0 | 0 of 479 |
-| From floor 0 to 1 | 7 of 1,000 |
-| From floor 1 to 2 | 2 of 513 |
+| From floor 0 to 1 | 6 of 1,000 |
+| From floor 1 to 2 | 6 of 513 |
 
 The ladders to attics are not counted here, because they are wanted: 112 from floor 1 to 2, and 134 from floor 2 to 3.
 
-1. **Stair rooms (built).** See "With `StairRooms`" above. Of 988 floors with two stairs, 168 have them at the same side: 99 of 477 on floor 0, and 69 of 511 on floor 1.
-   - **On floor 0,** most of the others are in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
+1. **Stair rooms (built).** See "With `StairRooms`" above. Of 507 floors 1 with two stairs, 83 have them at the same side. On floor 0, it was 117 of 476.
+   - **On floor 0,** this is mostly in L-shaped houses. All floors are over the same part of the L, and the stairs are in opposite corners of that part.
    - **On floor 1,** they can be at the same side because floor 2 needs more space than floor 1. It can only be larger on a side where the stairs of floor 1 are at the same side. It is more common if floor 1 has a single closed room with a hallway beside it. See `KNOWN_ISSUES.md`.
-   - **The last 7 ladders from floor 0 to 1** have one main cause: floor 1 mostly has 7 or 8 rooms and only its hall is open.
 2. **Spiral stairs** of 2×2, which fit in a smaller and square room. Both floors use the same four squares, but each floor can turn them freely. Going clockwise, the last step up comes just before the entrance, and the last step down just after it, so that the spiral always winds the same way. So a floor in the middle can have both in the same four squares. Order then: opposite corners, a spiral there, one spiral that all floors share, a ladder. Sometimes, by weight, the shared one is chosen from the start.
 3. **A hall in the middle with grand stairs** from floor 0 to 1, 3 or more wide. Closed rooms are on both sides of it. The floor above is moved so that its hall is over the one below. The stairs further up, and those down from floor 0, are in stair rooms.
 
-Villages have no stair rooms. They lost 30 stairs in 1,000 maps.
+Villages have no stair rooms. They lost 25 stairs in 1,000 maps.
 
 ### Randomness
 
