@@ -36,13 +36,13 @@ internal sealed class MapRooms(TypeRules rules, FloorGenerators generators, Chos
 
     public RoomRules GetRule(PlannedRoom room) => rules.GetRoom(room.Purpose);
 
-    /// <summary>The floors a room can be on. Hidden floors are not one of them.</summary>
+    /// <summary>The floors a room can be on. An extra floor is only one of them for the rooms that are always there.</summary>
     // Corridor floors already have gaps between their rooms, so paddings are only on floors where rooms share walls.
     public List<int> GetAllowedFloors(PlannedRoom room) => generators.GetAllowedFloors(GetRule(room), floors.Range)
         .Where(floor => !room.IsPadding || generators.Get(floor).SharesWalls)
         .ToList();
 
-    /// <summary>Whether the rules of a room allow it on a floor. A hidden floor does not count.</summary>
+    /// <summary>The same for a purpose.</summary>
     public bool CanBeOn(RoomRules rule, int floor) => generators.GetAllowedFloors(rule, floors.Range).Contains(floor);
 
     /// <summary>What the floors of a range still need, if only these rooms are on them.</summary>

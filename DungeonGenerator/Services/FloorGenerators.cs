@@ -46,10 +46,9 @@ internal sealed class FloorGenerators
         return types.Count > 0 && types.TrueForAll(type => type == ConnectionType.Adjacent);
     }
 
-    /// <summary>The floors a room can be on, if the map has these floors.</summary>
-    public List<int> GetAllowedFloors(RoomRules room, FloorRange range) => range.Floors
-        .Where(floor => CanBeOn(room, floor) && (!room.TopFloorOnly || floor == range.Top))
-        .ToList();
+    /// <summary>The floors a room can be on, if the map has these normal floors.</summary>
+    public List<int> GetAllowedFloors(RoomRules room, FloorRange range) =>
+        (room.IsOnExtraFloor ? [room.GetExtraFloor(range)] : range.Floors).Where(floor => CanBeOn(room, floor)).ToList();
 
     /// <summary>Whether a floor is in the range of a room, and the room can have one of its shapes there.</summary>
     public bool CanBeOn(RoomRules room, int floor) =>
@@ -62,23 +61,23 @@ internal sealed class FloorGenerators
         return floors == 0 ? 0 : floors * room.MaxPerFloor ?? int.MaxValue;
     }
 
-    /// <summary>Finds a secret room for each hidden floor, so that the other floors can have the rest.</summary>
-    /// <param name="range">The floors that are not hidden. Null if they are not chosen yet, and the rest is not checked.</param>
-    /// <returns>One room for each hidden floor, in the same order. Null if there is no way.</returns>
-    public List<RoomRules>? FindForHiddenFloors(List<RoomRules> secrets, List<int> hidden, FloorRange? range)
+    /// <summary>Finds a secret room for each extra floor that gets one, so that the normal floors can have the rest.</summary>
+    /// <param name="range">The normal floors. Null if they are not chosen yet, and the rest is not checked.</param>
+    /// <returns>One room for each extra floor, in the same order. Null if there is no way.</returns>
+    public List<RoomRules>? FindForExtraFloors(List<RoomRules> secrets, List<int> extra, FloorRange? range)
     {
-        if (hidden.Count == 0)
+        if (extra.Count == 0)
         {
             return range is null || secrets.TrueForAll(rule =>
                 secrets.Count(other => other == rule) <= GetCapacity(rule, range.Value)) ? [] : null;
         }
 
-        foreach (RoomRules rule in secrets.Distinct().Where(rule => CanBeOn(rule, hidden[0])))
+        foreach (RoomRules rule in secrets.Distinct().Where(rule => CanBeOn(rule, extra[0])))
         {
             List<RoomRules> left = [.. secrets];
             left.Remove(rule);
 
-            if (FindForHiddenFloors(left, hidden[1..], range) is { } others)
+            if (FindForExtraFloors(left, extra[1..], range) is { } others)
             {
                 return [rule, .. others];
             }

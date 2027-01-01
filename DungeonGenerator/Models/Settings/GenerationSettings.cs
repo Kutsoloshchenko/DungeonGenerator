@@ -55,10 +55,10 @@ public sealed class GenerationSettings
     /// <summary>Outline of the largest floor. Map scope with adjacent rooms only.</summary>
     public FloorShape FloorShape { get; set; } = FloorShape.None;
 
-    /// <summary>Lowest floor number: 0, or negative for underground floors.</summary>
+    /// <summary>Lowest normal floor: 0, or negative for underground floors. The map can have one extra floor below it.</summary>
     public int? BottomFloor { get; set; }
 
-    /// <summary>Highest floor number: 0 or positive.</summary>
+    /// <summary>Highest normal floor: 0 or positive. The map can have one extra floor above it, such as an attic.</summary>
     public int? TopFloor { get; set; }
 
     /// <summary>
@@ -81,6 +81,15 @@ public sealed class GenerationSettings
 
     /// <summary>Every hidden floor has a secret room, and so does a secret exit.</summary>
     internal int FewestSecretRooms => Math.Max(HiddenFloors?.Count ?? 0, SecretExit ? 1 : 0);
+
+    /// <summary>Whether the floor above the normal ones has to be hidden.</summary>
+    internal bool HidesAbove => HiddenFloors?.Exists(floor => floor > 0) ?? false;
+
+    /// <summary>The same for the floor below them.</summary>
+    internal bool HidesBelow => SecretExit || (HiddenFloors?.Exists(floor => floor < 0) ?? false);
+
+    /// <summary>Whether a room cannot be on the map, because its extra floor has to be hidden.</summary>
+    internal bool LeavesOut(RoomRules room) => room.IsOnExtraFloor && (room.TopFloorOnly ? HidesAbove : HidesBelow);
 
     internal GenerationSettings Copy() => (GenerationSettings)MemberwiseClone();
 }

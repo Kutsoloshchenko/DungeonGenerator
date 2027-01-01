@@ -55,8 +55,10 @@ public sealed class TypeRules
     /// </summary>
     public int? MinRoomsForHallway { get; set; }
 
+    /// <summary>The lowest normal floor. Rooms with BottomFloorOnly and hidden floors are below it.</summary>
     public IntRange BottomFloor { get; set; } = new();
 
+    /// <summary>The highest normal floor. Rooms with TopFloorOnly and hidden floors are above it.</summary>
     public IntRange TopFloor { get; set; } = new();
 
     /// <summary>
@@ -91,6 +93,12 @@ public sealed class TypeRules
 
     /// <summary>The same for the way up from the largest floor. Empty means those of <see cref="FloorLinks"/>.</summary>
     public List<FloorLinkEntry> LargestFloorLinks { get; set; } = [];
+
+    /// <summary>
+    /// Whether stairs on adjacent floors stand in a small closed room of their own, in a corner of the house. Without it, they
+    /// stand in an open room or a hallway.
+    /// </summary>
+    public bool StairRooms { get; set; }
 
     /// <summary>
     /// Door IDs that can be used, such as "door" or "gate". For rooms without their own list, and the way into the map.
@@ -144,12 +152,13 @@ public sealed class TypeRules
     }
 
     /// <summary>
-    /// Whether a route can lead through a room. The only normal room on a floor is open too, because everything else
-    /// there is reached from it.
+    /// Whether a route can lead through a room. The only normal room on a floor without a hallway is open too, because
+    /// everything else there is reached from it.
     /// </summary>
     /// <param name="onFloor">All rooms on its floor.</param>
-    internal bool IsOpen(PlannedRoom room, IEnumerable<PlannedRoom> onFloor) => !room.IsSecret
-        && (GetRoom(room.Purpose).PassThrough || onFloor.All(other => other == room || other.IsSecret));
+    /// <param name="hasHallway">Whether its floor has a hallway. Stairwells, stair rooms and landings do not count.</param>
+    internal bool IsOpen(PlannedRoom room, IEnumerable<PlannedRoom> onFloor, bool hasHallway) => !room.IsSecret
+        && (GetRoom(room.Purpose).PassThrough || (!hasHallway && onFloor.All(other => other == room || other.IsSecret)));
 
     internal TypeRules Copy() => (TypeRules)MemberwiseClone();
 

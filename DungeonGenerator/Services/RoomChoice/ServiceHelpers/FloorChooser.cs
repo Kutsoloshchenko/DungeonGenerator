@@ -9,16 +9,16 @@ internal sealed class FloorChooser(
 {
     /// <summary>One way to choose the floors.</summary>
     /// <param name="Rolled">The floors from the ranges of the type.</param>
-    /// <param name="HidesBelow">Whether there has to be a hidden floor below the others.</param>
-    /// <param name="HidesAbove">Whether there has to be a hidden floor above the others.</param>
+    /// <param name="SecretBelow">Whether there has to be a secret room on the extra floor below the normal ones.</param>
+    /// <param name="SecretAbove">Whether there has to be a secret room on the extra floor above the normal ones.</param>
     private sealed record Attempt(
-        int NumberOfRooms, FloorRange Rolled, List<RoomRules> Secrets, bool HidesBelow, bool HidesAbove)
+        int NumberOfRooms, FloorRange Rolled, List<RoomRules> Secrets, bool SecretBelow, bool SecretAbove)
     {
-        /// <summary>The floors that have to be hidden, if the others are these.</summary>
-        public List<int> GetHidden(FloorRange range)
+        /// <summary>The extra floors that have to get a secret room, if the normal floors are these.</summary>
+        public List<int> GetWithSecret(FloorRange range)
         {
-            List<int> below = HidesBelow ? [range.Bottom - 1] : [];
-            List<int> above = HidesAbove ? [range.Top + 1] : [];
+            List<int> below = SecretBelow ? [range.Bottom - 1] : [];
+            List<int> above = SecretAbove ? [range.Top + 1] : [];
             return [.. below, .. above];
         }
     }
@@ -65,8 +65,8 @@ internal sealed class FloorChooser(
         warnings.AddRange(Enumerable.Repeat("A secret room was left out, because no floor can have it.", secretRooms));
 
     /// <summary>
-    /// Finds the floors that the list of rooms needs, and additional ones. Unless the caller set the hidden floors, they
-    /// are only used here if there is no other way.
+    /// Finds the floors that the list of rooms needs, and additional ones. Unless the caller wants hidden floors, a secret room
+    /// only has to be on an extra floor if there is no other way.
     /// </summary>
     /// <returns>Null if no floors work.</returns>
     private ChosenFloors? TryChoose(int fewestRooms, FloorRange rolled, List<RoomRules> secrets, int paddings)
@@ -76,23 +76,24 @@ internal sealed class FloorChooser(
         int mostRooms = settings.NumberOfRooms ?? Math.Max(fewestRooms,
             rules.GetRequiredRooms() + needed.Top - needed.Bottom + FloorOutline.GetRoomsNeeded(settings.FloorShape));
 
-        foreach ((bool hidesBelow, bool hidesAbove) in GetWaysToHide())
+        foreach ((bool secretBelow, bool secretAbove) in GetWaysToHide())
         {
             for (int numberOfRooms = fewestRooms; numberOfRooms <= mostRooms; numberOfRooms++)
             {
-                Attempt attempt = new(numberOfRooms, rolled, secrets, hidesBelow, hidesAbove);
+                Attempt attempt = new(numberOfRooms, rolled, secrets, secretBelow, secretAbove);
 
                 if (FindFloors(attempt, settings.FloorShape) is { } floors)
                 {
                     FloorShape shape = ChooseShape(attempt, GetLargestFloor(floors));
                     FloorRange range = FindFloors(attempt, shape)!.Value;
+                    List<RoomRules> normal = purposes.PickNormal(numberOfRooms, range, GetLargestFloor(range), shape)!;
                     return new ChosenFloors
                     {
                         Range = range,
-                        Hidden = settings.HiddenFloors ?? RollHidden(attempt, range),
+                        WithSecret = RollWithSecret(attempt, range, normal),
                         Largest = GetLargestFloor(range),
                         Shape = shape,
-                        NumberOfRooms = numberOfRooms,
+                        NormalRooms = normal,
                         SecretRooms = secrets,
                         NumberOfPaddings = paddings
                     };
@@ -103,54 +104,45 @@ internal sealed class FloorChooser(
         return null;
     }
 
-    /// <summary>Whether there is a hidden floor below and above the others, in the order to try.</summary>
+    /// <summary>Whether a secret room has to be on the extra floor below and above the normal ones, in the order to try.</summary>
     private List<(bool Below, bool Above)> GetWaysToHide()
     {
-        if (settings.HiddenFloors is { } hidden)
-        {
-            return [(hidden.Exists(floor => floor < 0), hidden.Exists(floor => floor > 0))];
-        }
-
         List<(bool Below, bool Above)> ways = [(false, false), (true, false), (false, true), (true, true)];
-        ways.RemoveAll(way => way.Above && settings.TopFloor is not null);
-        ways.RemoveAll(way => settings.SecretExit ? !way.Below : way.Below && settings.BottomFloor is not null);
+        ways.RemoveAll(way => (settings.HidesBelow && !way.Below) || (settings.HidesAbove && !way.Above));
         return ways;
     }
 
     /// <summary>
-    /// Rolls whether secret rooms get the floor just below or above the others, on top of the hidden floors that the map
-    /// needs. The type has to allow that floor, and the caller must not have set that end.
+    /// Rolls whether secret rooms get the extra floor below or above the normal ones, on top of those that the map needs. An
+    /// extra floor with other rooms is always possible. A hidden one has to be allowed by the type and the caller.
     /// </summary>
-    private List<int> RollHidden(Attempt attempt, FloorRange range)
+    private List<int> RollWithSecret(Attempt attempt, FloorRange range, List<RoomRules> normal)
     {
-        SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.HiddenFloors);
-        List<int> hidden = attempt.GetHidden(range);
-        List<int> possible = [];
+        FloorRange ofType = new(rules.BottomFloor.Min ?? 0, rules.TopFloor.Max ?? 0);
+        List<int> chosen = attempt.GetWithSecret(range);
 
-        if (settings.BottomFloor is null && range.Bottom > (rules.BottomFloor.Min ?? 0))
+        foreach (int floor in new[] { range.Bottom - 1, range.Top + 1 }.Except(chosen))
         {
-            possible.Add(range.Bottom - 1);
-        }
+            // A rerun has the hidden floors filled in, so the roll of one floor must not depend on the other.
+            SeededRandom random = SeededRandom.ForRoom(seed, GenerationStage.HiddenFloors, floor);
+            List<int> more = [.. chosen, floor];
 
-        if (settings.TopFloor is null && range.Top < (rules.TopFloor.Max ?? 0))
-        {
-            possible.Add(range.Top + 1);
-        }
-
-        foreach (int floor in possible.Except(hidden))
-        {
-            // For each secret room, the hidden floor is as likely as one of the others.
-            List<int> more = [.. hidden, floor];
-
-            if (attempt.Secrets.Exists(rule => generators.CanBeOn(rule, floor) && random.NextInt(0, range.Top - range.Bottom + 1) == 0)
-                && generators.FindForHiddenFloors(attempt.Secrets, more, range) is not null)
+            // For each secret room, the extra floor is as likely as one of the others.
+            if ((ChosenFloors.HasRooms(floor, range, normal) || (CanBeHidden(floor) && ofType.Contains(floor)))
+                && attempt.Secrets.Exists(rule => generators.CanBeOn(rule, floor) && random.NextInt(0, range.Top - range.Bottom + 1) == 0)
+                && generators.FindForExtraFloors(attempt.Secrets, more, range) is not null)
             {
-                hidden = more;
+                chosen = more;
             }
         }
 
-        return hidden.Order().ToList();
+        return chosen.Order().ToList();
     }
+
+    /// <summary>Whether the caller allows an extra floor with nothing but a secret room.</summary>
+    private bool CanBeHidden(int floor) => floor > 0
+        ? settings.HidesAbove || settings is { HiddenFloors: null, TopFloor: null }
+        : settings.HidesBelow || settings is { HiddenFloors: null, BottomFloor: null };
 
     /// <summary>
     /// The floors with normal rooms. If the rooms do not fit on the rolled floors, more are added within the ranges of
@@ -173,8 +165,9 @@ internal sealed class FloorChooser(
             from top in Enumerable.Range(needed.Top, highestPossible - needed.Top + 1)
             orderby Math.Max(0, lowest - bottom) + Math.Max(0, top - highest), bottom, top descending
             let range = new FloorRange(bottom, top)
-            where generators.FindForHiddenFloors(attempt.Secrets, attempt.GetHidden(range), range) is not null
-                && purposes.PickNormal(attempt.NumberOfRooms, range, GetLargestFloor(range), shape) is not null
+            where generators.FindForExtraFloors(attempt.Secrets, attempt.GetWithSecret(range), range) is not null
+                && purposes.PickNormal(attempt.NumberOfRooms, range, GetLargestFloor(range), shape) is { } normal
+                && attempt.GetWithSecret(range).TrueForAll(floor => ChosenFloors.HasRooms(floor, range, normal) || CanBeHidden(floor))
             select (FloorRange?)range;
         return ranges.FirstOrDefault();
     }
@@ -192,7 +185,7 @@ internal sealed class FloorChooser(
             settings.TopFloor ?? Math.Max(largest, rules.TopFloor.Min ?? 0));
         List<RoomRules> list = [.. purposes.PickRequired(numberOfRooms, _ => int.MaxValue), .. secrets];
 
-        // A new top floor can take the only floor of a room that has to be on the top floor, so this starts over.
+        // A new top floor moves the extra floor above it, which can then be too high for its rooms. So this starts over.
         while (list.Find(rule => generators.GetCapacity(rule, range) < list.Count(other => other == rule)) is { } rule)
         {
             if (FindLargerRange(range, rule) is { } larger)

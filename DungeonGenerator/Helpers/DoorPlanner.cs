@@ -39,7 +39,7 @@ internal sealed class DoorPlanner(MapPlan plan, int floor, TypeRules rules, Seed
         {
             RoomRules rule = rules.GetRoom(room.Purpose);
             List<string> doors = rule.Doors.Count > 0 ? rule.Doors : rules.Doors;
-            bool isOpen = rules.IsOpen(room, plan.Rooms.Where(other => other.Floor == floor));
+            bool isOpen = rules.IsOpen(room, plan.Rooms.Where(other => other.Floor == floor), plan.HasHallway(floor));
             return new DoorArea(ConnectionTarget.Room, room, isOpen, doors, room.Squares, room.Connections);
         }),
         .. plan.Hallways.Where(hallway => hallway.Floor == floor).Select(hallway =>

@@ -91,7 +91,7 @@ internal sealed class StairsService(long seed, int largestFloor, TypeRules rules
         List<PlannedRoom> rooms = plan.Rooms.Where(room => room.Floor == floor).ToList();
         return
         [
-            .. rooms.Select(room => new Area(room, rules.IsOpen(room, rooms), room.FloorSquares)),
+            .. rooms.Select(room => new Area(room, rules.IsOpen(room, rooms, plan.HasHallway(floor)), room.FloorSquares)),
             .. plan.Hallways.Concat(plan.Corridors).Where(passage => passage.Floor == floor)
                 .Select(passage => new Area(null, true, passage.Squares))
         ];

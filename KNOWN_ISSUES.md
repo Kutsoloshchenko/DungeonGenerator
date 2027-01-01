@@ -26,8 +26,12 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
   - **Effect:** only extra wall. Every room can still be reached.
   - **Cause:** the wall is kept because it lies under a corridor, and then that part of the corridor is removed when corridors are shortened.
   - **Fix:** it goes away when `Corridor` is replaced.
+- **Floors that stick out:** an upper floor can stick out over the edge of the floor below it. In 1,000 maps each, this happened to 23 of 820 floors above floor 1 in `NobleHouse`, and to 45 of 462 in `Village`. Measured on 2027-01-01. There are two causes:
+  - Its rooms need more space at their smallest, in every way to cut the floor that was tried.
+  - Another way to cut it would stay over the floor below, but leaves more empty space or does not work with the stairs.
+- **Stairs at the same side of a floor with one closed room:** with a hallway that links its two stair rooms, the stairs are moved to the same side more often. The cause is not known. In 250 maps of `NobleHouse` with 6 rooms, 32 of 128 floors 1 with two stairs have them at the same side. In default houses, it is rare. Measured on 2027-01-01.
 - **Landings that stick out:** a landing for a ladder can look like a small tower beside the house. There were 10 in 300 default `Village` maps. Stairs no longer need one.
-- **Few stairs from floor 1 to floor 2:** 31% of the rolled stairs become a ladder in default `Village` maps, because floor 2 does not fit with them. Stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. What counts is how large floor 2 is compared to floor 1, not how large the floors are. Left as it is for villages, but large houses must keep their stairs, see "Planned for later" in "Stairs between floors" of the [spec](SPEC.md). Measured on 2026-12-31 in 4,000 maps for each case, and 2,000 for the last one:
+- **Few stairs from floor 1 to floor 2:** 31% of the rolled stairs become a ladder in default `Village` maps, because floor 2 does not fit with them. Stairs hold floor 2 in a corner of floor 1, so it often cannot be larger than floor 1. What counts is how large floor 2 is compared to floor 1, not how large the floors are. Left as it is for villages, but large houses must keep their stairs, see "Planned for later" in "Stairs between floors" of the [spec](SPEC.md). On 2027-01-01, floors were sorted by size and the attic got its own floor, which helps: in 1,000 maps, 8 of 102 stairs from floor 1 to 2 are lost instead of 27. The table is older. Measured on 2026-12-31 in 4,000 maps for each case, and 2,000 for the last one:
 
   | Case | Lost from floor 1 to 2 | Lost from floor 0 to 1 |
   |---|---|---|
@@ -42,7 +46,7 @@ A map that cannot be planned gives a `MapPlanningException`. The library does no
 
   In `Village` as it is, by the number of rooms without secret ones: 90 of 111 (81%) were lost with more rooms on floor 2 than on floor 1, 32 of 266 (12%) with as many, and 5 of 31 (16%) with fewer. With one room on each floor, it was 6 of 224 (2.7%).
 - **More ladders on small maps:** with at most 14x12 squares, 54 of 313 rolled stairs from floor 0 to 1 became a ladder. A map with rooms that do not fit gets ladders before it fails.
-- **Stairwells without stairs:** if stairs become a ladder after the floor beside them was placed, that floor keeps its stairwell as a narrow, empty hallway. It can be reached and does no harm. About 1 in 1,000 default `Village` maps, for example with seed 473.
+- **Solid wall instead of stairs:** if stairs become a ladder after the floor beside them was placed, the stair room or stairwell there is removed. If another floor lies over or under it, it becomes solid wall. Stair rooms were removed in 19 of 250 maps of `NobleHouse` with a UShape, and some of them became solid wall, for example with seed 10. In 1,000 default maps each of `NobleHouse` and `Village`, no stair room or stairwell was left without stairs. Measured on 2027-01-01.
 - **Long stairwells:** about 7 in 10 stairs ends on the other floors of `Village` are in a stairwell, because those floors often have no open room for them. It runs along a whole side of the floor, so it can look like a narrow hallway.
 - **Narrow gaps of solid wall:** two parts of a floor can leave a gap one square wide between them, which is filled with solid wall. In 3 of 1,000 maps of the tests, it reached the outer edge.
 - **Irregular floors:** leftover space that is cut off can leave a floor with an odd outline, with a warning. This happens in about 30% of default `Village` maps. It was 18% before secret rooms and decoys became smaller. Measured on 2026-12-31. It was more frequent with a UShape in an earlier measurement.
@@ -69,7 +73,7 @@ None of these change what the library does.
 - `FloorStack`: `Space` means something else than in `FloorLayout`, and the `Area` property has the same name as the `Area` type.
 - `FloorGenerators` and `SettingsCheck` contain the same check of a room's floors. It could be one method on `RoomRules`.
 - `SettingsService` and `SettingsCheck` both check for too few rooms.
-- `FloorGenerators.FindForHiddenFloors` is only used by `RoomChoice`, and could move there.
+- `FloorGenerators.FindForExtraFloors` is only used by `RoomChoice`, and could move there.
 - `AdjacentGrower` takes `GrowTries` from a helper of another service. The number belongs in shared code.
 - `AdjacentSplitter`: the arguments of `MakeLShape(room, corner, true, true, false)` should be named.
 - The sort by `Y` and then `X` is written out six times.

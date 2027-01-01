@@ -151,7 +151,7 @@ internal sealed record FloorLayout(Dictionary<PlannedRoom, RoomPlace> Rooms)
     /// <summary>The rooms, hallways and corridors.</summary>
     public List<Area> GetAreas(TypeRules rules) => _areas ??=
     [
-        .. Rooms.Select(pair => new Area(pair.Key, rules.IsOpen(pair.Key, Rooms.Keys), pair.Value.Floor)),
+        .. Rooms.Select(pair => new Area(pair.Key, rules.IsOpen(pair.Key, Rooms.Keys, Hallways.Exists(hallway => !hallway.IsLanding)), pair.Value.Floor)),
         .. Hallways.Concat(Corridors).Select(passage => new Area(null, true, passage.Squares))
     ];
 

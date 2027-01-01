@@ -89,6 +89,7 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         }
 
         stack.WidenStairs();
+        stack.RemoveEmptyStairRooms();
     }
 
     /// <summary>Fills in what was rolled, so that running the settings again gives the same map.</summary>
@@ -97,7 +98,7 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         ChosenFloors floors = map.Rooms.Floors;
         settings.ConnectionType = generators.ConnectionType;
         settings.MaxCorridorWidth ??= rules.GetCorridorWidth(null).Max;
-        settings.NumberOfRooms = floors.NumberOfRooms;
+        settings.NumberOfRooms = floors.NormalRooms.Count;
         settings.NumberOfSecretRooms = floors.SecretRooms.Count;
         settings.NumberOfSecretPaddings = floors.NumberOfPaddings;
         settings.FloorShape = floors.Shape;

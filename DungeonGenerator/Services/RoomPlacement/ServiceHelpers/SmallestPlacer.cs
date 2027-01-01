@@ -51,19 +51,29 @@ internal sealed class SmallestPlacer(
                 continue;
             }
 
-            if (!room.IsPadding)
+            if (!room.IsPadding && TryLastChance(room, floor))
             {
-                if (TryLastChance(room, floor))
-                {
-                    continue;
-                }
+                continue;
+            }
 
+            if (!CanBeLeftOut(room))
+            {
                 throw new ArgumentException($"{room.Purpose} does not fit on any floor, even at its smallest size.");
             }
 
             map.Rooms.All.Remove(room);
-            warnings.Add("A secret padding did not fit on any floor and was left out.");
+            warnings.Add(room.IsPadding
+                ? "A secret padding did not fit on any floor and was left out."
+                : $"{room.Purpose} did not fit on floor {floor} and was left out.");
         }
+    }
+
+    /// <summary>Whether the map works without a room: a padding, or an optional room of an extra floor.</summary>
+    private bool CanBeLeftOut(PlannedRoom room)
+    {
+        RoomRules rule = rules.GetRoom(room.Purpose);
+        return room.IsPadding
+            || (rule.IsOnExtraFloor && map.Rooms.All.Count(other => other.Purpose == room.Purpose) > (rule.Count.Min ?? 0));
     }
 
     /// <summary>Places a floor with all rooms if they fit, and otherwise with as many as possible.</summary>
@@ -89,11 +99,11 @@ internal sealed class SmallestPlacer(
 
         foreach (PlannedRoom room in rooms.Except(kept).ToList())
         {
-            if (TryPlace(floor, [.. kept, room]))
+            // Normal rooms go first. A secret room or padding alone does not fill a floor, unless it is hidden.
+            if ((isPlaced || !room.IsSecret || map.IsHidden(floor)) && TryPlace(floor, [.. kept, room]))
             {
-                // A secret room or padding alone does not fill a floor, unless it is hidden.
                 kept.Add(room);
-                isPlaced |= !room.IsSecret || map.IsHidden(floor);
+                isPlaced = true;
             }
             else
             {
@@ -101,7 +111,8 @@ internal sealed class SmallestPlacer(
             }
         }
 
-        return isPlaced
+        // An extra floor can be left out, unless it is hidden.
+        return isPlaced || !(map.Rooms.Floors.Range.Contains(floor) || map.IsHidden(floor))
             ? leftOver
             : throw new ArgumentException($"The rooms {type} needs on floor {floor} do not fit, even at their smallest size.");
     }
@@ -111,17 +122,19 @@ internal sealed class SmallestPlacer(
     {
         bool isPlaced = TryPlaceInAnyShape(floor, rooms);
 
-        for (int i = 0; i < StairsTries && !isPlaced && stairs.Move(floor); i++)
+        for (int i = 0; i < StairsTries && !isPlaced && stairs.Move(floor, PlaceAgain); i++)
         {
             isPlaced = TryPlaceInAnyShape(floor, rooms);
         }
 
-        while (!isPlaced && stairs.DropOne(floor))
+        while (!isPlaced && stairs.DropOne(floor, PlaceAgain))
         {
             isPlaced = TryPlaceInAnyShape(floor, rooms);
         }
 
         return isPlaced;
+
+        bool PlaceAgain(int other) => TryPlaceInAnyShape(other, map.Drafts[other].Rooms);
     }
 
     /// <summary>Adds a room to a floor that is already placed.</summary>
@@ -151,7 +164,7 @@ internal sealed class SmallestPlacer(
     private bool TryLastChance(PlannedRoom room, int floor)
     {
         room.Floor = floor;
-        return TryPlaceInAnyShape(floor, [.. map.Drafts[floor].Rooms, room], isLastChance: true);
+        return TryPlaceInAnyShape(floor, [.. map.Drafts.GetValueOrDefault(floor)?.Rooms ?? [], room], isLastChance: true);
     }
 
     /// <summary>Places rooms with the shapes that were chosen, or all as rectangles if they do not fit.</summary>
@@ -230,7 +243,8 @@ internal sealed class SmallestPlacer(
     }
 
     /// <summary>
-    /// The cut that leaves the least space over the ranges of the rooms. Rooms that share walls can need that.
+    /// The cut that leaves the least space over the ranges of the rooms, which can need that if they share walls. What sticks
+    /// out over the edge of the floor below counts as much.
     /// </summary>
     /// <param name="spaceIndex">
     /// Which space inside the largest floor this one goes in, which can make that one larger. Not used by the largest floor.
@@ -273,13 +287,17 @@ internal sealed class SmallestPlacer(
         return canReachBest || !map.GetGenerator(floor).SharesWalls ? best : null;
     }
 
-    /// <summary>The space over the ranges of the rooms, also on the largest floor once this one is inside it.</summary>
+    /// <summary>
+    /// The space over the ranges of the rooms, also on the largest floor once this one is inside it, and what sticks out over the
+    /// edge of the floor below.
+    /// </summary>
     private int GetTotalExcess(FloorDraft draft, int floor, int spaceIndex)
     {
         int excess = map.GetExcess(draft, floor);
         return floor == map.LargestFloor
             ? excess
-            : excess + map.GetExcess(map.Largest, map.LargestFloor, SpaceNeed.ForFloor(spaceIndex, draft.GetNeededSize()));
+            : excess + map.GetSpaceOutside(draft, floor)
+                + map.GetExcess(map.Largest, map.LargestFloor, SpaceNeed.ForFloor(spaceIndex, draft.GetNeededSize()));
     }
 
     /// <summary>Whether all rooms can be reached at the smallest size, also on the largest floor with this one inside it.</summary>

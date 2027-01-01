@@ -14,9 +14,6 @@ internal sealed class MapDraft
         LargestFloor = rooms.Floors.Largest;
         Shape = GetGenerator(LargestFloor).GetFloorShapes().Count > 0 ? rooms.Floors.Shape : FloorShape.Rectangle;
         Coverage = GetGenerator(LargestFloor).RollCoverage(SeededRandom.ForStage(seed, GenerationStage.Coverage));
-        Floors = rooms.All.Select(room => room.Floor).Distinct()
-            .OrderBy(floor => Math.Abs(floor - LargestFloor)).ThenBy(floor => floor)
-            .ToList();
     }
 
     public TypeRules Rules { get; }
@@ -31,8 +28,13 @@ internal sealed class MapDraft
     /// <summary>The largest floor stops shrinking once its rooms cover this much of it, in percent. Null if it does not.</summary>
     public int? Coverage { get; }
 
-    /// <summary>The number of every floor, hidden ones included. The largest one is first, then the ones closest to it.</summary>
-    public List<int> Floors { get; }
+    /// <summary>
+    /// The number of every floor with rooms, extra ones included. The largest one is first, then the ones closest to it.
+    /// </summary>
+    // An extra floor is gone once all of its rooms are left out.
+    public List<int> Floors => Rooms.All.Select(room => room.Floor).Distinct()
+        .OrderBy(floor => Math.Abs(floor - LargestFloor)).ThenBy(floor => floor)
+        .ToList();
 
     /// <summary>
     /// Where stairs stand on both floors, by the number of the lower one. <see cref="StairsPlanner"/> chooses it. Any other
@@ -168,6 +170,21 @@ internal sealed class MapDraft
     public int GetExcess(FloorDraft draft, int floor, params SpaceNeed[] more) => GetGenerator(floor).SharesWalls
         ? draft.GetExcess(Rules, GetSmallestSize(draft, floor, more))
         : 0;
+
+    /// <summary>
+    /// How many squares of an upper floor stick out over the edge of the floor below it, with both at their smallest and in the
+    /// same corner. Always 0 for other floors, and where floors have corridors.
+    /// </summary>
+    public int GetSpaceOutside(FloorDraft draft, int floor)
+    {
+        if (floor <= LargestFloor || !GetGenerator(floor).SharesWalls)
+        {
+            return 0;
+        }
+
+        (Size upper, Size below) = (draft.GetNeededSize(), Drafts[GetNeighbor(floor)].GetNeededSize());
+        return (upper.Width * upper.Height) - (Math.Min(upper.Width, below.Width) * Math.Min(upper.Height, below.Height));
+    }
 
     public Size GetSmallestSize(FloorDraft draft, int floor, params SpaceNeed[] more) =>
         KeepProportions(floor, draft.GetNeededSize(more), StartSize);

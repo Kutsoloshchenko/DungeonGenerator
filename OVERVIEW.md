@@ -16,6 +16,12 @@ Your own `Objects.json` still works with your own type files, but without these 
 
 - **New ID `dining_surface` with the color `#9ACD32`,** for the table that people eat at. In `Village` it is the main table of the living room and the one in the dining room. Before, these were a `standing_surface`, which all other tables still are. To use it, copy its entry from our `Objects.json`, and add it wherever `standing_surface` is listed there, such as in the `StandsOn` of table lights and the `Likes` of chairs. Then use it in your type files.
 - **New like `middle`:** 1 in the middle of the room, and less towards its walls. `dining_surface`, `centerpiece` and `ceiling_light` have it. A `ceiling_light` that likes `middle` hangs there, or the room gets another light. In a room with an even size there are two middle squares, so it can be half a square off. To keep the old behavior, leave `middle` out. A negative `middle` is ignored: to keep something away from the middle, let it like `wall`.
+- **New field `StairRooms` for type files:** with `true`, stairs on `Adjacent` floors stand in a small closed room of their own, in a corner of the house. The next stairs are in the opposite corner if possible, so players have to cross the floor. In the result, such a room is a hallway. `NobleHouse` uses it, `Village` does not. Left out means `false`, and nothing changes.
+- **New field `PrefersLadder` for rooms:** if all rooms of a floor have it, secret rooms not counted, that floor gets a ladder instead of stairs. Left out means `false`.
+- **Rooms with `TopFloorOnly` now have an extra floor,** right above `TopFloor`. With `TopFloor` 2, an attic is on floor 3. Before, it was on floor 2, together with other rooms. So a map can have one more floor than you asked for, also if you set `TopFloor` yourself. Take the floors from the result, and not from your settings.
+- **New field `BottomFloorOnly` for rooms:** the same at the bottom, right below `BottomFloor`. Left out means `false`.
+- **Larger floors are closer to the largest floor,** because real houses get smaller further up. Floors only trade their rooms if all of them are allowed there.
+- **Upper floors stand on the floor below them,** and rarely stick out over its edge. Before, they only had to stay inside the largest floor.
 - **Other likes changed:** passable decorations and standing lights stay away from beds, standing lights also from single seats, couches from the dining table, and seats stand at a wall more often. In `Village`, a bedroom has at most one passable decoration.
 
 **Changed since version 0.10:**
@@ -127,6 +133,7 @@ All settings, with their "not set" values:
 
 - One square is 5×5 ft, and all sizes are in squares, **without walls**. A wall is a line with no width of its own, so a 7×9 room has 7×9 usable squares. This is true for rooms, hallways, corridors and the whole map (see [Walls](#walls)).
 - `NumberOfRooms` is for all floors together. Floor 0 is the ground floor, and negative floors are underground.
+- `BottomFloor` and `TopFloor` only count normal floors. A map can have one extra floor above `TopFloor`, such as an attic, and one below `BottomFloor`, also if you set them yourself. To get no attic, leave it out of your type file.
 - `HiddenFloors` lists floors that only hold a secret room, such as a secret cellar. They are the floor just below `BottomFloor`, the one just above `TopFloor`, or both. An empty list means none.
 - `SecretExit` adds a hidden floor below all others, with one secret room. In its wall is a `secret_exit`, which leads to no room. It marks where the next location starts, such as a cave below a witch's house. There is always exactly one, on the lowest floor.
 - `NumberOfFloorSecrets` and `NumberOfWallSecrets` are the secret niches of the whole map (see [Secret niches](#secret-niches)).
@@ -137,13 +144,14 @@ The [spec](SPEC.md) explains every setting in section 3.
 
 ## Add your own types
 
-A type describes one kind of place, such as a village house, a crypt or a tavern. We ship `Village.json` and `Default.json`, and **we expect you to add your own**. The code never checks for a type or room name, so a new type is only a new file:
+A type describes one kind of place, such as a village house, a crypt or a tavern. We ship `Village.json`, `NobleHouse.json` and `Default.json`, and **we expect you to add your own**. The code never checks for a type or room name, so a new type is only a new file:
 
 ```
 Rules/
   Objects.json      every ID, shared by all types
   Types/
     Default.json
+    NobleHouse.json
     Village.json
     Tavern.json     <- yours
 ```
@@ -224,6 +232,7 @@ A small type that works with today's version:
 | `ConnectionTypes` | `Adjacent`, `Corridor` or both (see [How a map is made](#how-a-map-is-made)) |
 | `HallwayWidth`, `PreferHallways` | How wide hallways are, at least 2. One with stairs is made wide enough for them. And whether a floor that needs a way through gets a hallway (`true`) or a hall (`false`) |
 | `FloorLinks`, `LargestFloorLinks` | The kinds of stairs and ladders between floors (see [Stairs](#stairs)). `LargestFloorLinks` is for the way up from the largest floor, and can be left out |
+| `StairRooms` | `true` puts stairs in small closed rooms of their own, in the corners of the house. This suits large houses, where stairs in the hallway often do not fit. Left out means `false` |
 | `Windows` | The kinds of windows this type uses. Empty means none |
 | `Hallway` | The rules for every hallway. It takes these fields of a room, with the same meaning: `Doors`, `CanHaveExtraEntrance`, `MaxWindows`, `WindowSizes`, `Objects`, `Fullness`, `NumberOfRugs`, `Rugs`, `Lights`, `LightCoverage`, `Clutter` and `ClutterFullness`. If left out, hallways stay empty, but can have windows |
 | `Count` | How many of this room a map has. No `Max` means no limit |
@@ -233,9 +242,11 @@ A small type that works with today's version:
 | `HasEntrance` | The way into the map can be here |
 | `CanHaveExtraEntrance` | One of the `ExtraEntrances` can be here. Left out means `false`. It also works in `Hallway` |
 | `PassThrough` | `false` makes the room a dead end, such as a bedroom. No route leads through it |
-| `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it |
+| `AllowStairs` | Stairs can stand in this room. It only counts together with `PassThrough`. Ladders do not need it, and with `StairRooms` it is not used |
+| `PrefersLadder` | A ladder suits this room better than stairs, such as a cellar. Only a floor where all rooms have it gets a ladder for this reason. Left out means `false` |
 | `IsHall` | A large room with no special use. A floor that needs a way through can get one |
-| `MaxPerFloor`, `TopFloorOnly` | Limits for where a room can be |
+| `MaxPerFloor` | How many of this room one floor can have |
+| `TopFloorOnly`, `BottomFloorOnly` | The room is always at the very top or bottom, such as an attic. All such rooms share one extra floor, right above `TopFloor` or right below `BottomFloor`. Left out means `false` |
 | `IsSecret` | The secret room of this type. Its size is also used for decoys |
 | `ShortSide`, `LongSide` | The size range, without walls |
 | `MinArmWidth` | How wide each arm of an L-shaped room is at least, without walls |
@@ -506,12 +517,12 @@ There are two kinds of layout. One map can use both, such as a house with caves 
 
 `Corridor` will be replaced by a new layout for wild places, with a new name. Please do not build on its details yet.
 
-**If the rooms do not fit,** you get an error. Rooms are never dropped quietly, so a small map size you set yourself can fail. In a test with maps of at most 14 x 12 squares, this happened to 185 of 600 villages. Without a set size, it happened to none. Leave the size out if you do not need a certain one.
+**If the rooms do not fit,** you get an error, so a small map size you set yourself can fail. Rooms are never dropped quietly. Only an optional room with `TopFloorOnly` or `BottomFloorOnly` can be left out, and then you get a warning. In a test with maps of at most 14 x 12 squares, 185 of 600 villages failed with an error. Without a set size, none did. Leave the size out if you do not need a certain one.
 
 On `Adjacent` floors:
 
 - **Room sizes:** a normal room can come out up to 2 squares larger on a side than its type allows, so that no gaps are left between neighbors.
-- **Stairs** always stand against an outside wall. They are in a room with `AllowStairs` if the floor has one, such as a living room, and otherwise in a hallway. A floor with neither gets a narrow hallway along one side for them.
+- **Stairs** always stand against an outside wall. They are in a room with `AllowStairs` if the floor has one, such as a living room, and otherwise in a hallway. A floor with neither gets a narrow hallway along one side for them. With `StairRooms` in the type file, they are in a small closed room in a corner instead, which makes the floor a bit larger.
 - **Ladders** are used if stairs do not fit, and some are rolled. If there is no place for one, the floor gets a landing, a small extra hallway at its edge, which can stick out of the house. If the only place left is a dead end, you get a warning.
 - **Irregular shapes:** if a part of a floor is cut off, you get a warning, because the outline of that floor can be irregular.
 
@@ -962,6 +973,7 @@ A copy from the current version. The file in `DungeonGenerator/Rules/Types` is a
       "Count": { "Min": 0, "Max": 1 },
       "OnFloors": { "Min": 1 },
       "TopFloorOnly": true,
+      "PrefersLadder": true,
       "Weight": 2,
       "PassThrough": false,
       "ShortSide": { "Min": 5, "Max": 8 },

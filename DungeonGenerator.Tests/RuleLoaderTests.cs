@@ -77,7 +77,7 @@ public sealed class RuleLoaderTests : IDisposable
         Assert.Equal((100, -1), (objects["storage"].Likes["wall"], objects["storage"].Likes["window"]));
 
         // Every item of the shipped types is one of them.
-        IEnumerable<string> used = new[] { "Village", "Default" }
+        IEnumerable<string> used = new[] { "Village", "NobleHouse", "Default" }
             .Select(type => RuleLoader.Load(1, type, RulesFolder.Shipped).Rules)
             .SelectMany(rules => rules.Rooms.SelectMany(room => room.Objects.Concat(room.Lights).Concat(room.Clutter))
                 .Concat(rules.Hallway.Objects).Concat(rules.Hallway.Lights).Concat(rules.Hallway.Clutter))

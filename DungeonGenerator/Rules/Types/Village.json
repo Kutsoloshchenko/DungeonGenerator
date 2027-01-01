@@ -327,6 +327,7 @@
       "Count": { "Min": 0, "Max": 1 },
       "OnFloors": { "Min": 1 },
       "TopFloorOnly": true,
+      "PrefersLadder": true,
       "Weight": 2,
       "PassThrough": false,
       "ShortSide": { "Min": 5, "Max": 8 },

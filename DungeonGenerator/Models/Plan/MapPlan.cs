@@ -58,6 +58,9 @@ internal sealed class MapPlan
         .. SolidWalls.Where(wall => wall.Floor == floor).SelectMany(wall => wall.Squares)
     ];
 
+    /// <summary>Whether a floor has a hallway that is not only there for stairs or a ladder.</summary>
+    public bool HasHallway(int floor) => Hallways.Exists(hallway => hallway.Floor == floor && !hallway.IsLanding);
+
     /// <summary>The stairs and ladders of a floor.</summary>
     public IEnumerable<PlannedStairs> GetStairs(int floor) => Stairs.Where(stairs => stairs.Floor == floor);
 
