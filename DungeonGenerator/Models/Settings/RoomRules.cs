@@ -21,8 +21,14 @@ public sealed class RoomRules
     /// <summary>Floor numbers this room can be on.</summary>
     public IntRange OnFloors { get; set; } = new();
 
-    /// <summary>Whether this room can only be on the top floor of the map.</summary>
+    /// <summary>
+    /// Whether this room is always at the very top. All such rooms share one extra floor, right above <see cref="TypeRules.TopFloor"/>.
+    /// Not used by secret rooms.
+    /// </summary>
     public bool TopFloorOnly { get; set; }
+
+    /// <summary>The same for the very bottom, right below <see cref="TypeRules.BottomFloor"/>.</summary>
+    public bool BottomFloorOnly { get; set; }
 
     /// <summary>How often this purpose is picked once every minimum count is met. Not used by scaling rooms.</summary>
     public int Weight { get; set; } = 1;
@@ -59,6 +65,9 @@ public sealed class RoomRules
     /// the side of the largest one.
     /// </summary>
     public bool PrefersLadder { get; set; }
+
+    /// <summary>Whether this room is on an extra floor, and never on one of the normal floors.</summary>
+    internal bool IsOnExtraFloor => !IsSecret && (TopFloorOnly || BottomFloorOnly);
 
     /// <summary>Whether stairs can be in it, and not just a ladder.</summary>
     internal bool CanHoldStairs => PassThrough && AllowStairs;
@@ -122,6 +131,9 @@ public sealed class RoomRules
     }
 
     internal RoomRules Copy() => (RoomRules)MemberwiseClone();
+
+    /// <summary>The extra floor of this room, if the map has these normal floors.</summary>
+    internal int GetExtraFloor(FloorRange range) => TopFloorOnly ? range.Top + 1 : range.Bottom - 1;
 
     /// <summary>The floor closest to 0 that this room can be on.</summary>
     internal int GetClosestFloor() => Math.Clamp(0, OnFloors.Min ?? int.MinValue, OnFloors.Max ?? int.MaxValue);

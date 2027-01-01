@@ -14,7 +14,7 @@ internal sealed class PurposePicker(
     public List<RoomRules>? PickNormal(int numberOfRooms, FloorRange range, int largestFloor, FloorShape shape)
     {
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.Purposes);
-        List<RoomRules> picked = PickRequired(numberOfRooms, GetMaxCount);
+        List<RoomRules> picked = PickRequired(numberOfRooms, rule => settings.LeavesOut(rule) ? 0 : GetMaxCount(rule));
 
         if (picked.Count > numberOfRooms || _normalRules.Exists(rule => GetMaxCount(rule) < rule.Count.Min))
         {
@@ -31,12 +31,19 @@ internal sealed class PurposePicker(
                 .Where(rule => missing == 0 || CountMissing([.. picked, rule]) < missing)
                 .ToList();
 
-            if (candidates.Count == 0)
+            if (candidates.TrueForAll(settings.LeavesOut))
             {
                 return null;
             }
 
-            picked.Add(random.PickWeighted(candidates, rule => rule.Weight));
+            RoomRules next = random.PickWeighted(candidates, rule => rule.Weight);
+
+            // One that has to be left out is rolled again. A rerun has the hidden floors filled in, and would get other rooms if
+            // it was not part of the roll.
+            if (!settings.LeavesOut(next))
+            {
+                picked.Add(next);
+            }
         }
 
         return CountMissing(picked) == 0 ? picked : null;
@@ -127,7 +134,7 @@ internal sealed class PurposePicker(
         }
 
         // Hidden floors set by the caller may need other rooms than the ones that were picked.
-        if (generators.FindForHiddenFloors(picked, hidden, null) is null)
+        if (generators.FindForExtraFloors(picked, hidden, null) is null)
         {
             for (int i = 0; i < hidden.Count; i++)
             {
@@ -159,7 +166,7 @@ internal sealed class PurposePicker(
     public List<PlannedRoom> MakeRooms(ChosenFloors floors)
     {
         List<PlannedRoom> rooms = [];
-        PickNormal(floors.NumberOfRooms, floors.Range, floors.Largest, floors.Shape)!.ForEach(rule => Add(rule, false));
+        floors.NormalRooms.ForEach(rule => Add(rule, false));
         floors.SecretRooms.ForEach(rule => Add(rule, false));
 
         SeededRandom random = SeededRandom.ForStage(seed, GenerationStage.PaddingPurposes);

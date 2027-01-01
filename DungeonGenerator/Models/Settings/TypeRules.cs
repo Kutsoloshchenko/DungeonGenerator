@@ -55,8 +55,10 @@ public sealed class TypeRules
     /// </summary>
     public int? MinRoomsForHallway { get; set; }
 
+    /// <summary>The lowest normal floor. Rooms with BottomFloorOnly and hidden floors are below it.</summary>
     public IntRange BottomFloor { get; set; } = new();
 
+    /// <summary>The highest normal floor. Rooms with TopFloorOnly and hidden floors are above it.</summary>
     public IntRange TopFloor { get; set; } = new();
 
     /// <summary>

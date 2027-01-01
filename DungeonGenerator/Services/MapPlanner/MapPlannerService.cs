@@ -97,7 +97,7 @@ internal sealed class MapPlannerService(long seed, GenerationSettings settings, 
         ChosenFloors floors = map.Rooms.Floors;
         settings.ConnectionType = generators.ConnectionType;
         settings.MaxCorridorWidth ??= rules.GetCorridorWidth(null).Max;
-        settings.NumberOfRooms = floors.NumberOfRooms;
+        settings.NumberOfRooms = floors.NormalRooms.Count;
         settings.NumberOfSecretRooms = floors.SecretRooms.Count;
         settings.NumberOfSecretPaddings = floors.NumberOfPaddings;
         settings.FloorShape = floors.Shape;

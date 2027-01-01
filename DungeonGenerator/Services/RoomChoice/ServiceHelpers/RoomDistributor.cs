@@ -1,6 +1,6 @@
 namespace DungeonGenerator;
 
-/// <summary>Puts every room on a floor its rules allow. No floor stays empty. Planning step 7.</summary>
+/// <summary>Puts every room on a floor its rules allow. No normal floor stays empty. Planning step 7.</summary>
 internal sealed class RoomDistributor(long seed, string? type, FloorGenerators generators, MapRooms rooms, List<string> warnings)
 {
     private readonly SeededRandom _random = SeededRandom.ForStage(seed, GenerationStage.RoomFloors);
@@ -17,7 +17,8 @@ internal sealed class RoomDistributor(long seed, string? type, FloorGenerators g
         PutEntrance();
         FillNeeds();
 
-        foreach (PlannedRoom room in _normal.Except(_placed).OrderBy(_optional.Contains).ToList())
+        foreach (PlannedRoom room in _normal.Except(_placed)
+            .OrderBy(room => rooms.GetRule(room).IsOnExtraFloor).ThenBy(_optional.Contains).ToList())
         {
             Put(room, PickFloor(room));
         }
@@ -90,14 +91,14 @@ internal sealed class RoomDistributor(long seed, string? type, FloorGenerators g
         }
     }
 
-    /// <summary>Gives each hidden floor its secret room, and then puts the others anywhere.</summary>
+    /// <summary>Gives the extra floors their secret rooms, and then puts the others on any normal floor.</summary>
     private void PutSecretRooms()
     {
         List<PlannedRoom> left = rooms.All.Where(room => room is { IsSecret: true, IsPadding: false }).ToList();
-        List<RoomRules> onHidden = generators.FindForHiddenFloors(
-            left.Select(rooms.GetRule).ToList(), _floors.Hidden, _floors.Range)!;
+        List<RoomRules> onExtra = generators.FindForExtraFloors(
+            left.Select(rooms.GetRule).ToList(), _floors.WithSecret, _floors.Range)!;
 
-        foreach ((int floor, RoomRules rule) in _floors.Hidden.Zip(onHidden))
+        foreach ((int floor, RoomRules rule) in _floors.WithSecret.Zip(onExtra))
         {
             PlannedRoom room = left.Find(room => rooms.GetRule(room) == rule)!;
             left.Remove(room);

@@ -20,7 +20,12 @@ internal static class SettingsCheck
         int fewestFloors = fewest.Floors.Count();
 
         CheckFloors(settings, rules, required);
-        CheckNumberOfRooms(settings, required, fewestFloors);
+        CheckLength(settings, required);
+
+        // The rest is about the normal floors. A room on an extra floor does not fill one of them, so it is one more.
+        int onExtraFloors = required.Where(room => room.Rule.IsOnExtraFloor).Sum(room => room.Rule.Count.Min!.Value);
+        required.RemoveAll(room => room.Rule.IsOnExtraFloor);
+        CheckNumberOfRooms(settings, required, fewestFloors, onExtraFloors);
 
         // Required rooms can add floors outside the ranges of the type.
         FloorRange possible = new(
@@ -34,22 +39,31 @@ internal static class SettingsCheck
 
         if (largestFloor is not null && FloorGenerators.IsAlwaysAdjacent(settings, rules, level))
         {
-            CheckFloorShape(settings, rules, required, level, fewestFloors);
+            CheckFloorShape(settings, rules, required, level, fewestFloors, onExtraFloors);
         }
 
-        CheckLength(settings, required);
         CheckArea(settings, required, possible, largestFloor);
     }
 
     /// <summary>The rooms that are needed, with the floors that the type and the caller leave for them.</summary>
-    private static List<RequiredRoom> GetRooms(GenerationSettings settings, TypeRules rules, Func<RoomRules, bool> isNeeded) =>
-        rules.Rooms.Where(isNeeded)
-            .Select(rule => new RequiredRoom(
-                rule,
-                RoomPiece.GetSmallest(rule),
-                new[] { rule.OnFloors.Min, rule.TopFloorOnly ? settings.TopFloor ?? 0 : settings.BottomFloor }.Max(),
-                new[] { rule.OnFloors.Max, settings.TopFloor }.Min()))
+    private static List<RequiredRoom> GetRooms(GenerationSettings settings, TypeRules rules, Func<RoomRules, bool> isNeeded)
+    {
+        return rules.Rooms.Where(isNeeded)
+            .Select(rule =>
+            {
+                (int? lowest, int? highest) = GetLimits(rule);
+                return new RequiredRoom(rule, RoomPiece.GetSmallest(rule),
+                    new[] { rule.OnFloors.Min, lowest }.Max(), new[] { rule.OnFloors.Max, highest }.Min());
+            })
             .ToList();
+
+        (int? Lowest, int? Highest) GetLimits(RoomRules rule) => rule switch
+        {
+            { IsOnExtraFloor: false } => (settings.BottomFloor, settings.TopFloor),
+            { TopFloorOnly: true } => ((settings.TopFloor ?? 0) + 1, settings.TopFloor + 1),
+            _ => (settings.BottomFloor - 1, (settings.BottomFloor ?? 0) - 1)
+        };
+    }
 
     /// <summary>The fewest and the most floors that the caller and the ranges of the type allow.</summary>
     private static (FloorRange Fewest, FloorRange Most) GetFloorLimits(GenerationSettings settings, TypeRules rules)
@@ -79,12 +93,20 @@ internal static class SettingsCheck
                 + "but the map cannot have that floor for it.");
         }
 
+        if (required.Find(room => settings.LeavesOut(room.Rule)) is { Rule: var hidden })
+        {
+            throw new ArgumentException(
+                $"{hidden.Purpose} is required and needs the floor {(hidden.TopFloorOnly ? "above TopFloor" : "below BottomFloor")}, "
+                + "so that one cannot be a hidden floor.");
+        }
+
         static bool HasNoFloor(RequiredRoom room) => room.LowestFloor > room.HighestFloor;
     }
 
-    private static void CheckNumberOfRooms(GenerationSettings settings, List<RequiredRoom> required, int fewestFloors)
+    private static void CheckNumberOfRooms(
+        GenerationSettings settings, List<RequiredRoom> required, int fewestFloors, int onExtraFloors)
     {
-        int fewestRooms = Math.Max(fewestFloors, required.Sum(room => room.Rule.Count.Min!.Value));
+        int fewestRooms = Math.Max(fewestFloors, required.Sum(room => room.Rule.Count.Min!.Value)) + onExtraFloors;
 
         if (settings.NumberOfRooms < fewestRooms)
         {
@@ -96,7 +118,7 @@ internal static class SettingsCheck
 
     /// <summary>Whether the largest floor can get the rooms that the floor shape set by the caller needs.</summary>
     private static void CheckFloorShape(
-        GenerationSettings settings, TypeRules rules, List<RequiredRoom> required, int level, int fewestFloors)
+        GenerationSettings settings, TypeRules rules, List<RequiredRoom> required, int level, int fewestFloors, int onExtraFloors)
     {
         int needed = FloorOutline.GetRoomsNeeded(settings.FloorShape);
 
@@ -106,7 +128,8 @@ internal static class SettingsCheck
         }
 
         List<RoomRules> possible = rules.Rooms
-            .Where(rule => !rule.IsSecret && !(level < rule.OnFloors.Min || level > rule.OnFloors.Max))
+            .Where(rule => rule is { IsSecret: false, IsOnExtraFloor: false })
+            .Where(rule => !(level < rule.OnFloors.Min || level > rule.OnFloors.Max))
             .ToList();
 
         if (possible.Sum(rule => (long)(rule.Count.Max ?? needed)) < needed
@@ -120,7 +143,7 @@ internal static class SettingsCheck
         // Every other floor needs a room too, and so does every required room that cannot be on the largest floor.
         int elsewhere = required.Where(room => level < room.LowestFloor || level > room.HighestFloor)
             .Sum(room => room.Rule.Count.Min!.Value);
-        int fewest = needed + Math.Max(fewestFloors - 1, elsewhere);
+        int fewest = needed + Math.Max(fewestFloors - 1, elsewhere) + onExtraFloors;
 
         if (settings.NumberOfRooms < fewest)
         {
@@ -146,7 +169,7 @@ internal static class SettingsCheck
     }
 
     /// <summary>Whether the required rooms have enough space on all floors, and on the largest one.</summary>
-    /// <param name="possible">All floors the map could have.</param>
+    /// <param name="possible">All normal floors the map could have.</param>
     /// <param name="largestFloor">Null if it is not certain which floor that is.</param>
     private static void CheckArea(
         GenerationSettings settings, List<RequiredRoom> required, FloorRange possible, int? largestFloor)
