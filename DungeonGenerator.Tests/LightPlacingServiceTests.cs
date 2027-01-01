@@ -276,6 +276,21 @@ public class LightPlacingServiceTests
         Assert.Contains(rooms, lights => lights.Exists(light => light.Item == "chandelier"));
     }
 
+    /// <summary>The hearth lights one of the 3 zones, so the chandelier counts as one of the other two lights, wherever it hangs.</summary>
+    [Fact]
+    public void A_ceiling_light_in_the_middle_does_not_give_a_room_with_a_hearth_more_lights()
+    {
+        Dictionary<string, ObjectRules> objects = new()
+        {
+            ["fire"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), GivesLight = true, Likes = { ["corner"] = 1 } },
+            ["chandelier"] = MakeLight(new() { HangsFromCeiling = true, Likes = { ["middle"] = 1 } }),
+            ["lamp"] = MakeLight(new() { BlocksMovement = true })
+        };
+
+        Assert.All(PlaceInRoom(TestRooms.MakeRoom(new(0, 0, 10, 3)), objects, 7, ["fire"]), result =>
+            Assert.InRange(result.Lights.Count, 1, 2));
+    }
+
     [Fact]
     public void A_warning_names_a_room_without_any_light()
     {

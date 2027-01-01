@@ -348,14 +348,16 @@ public class FurniturePlacingServiceTests
 
     /// <summary>The middle of an L-shape is the one of its largest rectangle, here the left part.</summary>
     [Theory]
-    [InlineData(7, 7, false, new[] { 3 }, new[] { 3 })]
-    [InlineData(6, 7, false, new[] { 2, 3 }, new[] { 3 })] // Two columns are as close.
-    [InlineData(5, 9, true, new[] { 2 }, new[] { 4 })]
-    public void Furniture_that_likes_the_middle_stands_in_the_middle(int width, int height, bool isLShape, int[] x, int[] y)
+    [InlineData(1, 7, 7, false, new[] { 3 }, new[] { 3 })]
+    [InlineData(1, 6, 7, false, new[] { 2, 3 }, new[] { 3 })] // Two columns are as close.
+    [InlineData(2, 6, 7, false, new[] { 2 }, new[] { 2, 3 })]
+    [InlineData(1, 5, 9, true, new[] { 2 }, new[] { 4 })]
+    public void Furniture_that_likes_the_middle_stands_in_the_middle(
+        int size, int width, int height, bool isLShape, int[] x, int[] y)
     {
         Dictionary<string, ObjectRules> objects = new()
         {
-            ["statue"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(1, 1), Likes = { ["middle"] = 1 } }
+            ["statue"] = new() { Layer = ObjectLayer.Furniture, FixedSize = new(size, size), Likes = { ["middle"] = 1 } }
         };
         PlannedRoom room = TestRooms.MakeRoom(new(0, 0, width, height));
 

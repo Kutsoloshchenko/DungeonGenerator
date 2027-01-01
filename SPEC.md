@@ -1179,7 +1179,7 @@ The goal is lights in logical places, of kinds that suit the room, and roughly a
 3. Pick one of the entries that still have a place, by weight, and roll one of its kinds that have a place, also by weight. If there is none, the zone stays dark.
 4. The place with the highest sum of likes and dislikes wins. Between equal places, chance decides.
 
-**Ceiling lights that like `middle`** look at the whole room instead of the zone, and only at the place they like best there. If that is too close to another light, the kind has no place. Such a light can end up in another zone. That zone then gets no second light, and the one that rolled it gets its own, as long as the room does not get more lights than it has zones without a hearth.
+**Ceiling lights that like `middle`** look at the whole room instead of the zone, and only at the place they like best there. If that is too close to another light, the kind has no place. Such a light can end up in another zone, and the one that rolled it still gets its own. But the room never gets more lights than it has zones without a hearth. So if the middle already had a light, another zone can stay dark.
 
 All lights are one pixel now. A larger one would count for as many zones as it has pixels. That is added together with the first such light. The minimum distance of 3 is a first guess.
 

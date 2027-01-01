@@ -139,7 +139,7 @@ internal sealed class FurnishedRoom
     public List<(FurniturePlace Place, double Points)> GetLightPlaces(string item, HashSet<Point> zone)
     {
         ObjectRules rule = _rules[item];
-        bool isCentral = rule.HangsFromCeiling && rule.Likes.ContainsKey("middle");
+        bool isCentral = rule.HangsFromCeiling && rule.Likes.GetValueOrDefault("middle") > 0;
         List<FurniturePlace> places = GetPlaces(item, rule, 1, isCentral ? _ordered : zone)
             .Where(place => StaysReachable(rule, place)).ToList();
         HashSet<Point> possible = [.. places.SelectMany(place => place.Squares)];
